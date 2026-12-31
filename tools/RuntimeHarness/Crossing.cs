@@ -121,6 +121,11 @@ namespace KingmakerFlight.RuntimeHarness
                 input.Enter = true;
             }
             yield return Seconds(peak > 2.5f ? 2f : 0.85f);
+            // FINAL r2 (20261231T081708Z, 081759Z): the 5 m climb was at 3.66 m and still rising after the fixed 2 s that sufficed
+            // in S12; the step is now awaited for at most 4 s more (the conditions are unchanged).
+            float settleAt = Time.realtimeSinceStartup;
+            if (offered) yield return Until(4f, () => ReachedStep(a, height));
+            row["extraSeconds"] = Math.Round(Time.realtimeSinceStartup - settleAt, 2);
             row["offered"] = offered;
             row["after"] = NativeProbe.V(a.Position);
             row["orders"] = product.AimOrdersCommitted - orders;

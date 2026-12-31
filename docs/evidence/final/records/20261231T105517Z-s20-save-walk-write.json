@@ -1,0 +1,396 @@
+{
+ "run": "20261231T105517Z-s20-save-walk-write",
+ "scenario": "s20-save-walk-write",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "a2b77088c2c8d5706e7ff36a079b5a98703427e6",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "2f7c34f4c042960f491fdb4e74c5c4b04283ad32f7377768e87728926ea589e7",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: sourced takeoff",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: landed for the passage, walking on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: no Flight record with nobody airborne",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null,
+ "transfer": {
+  "trial.writer": "",
+  "trial.harness": "2f7c34f4c042960f491fdb4e74c5c4b04283ad32f7377768e87728926ea589e7",
+  "trial.firstFrame": 377,
+  "trial.inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+  "trial.loadFrame": 377,
+  "trial.first": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 462,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.countedHash": "376ef0282fc8c70dfeceaa7d603a976b9b77dc7c900c9b10d3abe3d43ed0fd83",
+  "trial.idle": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 472,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.site": {
+   "id": "TV5",
+   "loaded": true,
+   "enterPoint": "CapitalTavern_Indoor_Enter",
+   "area": "CapitalTavern_Indoor",
+   "states": [
+    {
+     "t": 11.8,
+     "area": "CapitalTavern_Indoor",
+     "mode": "Default",
+     "dialog": null,
+     "paused": false
+    }
+   ],
+   "mode": "Pause"
+  },
+  "trial.partyAtWalk": [
+   "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946"
+  ],
+  "trial.companionInParty": false,
+  "trial.companionAtLoad": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 462,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.barSetup": {
+   "placedByGame": false,
+   "placedByHarnessAt": 6
+  },
+  "trial.takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "trial.walk": {
+   "start": [
+    -19.5,
+    0.0,
+    -3.3
+   ],
+   "target": [
+    -19.5,
+    0.0,
+    -8.5
+   ],
+   "height": 1.1,
+   "click": {},
+   "move": "UnitMoveTo#1883090944",
+   "player": true,
+   "landings": 1,
+   "descents": 0,
+   "decision": "Flight Tester 1.10 m over 6.02 m: Fly 0.00-6.02 m, 1.10->1.10 (there is not enough clearance for the flyer)",
+   "heldNow": "Flight Tester landing move UnitMoveTo#1883090944",
+   "sameMove": true,
+   "moving": true,
+   "owned": 0,
+   "toTarget": 5.1320405
+  },
+  "trial.savedHeight": 0.0,
+  "trial.before": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 775,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -19.4842434,
+   "y": 0.0260624588,
+   "z": -3.36798382,
+   "view": [
+    -19.4842,
+    0.0261,
+    -3.368
+   ],
+   "carrier": 0.0,
+   "support": 0.0260624364,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "cover_2_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=61; enabled=True; appliedFrame=774; weight=1.000; fold=0.680; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": false,
+   "moving": true,
+   "groundedWalking": true
+  },
+  "trial.other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 775,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -11.3650007,
+   "y": 0.06,
+   "z": 11.0520077,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": -1.69255181e-05,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "polySurface2743",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": false,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.requestFrame": 775,
+  "trial.callbackFrame": 781,
+  "trial.after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 837,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -19.4168034,
+   "y": 0.03723529,
+   "z": -8.23214,
+   "view": [
+    -19.4168,
+    0.0372,
+    -8.2321
+   ],
+   "carrier": 0.0,
+   "support": 0.01908224,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "polySurface2744",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": false,
+   "moving": true,
+   "groundedWalking": true
+  },
+  "trial.frames": 8,
+  "trial.settled": true,
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S20_WALK.zks",
+   "sha256": "ea46881f631275a1131f02ecba0387bfe7ceddf4124fe2cfb975bbb4720c4f45",
+   "bytes": 936450,
+   "problem": null,
+   "frame": 837
+  },
+  "trial.requests": 1,
+  "trial.prepared": 1,
+  "trial.denied": 0
+ }
+}

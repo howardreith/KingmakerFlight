@@ -40,6 +40,7 @@
     <Compile Include="..\..\tools\RuntimeHarness\MovingLandLedger.cs" Link="Linked\MovingLandLedger.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\DisableVerdicts.cs" Link="Linked\DisableVerdicts.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\DoorwayCrossing.cs" Link="Linked\DoorwayCrossing.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\PriceRules.cs" Link="Linked\PriceRules.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\KingmakerFlight\KingmakerFlight.csproj">

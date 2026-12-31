@@ -17,6 +17,13 @@ namespace KingmakerFlight.Tests
             Assert.True(InterruptRule.EndsFlightOrder(true, 2, true), "the player's Stop removing two queued commands");
         }
 
+        public static void ACutscenesControlLockEndsItOnAnEmptyList()
+        {
+            // Codex R3-F1: genuine control loss (CommandLockControls, c => !c.Cutscene) with nothing to remove still ends it; the
+            // native adapter passes the lock's own hook as the third input.
+            Assert.True(InterruptRule.EndsFlightOrder(true, 0, true), "a cutscene's control lock with nothing removed");
+        }
+
         public static void AnInterruptionThatRemovedACommandEndsIt()
         {
             Assert.True(InterruptRule.EndsFlightOrder(true, 1, false), "a predicated interruption that removed a command (an AI command, a cutscene's lock)");

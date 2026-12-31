@@ -1,0 +1,400 @@
+{
+ "run": "20261231T172818Z-s17-save-fight-read",
+ "scenario": "s17-save-fight-read",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "2436054c45ab1b7c420dd0cf0a02b5afd26dac35",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: light on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: restored airborne, out of combat",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: landed on the saved floor",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: light off",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null,
+ "transfer": {
+  "writer": "20261231T172700Z-s17-save-fight-write",
+  "transfer_sha256": "48b7e72109406b3322aeb8fe3327e51d27e40bcd8229dc4339f3f405aa2789c2",
+  "producerStart": "2026-12-31T17:27:06.2137537Z",
+  "saved": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1222,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.7278223,
+   "y": 2.32755351,
+   "z": 0.695077062,
+   "view": [
+    -12.7278,
+    2.3276,
+    0.6951
+   ],
+   "carrier": 1.50000012,
+   "support": 0.8275481,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk2_1_1",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=229; enabled=True; appliedFrame=1221; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.292; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "savedAfter": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1274,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.7278223,
+   "y": 2.32755351,
+   "z": 0.695077062,
+   "view": [
+    -12.7278,
+    2.3276,
+    0.6951
+   ],
+   "carrier": 1.50000012,
+   "support": 0.8275481,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk2_1_1",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=281; enabled=True; appliedFrame=1273; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.307; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 1222,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.6287785,
+   "y": 0.830368757,
+   "z": 1.69703865,
+   "view": [
+    -12.6288,
+    0.8304,
+    1.697
+   ],
+   "carrier": 0.0,
+   "support": 0.830365539,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk2_1_1",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.writer": "20261231T172700Z-s17-save-fight-write",
+  "trial.harness": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+  "trial.firstFrame": 376,
+  "trial.inputSha256": "48b7e72109406b3322aeb8fe3327e51d27e40bcd8229dc4339f3f405aa2789c2",
+  "trial.loadFrame": 376,
+  "trial.first": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 469,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.7278223,
+   "y": 2.32754827,
+   "z": 0.695077062,
+   "view": [
+    -12.7278,
+    2.3275,
+    0.6951
+   ],
+   "carrier": 1.50000012,
+   "support": 0.8275481,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk2_1_1",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=32; enabled=True; appliedFrame=468; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.companion": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 469,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.6287785,
+   "y": 0.830368757,
+   "z": 1.69703865,
+   "view": [
+    -12.6288,
+    0.8304,
+    1.697
+   ],
+   "carrier": 0.0,
+   "support": 0.830365539,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk2_1_1",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.countedHash": "38d6018f9a677c8e56c502c8ef82629377ac529e29d2c43669b1cd7cd65e8bfc",
+  "trial.idle": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 479,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.7278223,
+   "y": 2.32754827,
+   "z": 0.695077062,
+   "view": [
+    -12.7278,
+    2.3275,
+    0.6951
+   ],
+   "carrier": 1.50000012,
+   "support": 0.8275481,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk2_1_1",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=42; enabled=True; appliedFrame=478; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.395; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.lit": {
+   "found": true,
+   "unit": "Flight Tester",
+   "ability": "AbilityWingsDraconicRed",
+   "lit": true,
+   "activeMarkShown": true,
+   "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
+   "activeMarkSprite": "AnimSequence_25",
+   "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
+   "backgroundShown": true,
+   "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
+   "pose": "posed frames=64; enabled=True; appliedFrame=500; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "selected": true
+  },
+  "trial.restored": {
+   "owned": 1.5,
+   "inCombat": false,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "legs": 0
+  },
+  "trial.land": {
+   "action": "land",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 1.5,
+   "altitudeAfter": 1.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "land pending at 1.5 m"
+  },
+  "trial.landed": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 530,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.7278223,
+   "y": 0.8275481,
+   "z": 0.695077062,
+   "view": [
+    -12.7278,
+    0.8275,
+    0.6951
+   ],
+   "carrier": 0.0,
+   "support": 0.8275481,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk2_1_1",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.unlit": {
+   "found": true,
+   "unit": "Flight Tester",
+   "ability": "AbilityWingsDraconicRed",
+   "lit": false,
+   "activeMarkShown": false,
+   "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
+   "activeMarkSprite": "AnimSequence_14",
+   "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
+   "backgroundShown": true,
+   "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
+   "pose": "not posed",
+   "selected": true
+  },
+  "trial.requests": 0,
+  "trial.prepared": 0,
+  "trial.denied": 0
+ }
+}

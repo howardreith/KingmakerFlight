@@ -444,6 +444,10 @@ namespace KingmakerFlight.Native
         private static readonly Dictionary<string, PendingTakeoff> pending = new Dictionary<string, PendingTakeoff>(StringComparer.Ordinal);
         private static readonly Dictionary<string, KeyValuePair<float, string>> busyUntil = new Dictionary<string, KeyValuePair<float, string>>(StringComparer.Ordinal);
 
+        /// <summary>Whether a takeoff not yet submitted is pending on this command list (read only).</summary>
+        internal static bool PendingOn(Kingmaker.UnitLogic.Commands.UnitCommands commands) =>
+            pending.Values.Any(entry => !entry.RollbackOnly && entry.Submitted == null && entry.Launch.Concerns(commands));
+
         internal static void Supersede(Kingmaker.UnitLogic.Commands.UnitCommands commands)
         {
             // Mark now, roll back outside the command prefix. Turning a toggle

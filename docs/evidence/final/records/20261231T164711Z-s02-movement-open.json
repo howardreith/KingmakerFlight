@@ -1,0 +1,178 @@
+{
+ "run": "20261231T164711Z-s02-movement-open",
+ "scenario": "s02-movement-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "2436054c45ab1b7c420dd0cf0a02b5afd26dac35",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: movement: takeoff to 0.5 m in combat spends 0.5 m of movement (product report and engine debit)",
+   "check failed: movement: climbing 1 m spends 1 m of movement",
+   "check failed: movement: descending 1 m spends 1 m of movement",
+   "check failed: movement: an ordinary landing on a fresh own turn spends 0.5 m of movement and leaves the flyer grounded and released",
+   "required check missing: movement: takeoff to 0.5 m in combat spends 0.5 m of movement",
+   "required check missing: movement: climbing 1 m spends 1 m of movement",
+   "required check missing: movement: descending 1 m spends 1 m of movement",
+   "required check missing: movement: an ordinary landing on a fresh own turn spends 0.5 m of movement",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product ground-hazard guard ready",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "movement setup: kobold enemies spawned away from the party",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "movement setup: native turn-based combat started with the flyer grounded",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "movement: a takeoff the remaining movement does not cover (less than 0.5 m left) is refused on the ground, nothing charged or changed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "movement: takeoff to 0.5 m in combat spends 0.5 m of movement (product report and engine debit)",
+   "passed": false,
+   "notShown": null,
+   "data": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "TurnBased",
+    "text": "takeoff pending",
+    "remainingBefore": 6.0,
+    "engineDebit": 0.0,
+    "expectedSeconds": 0.246062979,
+    "measuredAfter": 0.497980952,
+    "verdict": false
+   }
+  },
+  {
+   "name": "movement: climbing 1 m spends 1 m of movement",
+   "passed": false,
+   "notShown": null,
+   "data": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "wait for a safe height",
+    "altitudeBefore": 0.497981042,
+    "altitudeAfter": 0.497981042,
+    "spentSeconds": 0.0,
+    "mode": "TurnBased",
+    "text": "altitude refused: wait for a safe height at 0.5 m",
+    "remainingBefore": 5.7549305,
+    "engineDebit": 0.0,
+    "expectedSeconds": 0.492125958,
+    "measuredAfter": 0.5000001,
+    "verdict": false
+   }
+  },
+  {
+   "name": "movement: descending 1 m spends 1 m of movement",
+   "passed": false,
+   "notShown": null,
+   "data": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "already at the minimum altitude; land instead",
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "TurnBased",
+    "text": "altitude refused: already at the minimum altitude; land instead at 0.5 m",
+    "remainingBefore": 5.75393724,
+    "engineDebit": 0.0,
+    "expectedSeconds": 0.492125958,
+    "measuredAfter": 0.5000001,
+    "verdict": false
+   }
+  },
+  {
+   "name": "movement: a climb the remaining movement does not cover is refused while airborne, nothing charged or changed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "movement: a climb on another unit's turn is refused while airborne, altitude and budget unchanged",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "movement: an ordinary landing on a fresh own turn spends 0.5 m of movement and leaves the flyer grounded and released",
+   "passed": false,
+   "notShown": null,
+   "data": {
+    "action": "land",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "TurnBased",
+    "text": "land pending at 0.5 m"
+   }
+  },
+  {
+   "name": "hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer at the same footprint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hazard: after the ordinary landing the flyer is inside the hazard like the ally",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

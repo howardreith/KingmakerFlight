@@ -1,0 +1,328 @@
+{
+ "run": "20261231T094631Z-s12-return-read",
+ "scenario": "s12-return-read",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "abe095b98e7b03842f986609a3a4b32699c36553",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ce6f359b596550506d64f9dfdb73e03f04816bfbf5a705fff9173c6b48439f7f",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: walk away",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null,
+ "transfer": {
+  "writer": "20261231T094546Z-s12-absent-write",
+  "transfer_sha256": "730cc112ffa0e558eccd6a0b40cad4eaa49bf7ee206cb7d5d6601ec3b2039f1f",
+  "producerStart": "2026-12-31T09:45:52.3341296Z",
+  "saved": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 514,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.24723,
+   "y": 1.40839744,
+   "z": 8.766683,
+   "view": [
+    20.2472,
+    1.4084,
+    8.7667
+   ],
+   "carrier": 0.0,
+   "support": 1.4083972,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "savedAfter": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 575,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.24723,
+   "y": 1.40839744,
+   "z": 8.766683,
+   "view": [
+    20.2472,
+    1.4084,
+    8.7667
+   ],
+   "carrier": 0.0,
+   "support": 1.4083972,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 514,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.writer": "20261231T094546Z-s12-absent-write",
+  "trial.harness": "ce6f359b596550506d64f9dfdb73e03f04816bfbf5a705fff9173c6b48439f7f",
+  "trial.firstFrame": 379,
+  "trial.inputSha256": "730cc112ffa0e558eccd6a0b40cad4eaa49bf7ee206cb7d5d6601ec3b2039f1f",
+  "trial.loadFrame": 379,
+  "trial.first": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 462,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.24723,
+   "y": 1.40839744,
+   "z": 8.766683,
+   "view": [
+    20.2472,
+    1.4084,
+    8.7667
+   ],
+   "carrier": 0.0,
+   "support": 1.4083972,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.companion": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 462,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.countedHash": "04c6eadb0689cf6517c27ba79d4645ca632abb31c4811f9f8e2893df5e97a1fd",
+  "trial.idle": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 472,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.24723,
+   "y": 1.40839744,
+   "z": 8.766683,
+   "view": [
+    20.2472,
+    1.4084,
+    8.7667
+   ],
+   "carrier": 0.0,
+   "support": 1.4083972,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.walk": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 520,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.2512245,
+   "y": 1.40839744,
+   "z": 10.7438726,
+   "view": [
+    20.2512,
+    1.4084,
+    10.7439
+   ],
+   "carrier": 0.0,
+   "support": 1.4083972,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false,
+   "target": [
+    20.25,
+    1.4084,
+    10.75
+   ],
+   "distance": 1.97719407,
+   "endError": 0.006248516,
+   "finished": true
+  },
+  "trial.requests": 0,
+  "trial.prepared": 0,
+  "trial.denied": 0
+ }
+}

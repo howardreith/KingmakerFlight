@@ -1,0 +1,951 @@
+{
+ "run": "20261230T223955Z-s16-realtime-spell-open",
+ "scenario": "s16-realtime-spell-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "e63cf9a956149f7d5f60505cb725a6bdf3a04b4b",
+ "dirty": false,
+ "dll_sha256": "b1dd925578f76a5fb8c864349cb07c6908bd28cc61dd674000a81b40fe2514a5",
+ "harness_sha256": "d21a3da656eb8701938d443ef4ab21bb82fa2cb5ad8e69cac65ce792866fa5fa",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime entry: a flyer airborne when real-time combat starts stays airborne at its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime order: a real-time order flies to its point at its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime pause: a paused order is replaced, nothing moves while paused, and only the final order runs after resume",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime rounds: each completed 6 s round is judged once, every roll logged once, the flyer stays aloft and the enemy acts",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime takeoff: a landing and a takeoff in real-time combat",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime pace: the CONTROLS example (2 m ahead, 4 m up) takes as long in game time as a level order of its price, its paced speed held while it moves, the pilot on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime modes: real time to turn-based and back keeps the flyer airborne at its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime own: the flyer's own attack and its own spell in real-time combat, airborne throughout",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime stop: Stop during a real-time order ends it where it is and nothing more of it runs",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime expiry: the Fly spell running out in real-time combat lands the flyer safely",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime dispel: the Fly spell dispelled in real-time combat lands the flyer safely",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime exit: combat ending keeps the flyer airborne at the height it fought at",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; no Wings granted but the moving turn's deliberate second source; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's KingmakerFlightFlyBuff; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "resolved game ground clicks, API keys, the game's turn-based setting",
+  "source": {
+   "option": true,
+   "stack": "Flight alone",
+   "flySpell": "no other Fly; Flight's own Fly registered on MagusSpellList, WizardSpellList, ThassilonianAbjurationSpellList, ThassilonianConjurationSpellList, ThassilonianEvocationSpellList, ThassilonianNecromancySpellList, ThassilonianTransmutationSpellList, WizardTransmutationSpellList at level 3",
+   "recruit-wizard": {
+    "blueprint": "StartGameSorcererPregenUnit",
+    "name": "Baron",
+    "gender": "Male",
+    "inParty": true,
+    "view": true,
+    "armour": null
+   },
+   "wizardLevels": [
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 1,
+     "classLevel": 1
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 2,
+     "classLevel": 2
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 3,
+     "classLevel": 3
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 4,
+     "classLevel": 4
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 5,
+     "classLevel": 5,
+     "flyChoices": [
+      "5c121d81ab314118ae6ef78c45a4fd1a"
+     ],
+     "thirdLevelRow": true,
+     "listLevel": 3,
+     "list": "WizardSpellList",
+     "offeredAtLevel3": true,
+     "level3Choices": 21,
+     "level5Choices": 29,
+     "fifthLevelRow": false,
+     "selected": true
+    }
+   ],
+   "cast": {
+    "result": "Success",
+    "effects": [
+     "Flight|KingmakerFlightFlyBuff|5ba4321b-77d9-492d-b134-301176e8460e|5|299.136|True|False|True|True|-1171445504"
+    ],
+    "slotsLeft": 1
+   },
+   "wizardSlotsLeft": 1,
+   "effectsAfterCast": [
+    "Flight|KingmakerFlightFlyBuff|5ba4321b-77d9-492d-b134-301176e8460e|5|299.136|True|False|True|True|-1171445504"
+   ],
+   "grantedWings": 0,
+   "wizard": "5ba4321b-77d9-492d-b134-301176e8460e",
+   "wizardDistance": 12.0,
+   "ready": true
+  },
+  "diceInstalled": true,
+  "pilotSwitch": null,
+  "takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "climb": null,
+  "autoPaused": true,
+  "entry": {
+   "inCombat": true,
+   "turnBased": false,
+   "height": 1.5,
+   "brain": true
+  },
+  "order": {
+   "committed": 1,
+   "message": null,
+   "lastOrder": "Flight Tester|MoveOnly|moving.",
+   "selected": 1,
+   "pointerMode": "Default",
+   "gameMode": "Default",
+   "aiCommand": false,
+   "commands": [
+    "UnitMoveTo"
+   ],
+   "trace": [
+    "f1230 Flight Tester target=0.5 route#0 aim started at 0.02 m (straight up or down) from 0.5 m",
+    "f1230 Flight Tester target=0.5 route#0 drawn refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+    "f1231 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+    "f1374 Flight Tester target=1.5 route#0 aim started at 1.88 m from 1.5 m",
+    "f1374 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+    "f1375 Flight Tester target=1.5 route#0 aim started at 5.79 m from 1.5 m",
+    "f1375 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+    "f1376 Flight Tester target=1.5 route#2 execution route asked",
+    "f1377 Flight Tester target=1.5 route#2 route answered #2: 6.01 m, 2 points"
+   ],
+   "moveCommand": "UnitMoveTo",
+   "closest": 0.01912543,
+   "atOrderEnd": 0.123792045,
+   "endFrame": 1425,
+   "lastOrderAtEnd": "Flight Tester|MoveOnly|arrived.",
+   "heightAtEnd": 1.5,
+   "eventsAtEnd": [
+    "1307 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction < AiBrainController.TickBrain",
+    "1307 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction",
+    "1359 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction < AiBrainController.TickBrain",
+    "1359 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction",
+    "1378 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch < Effects.Dispatch",
+    "1378 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch",
+    "1424 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction < AiBrainController.TickBrain",
+    "1424 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction"
+   ],
+   "clipBytes": 4173675,
+   "rest": 6.27843571,
+   "height": 1.5,
+   "superseded": null,
+   "replacing": [
+    "UnitAttack ai"
+   ]
+  },
+  "walkerControl": {
+   "samples": [
+    [
+     3.659,
+     false,
+     "UnitMoveTo",
+     true
+    ],
+    [
+     3.049,
+     false,
+     "UnitMoveTo",
+     true
+    ],
+    [
+     2.439,
+     false,
+     "UnitMoveTo",
+     true
+    ],
+    [
+     1.714,
+     false,
+     "UnitMoveTo",
+     true
+    ],
+    [
+     1.105,
+     false,
+     "UnitMoveTo",
+     true
+    ],
+    [
+     0.495,
+     false,
+     "UnitMoveTo",
+     true
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ],
+    [
+     0.038,
+     false,
+     "none",
+     false
+    ]
+   ],
+   "moved": 3.96172714,
+   "rest": 0.0382728577,
+   "aiCommand": false,
+   "commands": [],
+   "canMove": true,
+   "hitPoints": 391,
+   "paused": false
+  },
+  "pause": {
+   "first": {
+    "committed": 0,
+    "message": null,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "selected": 1,
+    "pointerMode": "Default",
+    "gameMode": "Pause",
+    "aiCommand": true,
+    "commands": [
+     "UnitAttack"
+    ],
+    "trace": [
+     "f1230 Flight Tester target=0.5 route#0 aim started at 0.02 m (straight up or down) from 0.5 m",
+     "f1230 Flight Tester target=0.5 route#0 drawn refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+     "f1231 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+     "f1374 Flight Tester target=1.5 route#0 aim started at 1.88 m from 1.5 m",
+     "f1374 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+     "f1375 Flight Tester target=1.5 route#0 aim started at 5.79 m from 1.5 m",
+     "f1375 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+     "f1376 Flight Tester target=1.5 route#2 execution route asked",
+     "f1377 Flight Tester target=1.5 route#2 route answered #2: 6.01 m, 2 points",
+     "f1627 Flight Tester target=1.5 route#0 aim started at 3.00 m from 1.5 m",
+     "f1627 Flight Tester target=1.5 route#0 drawn neutral: finding the route..."
+    ],
+    "moveCommand": null
+   },
+   "second": {
+    "committed": 0,
+    "message": null,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "selected": 1,
+    "pointerMode": "Default",
+    "gameMode": "Pause",
+    "aiCommand": true,
+    "commands": [
+     "UnitAttack"
+    ],
+    "trace": [
+     "f1230 Flight Tester target=0.5 route#0 drawn refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+     "f1231 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+     "f1374 Flight Tester target=1.5 route#0 aim started at 1.88 m from 1.5 m",
+     "f1374 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+     "f1375 Flight Tester target=1.5 route#0 aim started at 5.79 m from 1.5 m",
+     "f1375 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+     "f1376 Flight Tester target=1.5 route#2 execution route asked",
+     "f1377 Flight Tester target=1.5 route#2 route answered #2: 6.01 m, 2 points",
+     "f1627 Flight Tester target=1.5 route#0 aim started at 3.00 m from 1.5 m",
+     "f1627 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+     "f1643 Flight Tester target=1.5 route#0 aim started at 3.00 m from 1.5 m",
+     "f1643 Flight Tester target=1.5 route#0 drawn neutral"
+    ],
+    "moveCommand": null
+   },
+   "movedWhilePaused": 0.0,
+   "committedAfterResume": 1,
+   "legFrames": 21,
+   "towardFirst": 0.0,
+   "rest": 0.0482110977,
+   "lastOrderAtEnd": "Flight Tester|MoveOnly|arrived.",
+   "height": 1.5
+  },
+  "rounds": {
+   "judged": 2,
+   "checks": 2,
+   "logged": 2,
+   "enemyAttacks": 1,
+   "height": 1.5,
+   "combatLog": [
+    "Flight Tester · slow flight at round end (flew 9.4 ft of 40 ft) · Fly 20 + 3 = 23 vs DC 10 · succeeded. Stays aloft.",
+    "Flight Tester · hover at round end (flew 0 ft of 40 ft) · Fly 20 + 3 = 23 vs DC 15 · succeeded. Stays aloft."
+   ]
+  },
+  "landing": {
+   "land": true,
+   "grounded": true,
+   "aiTookAt": 0.0,
+   "lostAt": -1.0,
+   "top": 0.5,
+   "shift": 0.0,
+   "verticalEnd": null,
+   "message": null,
+   "couldMove": true,
+   "standard": "UnitAttack ai",
+   "commandEvents": [
+    "1588 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction < AiBrainController.TickBrain",
+    "1588 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction",
+    "1678 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch < Effects.Dispatch",
+    "1678 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch",
+    "1703 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction < AiBrainController.TickBrain",
+    "1703 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction",
+    "1822 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction < AiBrainController.TickBrain",
+    "1822 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction"
+   ],
+   "takeoff": true,
+   "takeoffText": "takeoff pending",
+   "height": 0.5
+  },
+  "pace": {
+   "pilot": true,
+   "inCombatBefore": true,
+   "combined": {
+    "gatesBeforeCtrl": "flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier False; aim Flight Tester",
+    "gatesUnderCtrl": "flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester",
+    "lastRecoveryUnderCtrl": "context changed @ frame 1926",
+    "aiCommandsKeptPreview": 0,
+    "underCtrl": [
+     {
+      "frame": 1989,
+      "ctrl": true,
+      "y": 494.3,
+      "aim": "target 1.50 pinned True explicit True point 3.3 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1990,
+      "ctrl": true,
+      "y": 502.3,
+      "aim": "target 1.58 pinned True explicit True point 3.46 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1991,
+      "ctrl": true,
+      "y": 510.3,
+      "aim": "target 1.74 pinned True explicit True point 3.63 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1992,
+      "ctrl": true,
+      "y": 518.3,
+      "aim": "target 1.90 pinned True explicit True point 3.79 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1993,
+      "ctrl": true,
+      "y": 526.3,
+      "aim": "target 2.06 pinned True explicit True point 3.95 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1994,
+      "ctrl": true,
+      "y": 534.3,
+      "aim": "target 2.22 pinned True explicit True point 4.11 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1995,
+      "ctrl": true,
+      "y": 542.3,
+      "aim": "target 2.38 pinned True explicit True point 4.28 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1996,
+      "ctrl": true,
+      "y": 550.3,
+      "aim": "target 2.54 pinned True explicit True point 4.44 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1997,
+      "ctrl": true,
+      "y": 558.3,
+      "aim": "target 2.70 pinned True explicit True point 4.6 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1998,
+      "ctrl": true,
+      "y": 566.3,
+      "aim": "target 2.86 pinned True explicit True point 4.76 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 1999,
+      "ctrl": true,
+      "y": 574.3,
+      "aim": "target 3.02 pinned True explicit True point 4.93 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2000,
+      "ctrl": true,
+      "y": 582.3,
+      "aim": "target 3.18 pinned True explicit True point 5.09 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2001,
+      "ctrl": true,
+      "y": 590.3,
+      "aim": "target 3.34 pinned True explicit True point 5.25 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2002,
+      "ctrl": true,
+      "y": 598.3,
+      "aim": "target 3.50 pinned True explicit True point 5.41 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2003,
+      "ctrl": true,
+      "y": 606.3,
+      "aim": "target 3.66 pinned True explicit True point 5.58 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2004,
+      "ctrl": true,
+      "y": 614.3,
+      "aim": "target 3.82 pinned True explicit True point 5.74 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2005,
+      "ctrl": true,
+      "y": 622.3,
+      "aim": "target 3.98 pinned True explicit True point 5.9 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2006,
+      "ctrl": true,
+      "y": 630.3,
+      "aim": "target 4.14 pinned True explicit True point 6.06 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2007,
+      "ctrl": true,
+      "y": 638.3,
+      "aim": "target 4.30 pinned True explicit True point 6.23 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2008,
+      "ctrl": true,
+      "y": 646.3,
+      "aim": "target 4.46 pinned True explicit True point 6.39 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2009,
+      "ctrl": true,
+      "y": 654.3,
+      "aim": "target 4.62 pinned True explicit True point 6.55 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2010,
+      "ctrl": true,
+      "y": 662.3,
+      "aim": "target 4.78 pinned True explicit True point 6.71 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2011,
+      "ctrl": true,
+      "y": 670.3,
+      "aim": "target 4.94 pinned True explicit True point 6.88 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2012,
+      "ctrl": true,
+      "y": 678.3,
+      "aim": "target 5.10 pinned True explicit True point 7.04 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2013,
+      "ctrl": true,
+      "y": 686.3,
+      "aim": "target 5.26 pinned True explicit True point 7.04 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2014,
+      "ctrl": true,
+      "y": 690.5,
+      "aim": "target 5.42 pinned True explicit True point 7.04 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2015,
+      "ctrl": true,
+      "y": 690.5,
+      "aim": "target 5.50 pinned True explicit True point 7.04 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier True; aim Flight Tester"
+     },
+     {
+      "frame": 2020,
+      "ctrl": false,
+      "y": 690.5,
+      "aim": "target 5.50 pinned False explicit True point 7.04 m | flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier False; aim Flight Tester"
+     }
+    ],
+    "aimTarget": 5.50000143,
+    "committed": 1,
+    "seconds": 2.876,
+    "overrideWhileMoving": 2.59145236,
+    "rest": 0.005879402,
+    "height": 5.50000143,
+    "lastOrder": "Flight Tester|Diagonal|arrived at 5.5 m.",
+    "message": "Flight Tester: arrived at 5.5 m.",
+    "trace": [
+     "f1627 Flight Tester target=1.5 route#0 aim started at 3.00 m from 1.5 m",
+     "f1627 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+     "f1643 Flight Tester target=1.5 route#0 aim started at 3.00 m from 1.5 m",
+     "f1643 Flight Tester target=1.5 route#0 drawn neutral",
+     "f1677 Flight Tester target=1.5 route#1 execution route asked",
+     "f1677 Flight Tester target=1.5 route#1 route answered #1: 3.00 m, 2 points",
+     "f1983 Flight Tester target=1.5 route#0 aim started at 2.16 m from 1.5 m",
+     "f1983 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+     "f2021 Flight Tester target=5.5 route#31 execution route asked",
+     "f2022 Flight Tester target=5.5 route#31 route answered #31: 7.04 m, 2 points"
+    ]
+   },
+   "inCombatDuring": true,
+   "lastPace": "7.04 m priced 11.04 m: 0.638 of the speed",
+   "priced": 11.04,
+   "speed": 4.064,
+   "expectedOverride": 2.592832,
+   "level": {
+    "committed": 1,
+    "seconds": 2.793,
+    "overrideWhileMoving": -1.0,
+    "rest": 0.00778342551,
+    "height": 5.50000143,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "message": "Flight Tester: arrived.",
+    "trace": [
+     "f1677 Flight Tester target=1.5 route#1 execution route asked",
+     "f1677 Flight Tester target=1.5 route#1 route answered #1: 3.00 m, 2 points",
+     "f1983 Flight Tester target=1.5 route#0 aim started at 2.16 m from 1.5 m",
+     "f1983 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+     "f2021 Flight Tester target=5.5 route#31 execution route asked",
+     "f2022 Flight Tester target=5.5 route#31 route answered #31: 7.04 m, 2 points",
+     "f2097 Flight Tester target=5.5 route#0 aim started at 11.04 m from 5.5 m",
+     "f2097 Flight Tester target=5.5 route#0 drawn neutral: finding the route...",
+     "f2099 Flight Tester target=5.5 route#1 execution route asked",
+     "f2100 Flight Tester target=5.5 route#1 route answered #1: 11.04 m, 2 points"
+    ]
+   },
+   "ratio": 1.02971709,
+   "inCombatAfter": true,
+   "paced": 1,
+   "overrideHeld": true
+  },
+  "modes": {
+   "toTurnBased": [
+    {
+     "t": 0.0,
+     "frame": 2183,
+     "unit": "Baron",
+     "inCombat": true,
+     "commands": "UnitUseAbility at Kobold"
+    },
+    {
+     "t": 0.0,
+     "mode": "Default",
+     "inCombat": true,
+     "paused": false,
+     "turnBasedCombat": true,
+     "waitingForUI": false,
+     "waitingForUICount": 0,
+     "currentTurnUnit": null,
+     "currentTurnStatus": null,
+     "round": 1,
+     "controller": {
+      "m_Enabled": "True",
+      "m_HasEnemyInCombat": "False",
+      "m_HasSurpriseRound": "False",
+      "m_IsUnitsChanged": "True",
+      "TimeScaleWhenIdle": "1",
+      "TimeScaleBetweenTurns": "3",
+      "IsManualPredictionChange": "False",
+      "MaxDelayBetweenIterativeAttacks": "1",
+      "m_NextUnitChosenThisTick": "False",
+      "<HadEnemyAtSomePoint>k__BackingField": "False",
+      "<Initialized>k__BackingField": "True",
+      "<RoundNumber>k__BackingField": "1",
+      "<TimeSinceStart>k__BackingField": "0",
+      "<TimeToNextRound>k__BackingField": "6",
+      "m_NavmeshUpdateTimer": "-58.31931"
+     },
+     "next": null,
+     "order": [
+      {
+       "name": "Flight Tester",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      },
+      {
+       "name": "Baron",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      },
+      {
+       "name": "Kobold",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": true,
+       "visible": true,
+       "party": false,
+       "faction": "Mobs"
+      },
+      {
+       "name": "Baron",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": true,
+       "toNextTurn": 2.49,
+       "initiative": 0.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      }
+     ],
+     "units": [
+      {
+       "name": "Flight Tester",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.50000006
+      },
+      {
+       "name": "Baron",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      },
+      {
+       "name": "Baron",
+       "commands": [
+        "UnitUseAbility"
+       ],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      },
+      {
+       "name": "Kobold",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      }
+     ]
+    }
+   ],
+   "turnBased": true,
+   "heightInTurnBased": 0.5,
+   "realTimeAgain": true,
+   "heightBack": 0.5
+  },
+  "own": {
+   "clicked": true,
+   "attacks": 1,
+   "heightAfterAttack": 0.5,
+   "casts": 1,
+   "height": 0.5
+  },
+  "stop": {
+   "committed": 1,
+   "message": "Flight Tester: slow flight at the end of the round (flew 13.7 ft of 40 ft): Fly d20 20 +3 = 23 vs DC 10: success; still aloft.\nFlight Tester: moving.",
+   "lastOrder": "Flight Tester|MoveOnly|the order was stopped; the rest of the move was not made.",
+   "selected": 1,
+   "pointerMode": "Default",
+   "gameMode": "Default",
+   "aiCommand": false,
+   "commands": [
+    "UnitMoveTo"
+   ],
+   "trace": [
+    "f2021 Flight Tester target=5.5 route#31 execution route asked",
+    "f2022 Flight Tester target=5.5 route#31 route answered #31: 7.04 m, 2 points",
+    "f2097 Flight Tester target=5.5 route#0 aim started at 11.04 m from 5.5 m",
+    "f2097 Flight Tester target=5.5 route#0 drawn neutral: finding the route...",
+    "f2099 Flight Tester target=5.5 route#1 execution route asked",
+    "f2100 Flight Tester target=5.5 route#1 route answered #1: 11.04 m, 2 points",
+    "f2184 Flight Tester target=0.5 route#0 aim started at 0.01 m (straight up or down) from 0.5 m",
+    "f2184 Flight Tester target=0.5 route#0 drawn refused: it is not this character's turn",
+    "f2534 Flight Tester target=0.5 route#0 aim started at 6.00 m from 0.5 m",
+    "f2534 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f2535 Flight Tester target=0.5 route#1 execution route asked",
+    "f2536 Flight Tester target=0.5 route#1 route answered #1: 6.00 m, 2 points"
+   ],
+   "moveCommand": "UnitMoveTo",
+   "afterAll": 1.13138473,
+   "aiTookAt": 0.0,
+   "after": 0.0,
+   "moveAfter": null,
+   "commandEvents": [
+    "2519 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < <PlaytestRealTimeMore>d__1046.MoveNext < <Drive>d__10.MoveNext",
+    "2528 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction < AiBrainController.TickBrain",
+    "2528 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction",
+    "2537 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch < Effects.Dispatch",
+    "2537 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch",
+    "2547 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch2 < <>c.<Stop>b__20_0 < List`1.ForEach",
+    "2548 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction < AiBrainController.TickBrain",
+    "2548 Flight Tester run UnitAttack from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AiBrainController.SelectAction"
+   ],
+   "legs": 0,
+   "height": 0.5
+  },
+  "expiry": {
+   "buff": "KingmakerFlightFlyBuff",
+   "aloftBefore": true,
+   "landed": true,
+   "damage": 0,
+   "message": "Flight Tester: slow flight at the end of the round (flew 9.1 ft of 40 ft): Fly d20 20 +3 = 23 vs DC 10: success; still aloft.\nFlight Tester: the Fly spell has ended; drifting down to the ground.",
+   "recast": "Success",
+   "airborneAgain": true
+  },
+  "dispel": {
+   "buff": "KingmakerFlightFlyBuff",
+   "aloftBefore": true,
+   "landed": true,
+   "damage": 0,
+   "message": null,
+   "recastRested": "test setup: prepared again and rested",
+   "recast": "Success",
+   "airborneAgain": true
+  },
+  "exit": {
+   "foes": 1,
+   "heightBefore": 0.5,
+   "inCombat": false,
+   "height": 0.5
+  }
+ }
+}

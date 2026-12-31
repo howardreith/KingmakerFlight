@@ -1,0 +1,1844 @@
+{
+ "run": "20261231T184900Z-s16-indoor",
+ "scenario": "s16-indoor",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "2436054c45ab1b7c420dd0cf0a02b5afd26dac35",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor cap: a drag far above the indoor band stops at the headroom with a quiet label and reverses at once",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor order: the capped level order flies to its point with no clearance refusal",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor key: a climb key at the cap stops there and says so",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor doorway: a level order through the tavern doorway arrives without height keys, landing to walk through when it must (a 10 s pause during the landing)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor sill: a level order at the indoor limit across a sill or ramp arrives in one order without landing, as high as the passage allows, and one climb-key press reaches the limit again",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor teleport: Dimension Door pinned above the tavern's ceiling arrives lowered to the indoor limit there",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor arch: a high level order descends before the arch, passes low, climbs back where it can and arrives",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "injected pointer and floor point, resolved game ground click, API keys",
+  "tavern": {
+   "id": "TV5",
+   "loaded": true,
+   "enterPoint": "CapitalTavern_Indoor_Enter",
+   "area": "CapitalTavern_Indoor",
+   "states": [
+    {
+     "t": 11.8,
+     "area": "CapitalTavern_Indoor",
+     "mode": "Default",
+     "dialog": null,
+     "paused": false
+    }
+   ],
+   "mode": "Pause",
+   "hover": true,
+   "dragHeights": [
+    0.9166667,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18,
+    1.18
+   ],
+   "capped": 1.18,
+   "label": "1.18 m · indoor limit",
+   "redAtCap": false,
+   "reversed": 0.879999936,
+   "orderMessages": [
+    "Flight Tester: climbing to 1.18 m on the way.",
+    "Flight Tester: arrived at 1.2 m."
+   ],
+   "orderMessage": "Flight Tester: arrived at 1.2 m.",
+   "orderHeight": 1.17999983,
+   "orderTravel": 2.47738886,
+   "climbKey": "already at the indoor limit (1.18 m)",
+   "doorLabel": "1.18 m · indoor limit",
+   "stepAtPause": "landing",
+   "landingPaused": true,
+   "doorClipBytes": 1747140,
+   "doorMessage": "Flight Tester: walked through the passage and arrived.",
+   "doorTravel": 8.049537,
+   "doorRest": 0.0489571244,
+   "doorHeight": null,
+   "passage": "from 1.18 to 1.18 over 8.16 m: Fly 0.00-5.28 m, 1.18->1.10; Fly 5.28-8.16 m, 1.10->1.15; lowest 1.10 at 3.88 m; 114 samples; fly 5.28 m 1.18->1.10 (refused: there is not enough clearance for the flyer) | without the climb back: fly 8.16 m 1.18->1.10 (refused: there is not enough clearance for the flyer) | 5 cm lower: descend here to 1.05; fly 5.28 m 1.05->1.05 (refused: there is not enough clearance for the flyer) | 5 cm lower without the climb back: descend here to 1.05; fly 8.16 m 1.05->1.05 (refused: there is not enough clearance for the flyer) | land and walk: course: fly 4.32 m 1.18->0.50; land at 4.32 m; walk 3.84 m",
+   "refusalAt": "there is not enough clearance for the flyer @ 4.54 m along, 1.05 m, at -18.40 0.08 -5.05, by walls 1 layer 0 bounds 0.00..3.23",
+   "caps": [
+    "0.00 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.98 0.03 -0.55",
+    "0.19 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.99 0.03 -0.74",
+    "0.38 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.00 0.03 -0.93",
+    "0.57 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.01 0.03 -1.12",
+    "0.76 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.02 0.03 -1.31",
+    "0.95 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.03 0.03 -1.50",
+    "1.14 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.04 0.03 -1.69",
+    "1.33 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.05 0.03 -1.88",
+    "1.52 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.07 0.03 -2.07",
+    "1.71 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.08 0.03 -2.26",
+    "1.91 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.09 0.03 -2.45",
+    "2.10 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.10 0.03 -2.64",
+    "2.29 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.11 0.03 -2.83",
+    "2.48 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.12 0.03 -3.02",
+    "2.67 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.13 0.03 -3.21",
+    "2.86 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.14 0.03 -3.40",
+    "2.88 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.15 0.03 -3.42",
+    "2.91 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.15 0.03 -3.45",
+    "2.93 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.15 0.03 -3.47",
+    "2.95 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.15 0.03 -3.49",
+    "2.98 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.15 0.03 -3.52",
+    "3.00 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.15 0.00 -3.54",
+    "3.02 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.15 0.00 -3.57",
+    "3.05 1.16 air 1.18 Unverified physical 9.00 lift 0.02 at -18.16 0.00 -3.59",
+    "3.07 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.16 0.00 -3.61",
+    "3.10 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.16 0.00 -3.64",
+    "3.12 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.16 0.00 -3.66",
+    "3.14 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.16 0.00 -3.68",
+    "3.17 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.16 0.00 -3.71",
+    "3.19 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.16 0.00 -3.73",
+    "3.21 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.17 0.00 -3.76",
+    "3.24 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.17 0.00 -3.78",
+    "3.43 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.18 0.00 -3.97",
+    "3.62 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.19 0.00 -4.16",
+    "3.64 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.19 0.00 -4.18",
+    "3.67 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.19 0.00 -4.21",
+    "3.69 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.19 0.00 -4.23",
+    "3.71 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.19 0.00 -4.25",
+    "3.74 1.14 fine air 1.16 Unverified physical 9.00 lift 0.04 at -18.20 0.00 -4.28",
+    "3.76 1.13 fine air 1.15 Unverified physical 9.00 lift 0.05 at -18.20 0.00 -4.30",
+    "3.79 1.12 fine air 1.14 Unverified physical 9.00 lift 0.06 at -18.20 0.00 -4.33",
+    "3.81 1.11 air 1.13 Unverified physical 9.00 lift 0.07 at -18.20 0.00 -4.35",
+    "3.83 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -18.21 0.00 -4.37",
+    "3.86 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -18.21 0.00 -4.39",
+    "3.88 1.10 fine air 1.12 Unverified physical 9.00 lift 0.08 at -18.22 0.00 -4.42",
+    "3.90 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.23 0.05 -4.44",
+    "3.92 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.23 0.08 -4.46",
+    "3.95 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.24 0.08 -4.48",
+    "3.97 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.24 0.08 -4.50",
+    "3.99 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.25 0.08 -4.53",
+    "4.17 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.30 0.08 -4.70",
+    "4.36 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.35 0.08 -4.88",
+    "4.54 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.40 0.08 -5.05",
+    "4.72 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.45 0.08 -5.23",
+    "4.74 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.46 0.08 -5.25",
+    "4.77 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.46 0.08 -5.27",
+    "4.79 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.47 0.08 -5.29",
+    "4.81 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.48 0.05 -5.31",
+    "4.83 1.10 fine air 1.12 Unverified physical 9.00 lift 0.08 at -18.48 0.00 -5.33",
+    "4.86 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -18.49 0.00 -5.36",
+    "4.88 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -18.49 0.00 -5.38",
+    "4.90 1.11 air 1.13 Unverified physical 9.00 lift 0.07 at -18.50 0.00 -5.40",
+    "4.92 1.12 fine air 1.14 Unverified physical 9.00 lift 0.06 at -18.51 0.00 -5.42",
+    "4.95 1.13 fine air 1.15 Unverified physical 9.00 lift 0.05 at -18.51 0.00 -5.44",
+    "4.97 1.14 fine air 1.16 Unverified physical 9.00 lift 0.04 at -18.52 0.00 -5.47",
+    "4.99 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.53 0.00 -5.49",
+    "5.02 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.53 0.00 -5.51",
+    "5.04 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.54 0.00 -5.53",
+    "5.06 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.54 0.00 -5.55",
+    "5.08 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.55 0.00 -5.58",
+    "5.27 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.60 0.00 -5.75",
+    "5.46 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.66 0.00 -5.93",
+    "5.65 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.72 0.00 -6.12",
+    "5.84 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.78 0.00 -6.30",
+    "6.04 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.84 0.00 -6.48",
+    "6.23 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.90 0.00 -6.67",
+    "6.42 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.96 0.00 -6.85",
+    "6.62 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.02 0.00 -7.03",
+    "6.81 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.08 0.00 -7.22",
+    "7.00 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.14 0.00 -7.40",
+    "7.03 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.15 0.00 -7.42",
+    "7.05 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -19.16 0.00 -7.45",
+    "7.07 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -19.16 0.00 -7.47",
+    "7.10 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -19.17 0.00 -7.49",
+    "7.12 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -19.18 0.00 -7.51",
+    "7.15 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -19.19 0.00 -7.54",
+    "7.17 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -19.19 0.01 -7.56",
+    "7.20 1.17 air 1.19 Unverified physical 9.00 lift 0.01 at -19.20 0.03 -7.58",
+    "7.22 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.21 0.04 -7.61",
+    "7.24 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.22 0.04 -7.63",
+    "7.27 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.22 0.04 -7.65",
+    "7.29 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.23 0.04 -7.68",
+    "7.32 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.24 0.04 -7.70",
+    "7.34 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.25 0.04 -7.72",
+    "7.36 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.25 0.04 -7.74",
+    "7.39 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.26 0.04 -7.77",
+    "7.58 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.32 0.04 -7.95",
+    "7.77 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.38 0.04 -8.13",
+    "7.80 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.39 0.04 -8.16",
+    "7.82 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.40 0.04 -8.18",
+    "7.85 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.40 0.04 -8.20",
+    "7.87 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -19.41 0.03 -8.23",
+    "7.89 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -19.42 0.01 -8.25",
+    "7.92 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -19.43 0.00 -8.27",
+    "7.94 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -19.43 0.00 -8.29",
+    "7.97 1.16 air 1.18 Unverified physical 9.00 lift 0.02 at -19.44 0.00 -8.32",
+    "7.99 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -19.45 0.00 -8.34",
+    "8.01 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -19.46 0.00 -8.36",
+    "8.04 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.46 0.00 -8.39",
+    "8.06 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.47 0.00 -8.41",
+    "8.09 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.48 0.00 -8.43",
+    "8.11 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.49 0.00 -8.45",
+    "8.14 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.49 0.00 -8.48",
+    "8.16 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.50 0.00 -8.50"
+   ],
+   "capSamples": 114,
+   "capSamplesBesideStep": 70,
+   "landWalk": "done",
+   "landWalks": 1,
+   "sill": {
+    "climb": [
+     "altitude pending at 0.5 m",
+     "already at the indoor limit (1.18 m)"
+    ],
+    "cap": 1.18,
+    "pilot": false,
+    "rise": 0.07827963,
+    "found": true,
+    "end": "(-16.88, 0.00, -3.95)",
+    "drawnLabel": "1.18 m · indoor limit",
+    "quoteCost": {
+     "quotes": 21,
+     "ms": 0.894599999999997,
+     "msPerQuote": 0.04259999999999985
+    },
+    "previewSweep": {
+     "stations": 1,
+     "besideStep": 0
+    },
+    "routeCost": null,
+    "atOrder": {
+     "source": "BuffWingsDraconicRed",
+     "sources": [
+      "BuffWingsDraconicRed"
+     ],
+     "pilot": false,
+     "height": 1.18,
+     "ownTurn": true,
+     "movement": -1.0,
+     "binding": {
+      "token": true,
+      "bound": "BuffWingsDraconicRed",
+      "ownerIsFlyer": true,
+      "active": true,
+      "available": "BuffWingsDraconicRed"
+     }
+    },
+    "clickMessage": "Flight Tester: following the planned course. Flight Tester descends here to 1.10 m to pass the low passage.",
+    "committed": 1,
+    "message": "Flight Tester: arrived.",
+    "recheck": {
+     "refusals": 0,
+     "last": null,
+     "nativeDescents": 0,
+     "nativeLandings": 0
+    },
+    "passage": "from 1.18 to 1.18 over 5.21 m: DescendInPlace 0.00-0.00 m, 1.18->1.10; Fly 0.00-5.21 m, 1.10->1.10; lowest 1.10 at 3.57 m; 96 samples; course: descend here to 1.10; fly 5.21 m 1.10->1.10",
+    "refusalAt": "higher airspace is unverified indoors. Try a low hover @ 0.12 m along, 1.180 m (+0.005), lift 0.022, cap 1.158, at -19.43 0.000 -8.35 (the unverified band, first met there, reported last)",
+    "caps": [
+     "0.02 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.47 0.00 -8.43",
+     "0.05 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.46 0.00 -8.41",
+     "0.07 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.45 0.00 -8.39",
+     "0.10 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -19.44 0.00 -8.37",
+     "0.12 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -19.43 0.00 -8.35",
+     "0.15 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -19.41 0.00 -8.33",
+     "0.17 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -19.40 0.00 -8.30",
+     "0.20 1.15 air 1.17 Unverified physical 9.00 lift 0.03 at -19.39 0.01 -8.28",
+     "0.22 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -19.38 0.03 -8.26",
+     "0.24 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.37 0.04 -8.24",
+     "0.27 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.35 0.04 -8.22",
+     "0.29 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.34 0.04 -8.20",
+     "0.32 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.33 0.04 -8.18",
+     "0.34 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.32 0.04 -8.15",
+     "0.37 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.31 0.04 -8.13",
+     "0.39 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.29 0.04 -8.11",
+     "0.59 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.20 0.04 -7.94",
+     "0.78 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -19.10 0.04 -7.77",
+     "0.81 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.09 0.04 -7.75",
+     "0.83 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -19.08 0.04 -7.73",
+     "0.86 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -19.07 0.03 -7.71",
+     "0.88 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -19.06 0.01 -7.68",
+     "0.91 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -19.04 0.00 -7.66",
+     "0.93 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -19.03 0.00 -7.64",
+     "0.95 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -19.02 0.00 -7.62",
+     "0.98 1.16 air 1.18 Unverified physical 9.00 lift 0.02 at -19.01 0.00 -7.60",
+     "1.00 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -19.00 0.00 -7.58",
+     "1.03 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.98 0.00 -7.56",
+     "1.05 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.97 0.00 -7.53",
+     "1.08 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.96 0.00 -7.51",
+     "1.10 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.95 0.00 -7.49",
+     "1.13 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.94 0.00 -7.47",
+     "1.15 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.93 0.00 -7.45",
+     "1.17 1.17 air 1.19 Unverified physical 9.00 lift 0.01 at -18.91 0.00 -7.43",
+     "1.20 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.90 0.00 -7.41",
+     "1.22 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.89 0.00 -7.38",
+     "1.25 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.88 0.00 -7.36",
+     "1.27 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.87 0.00 -7.34",
+     "1.30 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.85 0.00 -7.32",
+     "1.32 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.84 0.00 -7.30",
+     "1.35 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.83 0.00 -7.28",
+     "1.37 1.16 air 1.18 Unverified physical 9.00 lift 0.02 at -18.82 0.00 -7.26",
+     "1.39 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.81 0.00 -7.24",
+     "1.42 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.79 0.00 -7.21",
+     "1.44 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.78 0.00 -7.19",
+     "1.47 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.77 0.00 -7.17",
+     "1.49 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.76 0.00 -7.15",
+     "1.52 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.75 0.00 -7.13",
+     "1.54 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.74 0.00 -7.11",
+     "1.57 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.72 0.00 -7.09",
+     "1.76 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.63 0.00 -6.91",
+     "1.96 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.53 0.00 -6.74",
+     "2.15 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.44 0.00 -6.57",
+     "2.35 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.34 0.00 -6.40",
+     "2.54 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.25 0.00 -6.23",
+     "2.74 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.15 0.00 -6.06",
+     "2.94 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.06 0.00 -5.89",
+     "3.13 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.96 0.00 -5.72",
+     "3.33 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.87 0.00 -5.55",
+     "3.35 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -17.85 0.00 -5.53",
+     "3.38 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -17.84 0.00 -5.50",
+     "3.40 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -17.83 0.00 -5.48",
+     "3.42 1.14 fine air 1.16 Unverified physical 9.00 lift 0.04 at -17.82 0.00 -5.46",
+     "3.45 1.13 fine air 1.15 Unverified physical 9.00 lift 0.05 at -17.81 0.00 -5.44",
+     "3.47 1.12 fine air 1.14 Unverified physical 9.00 lift 0.06 at -17.79 0.00 -5.42",
+     "3.50 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -17.78 0.00 -5.40",
+     "3.52 1.11 air 1.13 Unverified physical 9.00 lift 0.07 at -17.77 0.00 -5.38",
+     "3.55 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -17.76 0.00 -5.35",
+     "3.57 1.10 fine air 1.12 Unverified physical 9.00 lift 0.08 at -17.75 0.00 -5.33",
+     "3.60 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -17.74 0.05 -5.31",
+     "3.62 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.72 0.08 -5.29",
+     "3.64 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.71 0.08 -5.27",
+     "3.67 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.70 0.08 -5.25",
+     "3.69 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.69 0.08 -5.23",
+     "3.72 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.68 0.08 -5.20",
+     "3.91 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.58 0.08 -5.03",
+     "4.11 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.49 0.08 -4.86",
+     "4.31 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.39 0.08 -4.69",
+     "4.50 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.30 0.08 -4.52",
+     "4.53 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.28 0.08 -4.50",
+     "4.55 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.27 0.08 -4.48",
+     "4.57 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.26 0.08 -4.46",
+     "4.60 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -17.25 0.04 -4.44",
+     "4.62 1.10 fine air 1.12 Unverified physical 9.00 lift 0.08 at -17.24 0.00 -4.41",
+     "4.65 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -17.22 0.00 -4.39",
+     "4.67 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -17.21 0.00 -4.37",
+     "4.70 1.11 air 1.13 Unverified physical 9.00 lift 0.07 at -17.20 0.00 -4.35",
+     "4.72 1.12 fine air 1.14 Unverified physical 9.00 lift 0.06 at -17.18 0.00 -4.33",
+     "4.75 1.13 fine air 1.15 Unverified physical 9.00 lift 0.05 at -17.17 0.00 -4.31",
+     "4.77 1.13 fine air 1.15 Unverified physical 9.00 lift 0.05 at -17.15 0.00 -4.29",
+     "4.79 1.14 fine air 1.16 Unverified physical 9.00 lift 0.04 at -17.14 0.00 -4.27",
+     "4.82 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -17.12 0.00 -4.25",
+     "4.84 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -17.11 0.00 -4.24",
+     "4.87 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.09 0.00 -4.22",
+     "5.04 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -16.99 0.00 -4.08",
+     "5.21 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -16.88 0.00 -3.95"
+    ],
+    "capSamples": 96,
+    "capSamplesBesideStep": 69,
+    "rest": 0.0176392309,
+    "height": 1.10327983,
+    "landed": false,
+    "underLimit": 0.07672012,
+    "climbKey": "altitude pending at 1.1 m",
+    "afterClimbKey": 1.18
+   },
+   "ceilingTeleport": {
+    "airborne": true,
+    "found": true,
+    "screen": [
+     885.4851,
+     340.689,
+     38.29869
+    ],
+    "screenHeight": 900,
+    "underPointer": "Flight Tester|1.18|(-16.92, 0.00, -1.98)|31.48|1.98|pointer",
+    "floorReading": "pointer (885, 341) hit polySurface2743 at (-16.92, 0.00, -1.98) handler ClickWithSelectedAbilityHandler frame 1548",
+    "gamePointer": {
+     "object": "polySurface2743",
+     "handler": "ClickWithSelectedAbilityHandler",
+     "hit": [
+      -16.91792,
+      -1.69152645e-05,
+      -1.97755909
+     ]
+    },
+    "pointerHit": {
+     "object": "polySurface2743",
+     "at": [
+      -16.91792,
+      -1.69152645e-05,
+      -1.97755909
+     ],
+     "handler": "ClickWithSelectedAbilityHandler",
+     "offRay": 3.87474643e-07,
+     "ability": "DimensionDoorCasterOnly",
+     "casterHeld": true
+    },
+    "pinnedState": "Flight Tester|5.90|(-16.92, 0.00, -1.98)|31.48|5.12|pinned",
+    "endPointer": [
+     885.4851,
+     580.688965
+    ],
+    "pointerFloor": [
+     -19.6031151,
+     2.04364777,
+     -4.592367
+    ],
+    "pointerHandler": "ClickWithSelectedAbilityHandler",
+    "pointerFloorOff": 3.74480557,
+    "clicked": true,
+    "pin": 5.9,
+    "capped": 1.18,
+    "casts": 1,
+    "offset": 0.0254805218,
+    "owned": 1.18,
+    "lowered": 1,
+    "lastTeleport": "DimensionDoorCasterOnly by Flight Tester: 1 marked, arrival pinned at 5.90 m",
+    "message": "Flight Tester: arrived at 1.18 m, the indoor limit here."
+   }
+  },
+  "arch": {
+   "id": "VT2",
+   "loaded": true,
+   "enterPoint": "VordakaiTombLevel1_AfterRiverTrap",
+   "area": "VordakaiTombLevel1",
+   "states": [
+    {
+     "t": 12.3,
+     "area": "VordakaiTombLevel1",
+     "mode": "Default",
+     "dialog": null,
+     "paused": false
+    }
+   ],
+   "mode": "Pause",
+   "setup": null,
+   "high": true,
+   "label": "",
+   "previewTarget": 2.5,
+   "destinations": true,
+   "pointerMode": "Default",
+   "selected": 1,
+   "source": "BuffWingsDraconicRed",
+   "traceBefore": [
+    "f966 Flight Tester target=1.2 route#1 execution route asked",
+    "f967 Flight Tester target=1.2 route#1 route answered #1: 8.16 m, 4 points",
+    "f1422 Flight Tester target=1.2 route#0 aim started at 5.20 m from 1.2 m",
+    "f1422 Flight Tester target=1.2 route#0 drawn neutral: finding the route...",
+    "f1442 Flight Tester target=1.2 route#1 execution route asked",
+    "f1443 Flight Tester target=1.2 route#1 route answered #1: 5.21 m, 3 points",
+    "f2037 Flight Tester target=2.5 route#0 aim started at 5.25 m from 2.5 m",
+    "f2037 Flight Tester target=2.5 route#0 drawn neutral: finding the route..."
+   ],
+   "groundClick": "Flight's",
+   "samples": [
+    [
+     0.0,
+     2.5,
+     -53.75
+    ],
+    [
+     0.013,
+     2.5,
+     -53.761
+    ],
+    [
+     0.045,
+     2.5,
+     -53.78
+    ],
+    [
+     0.076,
+     2.5,
+     -53.793
+    ],
+    [
+     0.109,
+     2.5,
+     -53.799
+    ],
+    [
+     0.145,
+     2.5,
+     -53.798
+    ],
+    [
+     0.184,
+     2.5,
+     -53.786
+    ],
+    [
+     0.223,
+     2.5,
+     -53.763
+    ],
+    [
+     0.264,
+     2.467,
+     -53.728
+    ],
+    [
+     0.306,
+     2.322,
+     -53.68
+    ],
+    [
+     0.348,
+     2.133,
+     -53.62
+    ],
+    [
+     0.386,
+     1.905,
+     -53.556
+    ],
+    [
+     0.427,
+     1.665,
+     -53.484
+    ],
+    [
+     0.474,
+     1.401,
+     -53.408
+    ],
+    [
+     0.523,
+     1.123,
+     -53.337
+    ],
+    [
+     0.579,
+     1.081,
+     -53.262
+    ],
+    [
+     0.661,
+     1.081,
+     -53.159
+    ],
+    [
+     0.761,
+     1.081,
+     -53.042
+    ],
+    [
+     0.855,
+     1.081,
+     -52.936
+    ],
+    [
+     0.949,
+     1.081,
+     -52.833
+    ],
+    [
+     1.054,
+     1.081,
+     -52.721
+    ],
+    [
+     1.158,
+     1.081,
+     -52.611
+    ],
+    [
+     1.261,
+     1.081,
+     -52.504
+    ],
+    [
+     1.367,
+     1.081,
+     -52.395
+    ],
+    [
+     1.452,
+     1.081,
+     -52.307
+    ],
+    [
+     1.511,
+     1.081,
+     -52.247
+    ],
+    [
+     1.511,
+     1.081,
+     -52.247
+    ],
+    [
+     1.624,
+     1.081,
+     -52.133
+    ],
+    [
+     1.733,
+     1.081,
+     -52.022
+    ],
+    [
+     1.854,
+     1.081,
+     -51.901
+    ],
+    [
+     1.967,
+     1.081,
+     -51.788
+    ],
+    [
+     2.082,
+     1.081,
+     -51.673
+    ],
+    [
+     2.188,
+     1.081,
+     -51.566
+    ],
+    [
+     2.299,
+     1.081,
+     -51.455
+    ],
+    [
+     2.414,
+     1.081,
+     -51.34
+    ],
+    [
+     2.526,
+     1.081,
+     -51.228
+    ],
+    [
+     2.638,
+     1.081,
+     -51.116
+    ],
+    [
+     2.748,
+     1.081,
+     -51.006
+    ],
+    [
+     2.856,
+     1.081,
+     -50.898
+    ],
+    [
+     2.963,
+     1.081,
+     -50.791
+    ],
+    [
+     3.068,
+     1.081,
+     -50.685
+    ],
+    [
+     3.189,
+     1.081,
+     -50.565
+    ],
+    [
+     3.275,
+     1.081,
+     -50.478
+    ],
+    [
+     3.275,
+     1.081,
+     -50.478
+    ],
+    [
+     3.386,
+     1.081,
+     -50.367
+    ],
+    [
+     3.493,
+     1.081,
+     -50.26
+    ],
+    [
+     3.598,
+     1.081,
+     -50.154
+    ],
+    [
+     3.708,
+     1.081,
+     -50.044
+    ],
+    [
+     3.81,
+     1.081,
+     -49.941
+    ],
+    [
+     3.879,
+     1.081,
+     -49.872
+    ],
+    [
+     3.879,
+     1.081,
+     -49.872
+    ],
+    [
+     3.998,
+     1.081,
+     -49.753
+    ],
+    [
+     4.113,
+     1.105,
+     -49.638
+    ],
+    [
+     4.223,
+     1.137,
+     -49.528
+    ],
+    [
+     4.336,
+     1.167,
+     -49.414
+    ],
+    [
+     4.449,
+     1.198,
+     -49.302
+    ],
+    [
+     4.567,
+     1.229,
+     -49.183
+    ],
+    [
+     4.678,
+     1.261,
+     -49.073
+    ],
+    [
+     4.796,
+     1.291,
+     -48.954
+    ],
+    [
+     4.906,
+     1.324,
+     -48.844
+    ],
+    [
+     5.022,
+     1.354,
+     -48.728
+    ],
+    [
+     5.139,
+     1.386,
+     -48.611
+    ],
+    [
+     5.214,
+     1.418,
+     -48.536
+    ],
+    [
+     5.214,
+     1.448,
+     -48.536
+    ]
+   ],
+   "message": "Flight Tester: arrived.",
+   "rest": 0.0363929234,
+   "final": 1.44802392,
+   "passage": "from 2.50 to 2.50 over 5.26 m: Fly 0.00-3.92 m, 2.50->1.08; Fly 3.92-5.26 m, 1.08->1.82; lowest 1.08 at 3.47 m; 78 samples; fly 3.92 m 2.50->1.08; fly 1.35 m 1.08->1.82 (refused: higher airspace is unverified indoors. Try a low hover) | climb back 5 cm under the caps: course: fly 3.92 m 2.50->1.08; fly 1.35 m 1.08->1.45",
+   "refusalAt": "higher airspace is unverified indoors. Try a low hover @ 0.38 m along, 1.292 m (+0.005), lift 0.000, cap 2.634, at -1.32 -7.964 -49.46 (the unverified band, first met there, reported last)",
+   "caps": [
+    "0.19 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.27 -7.96 -53.56",
+    "0.38 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.29 -7.96 -53.37",
+    "0.57 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.31 -7.96 -53.18",
+    "0.76 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.33 -7.96 -52.99",
+    "0.95 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.34 -7.96 -52.81",
+    "1.14 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.36 -7.96 -52.62",
+    "1.33 1.18 air 1.20 Unverified physical 2.61 lift 0.00 at -1.38 -7.96 -52.43",
+    "1.35 1.18 fine air 1.20 Unverified physical 2.59 lift 0.00 at -1.38 -7.96 -52.40",
+    "1.38 1.18 fine air 1.20 Unverified physical 2.57 lift 0.00 at -1.39 -7.96 -52.38",
+    "1.40 1.18 fine air 1.20 Unverified physical 2.56 lift 0.00 at -1.39 -7.96 -52.36",
+    "1.42 1.18 fine air 1.20 Unverified physical 2.56 lift 0.00 at -1.39 -7.96 -52.33",
+    "1.45 1.16 fine air 1.18 Unverified physical 2.54 lift 0.02 at -1.39 -7.96 -52.31",
+    "1.47 1.15 fine air 1.17 Unverified physical 2.53 lift 0.03 at -1.40 -7.96 -52.29",
+    "1.50 1.13 fine air 1.15 Unverified physical 2.51 lift 0.05 at -1.40 -7.96 -52.26",
+    "1.52 1.12 air 1.14 Unverified physical 2.50 lift 0.06 at -1.40 -7.96 -52.24",
+    "1.54 1.11 fine air 1.13 Unverified physical 2.49 lift 0.07 at -1.40 -7.96 -52.21",
+    "1.57 1.10 fine air 1.12 Unverified physical 2.48 lift 0.08 at -1.40 -7.96 -52.19",
+    "1.59 1.09 fine air 1.11 Unverified physical 2.47 lift 0.09 at -1.40 -7.96 -52.16",
+    "1.62 1.09 fine air 1.11 Unverified physical 2.47 lift 0.09 at -1.40 -7.96 -52.14",
+    "1.64 1.08 fine air 1.10 Unverified physical 2.46 lift 0.10 at -1.40 -7.96 -52.11",
+    "1.67 1.13 fine air 1.15 Unverified physical 2.46 lift 0.05 at -1.40 -7.91 -52.09",
+    "1.69 1.17 fine air 1.19 Unverified physical 2.46 lift 0.01 at -1.40 -7.87 -52.06",
+    "1.72 1.18 air 1.20 Unverified physical 2.46 lift 0.00 at -1.40 -7.86 -52.04",
+    "1.92 1.18 air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.84",
+    "2.12 1.18 air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.64",
+    "2.14 1.18 fine air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.61",
+    "2.17 1.18 fine air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.59",
+    "2.19 1.18 fine air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.56",
+    "2.22 1.16 fine air 1.18 Unverified physical 2.26 lift 0.02 placement 2.26 at -1.40 -7.88 -51.54",
+    "2.24 1.15 fine air 1.17 Unverified physical 2.26 lift 0.03 placement 2.26 at -1.40 -7.90 -51.51",
+    "2.27 1.15 fine air 1.17 Unverified physical 2.26 lift 0.03 placement 2.26 at -1.40 -7.90 -51.49",
+    "2.29 1.16 fine air 1.18 Unverified physical 2.27 lift 0.02 placement 2.27 at -1.40 -7.90 -51.46",
+    "2.32 1.16 air 1.18 Unverified physical 2.28 lift 0.02 placement 2.28 at -1.40 -7.90 -51.44",
+    "2.34 1.17 fine air 1.19 Unverified physical 2.28 lift 0.01 placement 2.28 at -1.40 -7.90 -51.42",
+    "2.36 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.39",
+    "2.39 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.37",
+    "2.41 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.35",
+    "2.43 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.33",
+    "2.45 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.30",
+    "2.47 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.28",
+    "2.50 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.26",
+    "2.52 1.18 air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.24",
+    "2.72 1.18 air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.04",
+    "2.74 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.02",
+    "2.76 1.17 fine air 1.19 Unverified physical 2.28 lift 0.01 placement 2.28 at -1.40 -7.90 -50.99",
+    "2.79 1.16 fine air 1.18 Unverified physical 2.28 lift 0.02 placement 2.28 at -1.40 -7.90 -50.97",
+    "2.81 1.16 fine air 1.18 Unverified physical 2.27 lift 0.02 placement 2.27 at -1.40 -7.90 -50.95",
+    "2.83 1.15 fine air 1.17 Unverified physical 2.27 lift 0.03 placement 2.27 at -1.40 -7.90 -50.93",
+    "2.85 1.15 fine air 1.17 Unverified physical 2.26 lift 0.03 placement 2.26 at -1.40 -7.90 -50.90",
+    "2.87 1.15 fine air 1.17 Unverified physical 2.26 lift 0.03 placement 2.26 at -1.40 -7.90 -50.88",
+    "2.90 1.17 fine air 1.19 Unverified physical 2.26 lift 0.01 placement 2.26 at -1.40 -7.87 -50.86",
+    "2.92 1.18 air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -50.84",
+    "3.12 1.18 air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -50.64",
+    "3.32 1.18 air 1.20 Unverified physical 2.34 lift 0.00 placement 2.34 at -1.40 -7.86 -50.44",
+    "3.34 1.18 fine air 1.20 Unverified physical 2.46 lift 0.00 at -1.40 -7.86 -50.41",
+    "3.37 1.18 fine air 1.20 Unverified physical 2.46 lift 0.00 at -1.40 -7.86 -50.39",
+    "3.39 1.18 fine air 1.20 Unverified physical 2.46 lift 0.00 at -1.39 -7.86 -50.37",
+    "3.42 1.18 fine air 1.20 Unverified physical 2.46 lift 0.00 at -1.39 -7.87 -50.34",
+    "3.44 1.13 fine air 1.15 Unverified physical 2.46 lift 0.05 at -1.39 -7.91 -50.32",
+    "3.47 1.08 fine air 1.10 Unverified physical 2.46 lift 0.10 at -1.39 -7.96 -50.29",
+    "3.49 1.08 fine air 1.10 Unverified physical 2.46 lift 0.10 at -1.39 -7.96 -50.27",
+    "3.51 1.09 air 1.11 Unverified physical 2.47 lift 0.09 at -1.39 -7.96 -50.24",
+    "3.54 1.10 fine air 1.12 Unverified physical 2.48 lift 0.08 at -1.38 -7.96 -50.22",
+    "3.56 1.11 fine air 1.13 Unverified physical 2.48 lift 0.07 at -1.38 -7.96 -50.20",
+    "3.59 1.12 fine air 1.14 Unverified physical 2.49 lift 0.06 at -1.38 -7.96 -50.17",
+    "3.61 1.13 fine air 1.15 Unverified physical 2.51 lift 0.05 at -1.38 -7.96 -50.15",
+    "3.64 1.14 fine air 1.16 Unverified physical 2.52 lift 0.04 at -1.38 -7.96 -50.12",
+    "3.66 1.16 fine air 1.18 Unverified physical 2.54 lift 0.02 at -1.37 -7.96 -50.10",
+    "3.68 1.18 fine air 1.20 Unverified physical 2.56 lift 0.00 at -1.37 -7.96 -50.07",
+    "3.71 1.18 air 1.20 Unverified physical 2.56 lift 0.00 at -1.37 -7.96 -50.05",
+    "3.90 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.36 -7.96 -49.86",
+    "4.10 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.34 -7.96 -49.66",
+    "4.29 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.33 -7.96 -49.47",
+    "4.49 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.31 -7.96 -49.28",
+    "4.68 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.30 -7.96 -49.08",
+    "4.87 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.28 -7.96 -48.89",
+    "5.07 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.27 -7.96 -48.69",
+    "5.26 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -48.50"
+   ],
+   "capSamples": 78,
+   "capSamplesBesideStep": 51,
+   "combatLog": [
+    "Flight Tester descends to 1.08 m to pass the low passage, then climbs back to 1.45 m."
+   ],
+   "underArchMax": 1.081,
+   "notices": 1,
+   "notice": "Flight Tester descends to 1.08 m to pass the low passage, then climbs back to 1.45 m.",
+   "climbBack": 1.45
+  },
+  "archTurn": {
+   "combat": [
+    {
+     "t": 0.0,
+     "mode": "Default",
+     "inCombat": false,
+     "paused": false,
+     "turnBasedCombat": false,
+     "waitingForUI": false,
+     "waitingForUICount": 0,
+     "currentTurnUnit": null,
+     "currentTurnStatus": null,
+     "round": 0,
+     "controller": {
+      "m_Enabled": "True",
+      "m_HasEnemyInCombat": "False",
+      "m_HasSurpriseRound": "False",
+      "m_IsUnitsChanged": "False",
+      "TimeScaleWhenIdle": "1",
+      "TimeScaleBetweenTurns": "3",
+      "IsManualPredictionChange": "False",
+      "MaxDelayBetweenIterativeAttacks": "1",
+      "m_NextUnitChosenThisTick": "False",
+      "<HadEnemyAtSomePoint>k__BackingField": "False",
+      "<Initialized>k__BackingField": "False",
+      "<RoundNumber>k__BackingField": "0",
+      "<TimeSinceStart>k__BackingField": "0",
+      "<TimeToNextRound>k__BackingField": "0",
+      "m_NavmeshUpdateTimer": "0"
+     },
+     "next": null,
+     "order": [],
+     "units": []
+    },
+    {
+     "t": 1.0,
+     "mode": "Default",
+     "inCombat": true,
+     "paused": false,
+     "turnBasedCombat": true,
+     "waitingForUI": true,
+     "waitingForUICount": 1,
+     "currentTurnUnit": null,
+     "currentTurnStatus": null,
+     "round": 1,
+     "controller": {
+      "m_Enabled": "True",
+      "m_HasEnemyInCombat": "True",
+      "m_HasSurpriseRound": "False",
+      "m_IsUnitsChanged": "False",
+      "TimeScaleWhenIdle": "1",
+      "TimeScaleBetweenTurns": "3",
+      "IsManualPredictionChange": "False",
+      "MaxDelayBetweenIterativeAttacks": "1",
+      "m_NextUnitChosenThisTick": "False",
+      "<HadEnemyAtSomePoint>k__BackingField": "True",
+      "<Initialized>k__BackingField": "True",
+      "<RoundNumber>k__BackingField": "1",
+      "<TimeSinceStart>k__BackingField": "0",
+      "<TimeToNextRound>k__BackingField": "6",
+      "m_NavmeshUpdateTimer": "0"
+     },
+     "next": null,
+     "order": [
+      {
+       "name": "Kobold",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": true,
+       "visible": true,
+       "party": false,
+       "faction": "Mobs"
+      },
+      {
+       "name": "Baron",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 3.0,
+       "initiative": 3.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      },
+      {
+       "name": "Flight Tester",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 6.0,
+       "initiative": 6.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      }
+     ],
+     "units": [
+      {
+       "name": "Flight Tester",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 1.4480238
+      },
+      {
+       "name": "Baron",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      },
+      {
+       "name": "Kobold",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      }
+     ]
+    },
+    {
+     "t": 2.0,
+     "mode": "Default",
+     "inCombat": true,
+     "paused": false,
+     "turnBasedCombat": true,
+     "waitingForUI": true,
+     "waitingForUICount": 1,
+     "currentTurnUnit": null,
+     "currentTurnStatus": null,
+     "round": 1,
+     "controller": {
+      "m_Enabled": "True",
+      "m_HasEnemyInCombat": "True",
+      "m_HasSurpriseRound": "False",
+      "m_IsUnitsChanged": "False",
+      "TimeScaleWhenIdle": "1",
+      "TimeScaleBetweenTurns": "3",
+      "IsManualPredictionChange": "False",
+      "MaxDelayBetweenIterativeAttacks": "1",
+      "m_NextUnitChosenThisTick": "False",
+      "<HadEnemyAtSomePoint>k__BackingField": "True",
+      "<Initialized>k__BackingField": "True",
+      "<RoundNumber>k__BackingField": "1",
+      "<TimeSinceStart>k__BackingField": "0",
+      "<TimeToNextRound>k__BackingField": "6",
+      "m_NavmeshUpdateTimer": "0"
+     },
+     "next": null,
+     "order": [
+      {
+       "name": "Kobold",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": true,
+       "visible": true,
+       "party": false,
+       "faction": "Mobs"
+      },
+      {
+       "name": "Baron",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 3.0,
+       "initiative": 3.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      },
+      {
+       "name": "Flight Tester",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 6.0,
+       "initiative": 6.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      }
+     ],
+     "units": [
+      {
+       "name": "Flight Tester",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 1.4480238
+      },
+      {
+       "name": "Baron",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      },
+      {
+       "name": "Kobold",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      }
+     ]
+    },
+    {
+     "t": 3.0,
+     "mode": "Default",
+     "inCombat": true,
+     "paused": false,
+     "turnBasedCombat": true,
+     "waitingForUI": true,
+     "waitingForUICount": 1,
+     "currentTurnUnit": null,
+     "currentTurnStatus": null,
+     "round": 1,
+     "controller": {
+      "m_Enabled": "True",
+      "m_HasEnemyInCombat": "True",
+      "m_HasSurpriseRound": "False",
+      "m_IsUnitsChanged": "False",
+      "TimeScaleWhenIdle": "1",
+      "TimeScaleBetweenTurns": "3",
+      "IsManualPredictionChange": "False",
+      "MaxDelayBetweenIterativeAttacks": "1",
+      "m_NextUnitChosenThisTick": "False",
+      "<HadEnemyAtSomePoint>k__BackingField": "True",
+      "<Initialized>k__BackingField": "True",
+      "<RoundNumber>k__BackingField": "1",
+      "<TimeSinceStart>k__BackingField": "0",
+      "<TimeToNextRound>k__BackingField": "6",
+      "m_NavmeshUpdateTimer": "0"
+     },
+     "next": null,
+     "order": [
+      {
+       "name": "Kobold",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": true,
+       "visible": true,
+       "party": false,
+       "faction": "Mobs"
+      },
+      {
+       "name": "Baron",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 3.0,
+       "initiative": 3.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      },
+      {
+       "name": "Flight Tester",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 6.0,
+       "initiative": 6.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      }
+     ],
+     "units": [
+      {
+       "name": "Flight Tester",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 1.4480238
+      },
+      {
+       "name": "Baron",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      },
+      {
+       "name": "Kobold",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      }
+     ]
+    },
+    {
+     "t": 4.0,
+     "mode": "Default",
+     "inCombat": true,
+     "paused": false,
+     "turnBasedCombat": true,
+     "waitingForUI": true,
+     "waitingForUICount": 1,
+     "currentTurnUnit": null,
+     "currentTurnStatus": null,
+     "round": 1,
+     "controller": {
+      "m_Enabled": "True",
+      "m_HasEnemyInCombat": "True",
+      "m_HasSurpriseRound": "False",
+      "m_IsUnitsChanged": "False",
+      "TimeScaleWhenIdle": "1",
+      "TimeScaleBetweenTurns": "3",
+      "IsManualPredictionChange": "False",
+      "MaxDelayBetweenIterativeAttacks": "1",
+      "m_NextUnitChosenThisTick": "False",
+      "<HadEnemyAtSomePoint>k__BackingField": "True",
+      "<Initialized>k__BackingField": "True",
+      "<RoundNumber>k__BackingField": "1",
+      "<TimeSinceStart>k__BackingField": "0",
+      "<TimeToNextRound>k__BackingField": "6",
+      "m_NavmeshUpdateTimer": "0"
+     },
+     "next": null,
+     "order": [
+      {
+       "name": "Kobold",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": true,
+       "visible": true,
+       "party": false,
+       "faction": "Mobs"
+      },
+      {
+       "name": "Baron",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 3.0,
+       "initiative": 3.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      },
+      {
+       "name": "Flight Tester",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 6.0,
+       "initiative": 6.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      }
+     ],
+     "units": [
+      {
+       "name": "Flight Tester",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 1.4480238
+      },
+      {
+       "name": "Baron",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      },
+      {
+       "name": "Kobold",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      }
+     ]
+    }
+   ],
+   "ownTurn": true,
+   "leftAtTurn": 12.192,
+   "climb": null,
+   "turnAfterClimb": "Flight Tester",
+   "leftAfterClimb": 10.088048,
+   "heightBefore": 2.5,
+   "passageBefore": "from 2.50 to 2.50 over 5.26 m: Fly 0.00-3.92 m, 2.50->1.08; Fly 3.92-5.26 m, 1.08->1.82; lowest 1.08 at 3.47 m; 78 samples; fly 3.92 m 2.50->1.08; fly 1.35 m 1.08->1.82 (refused: higher airspace is unverified indoors. Try a low hover) | climb back 5 cm under the caps: course: fly 3.92 m 2.50->1.08; fly 1.35 m 1.08->1.45",
+   "fiveFootStep": false,
+   "label": "1.3 m · Cost 23.5 ft · Est. left 9.6 ft\nFlight Tester descends to 1.08 m to pass the low passage, then climbs back to 1.34 m.",
+   "quoted": 7.162794,
+   "selectBranch": "game",
+   "selectedAfterClear": 0,
+   "turnUnitAtSelect": "Flight Tester",
+   "leftAtSelect": 10.088048,
+   "sameTurnAtSelect": true,
+   "directlyControllable": true,
+   "pausedAtSelect": false,
+   "selectedAtClick": 1,
+   "flyerAloneSelected": true,
+   "flyerTurnAtClick": true,
+   "selectedName": "Flight Tester (the flyer)",
+   "heldAtClick": 2.5,
+   "eventsBeforeClick": [
+    "18:51:00.721 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.198",
+    "18:51:00.760 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.229",
+    "18:51:00.796 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.261",
+    "18:51:00.835 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.291",
+    "18:51:00.871 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.324",
+    "18:51:00.908 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.354",
+    "18:51:00.948 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.386",
+    "18:51:00.983 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.418",
+    "18:51:01.021 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.448",
+    "18:51:13.782 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=2.5"
+   ],
+   "playerClick": {
+    "pressSelected": "the flyer",
+    "pressFlyerAlone": true,
+    "pressFlyerTurn": true,
+    "pressFrame": 2570
+   },
+   "groundClick": "Flight's",
+   "groundClickErrors": 0,
+   "groundClickError": null,
+   "commandsAfterClick": "UnitMoveTo",
+   "moveAfterClick": "UnitMoveTo player",
+   "recheckRefusal": null,
+   "routeRefusalAfterClick": "too high for the archway. Descend before crossing @ 0.97 m along, 2.50 m, at -1.25 -7.96 -49.50",
+   "nativePassage": null,
+   "stageAfterClick": "flying",
+   "committed": 1,
+   "spent": 7.16279936,
+   "message": "Flight Tester: arrived.",
+   "passage": "from 2.50 to 2.50 over 5.21 m: Fly 0.00-3.97 m, 2.50->1.08; Fly 3.97-5.21 m, 1.08->1.34; lowest 1.08 at 1.76 m; 77 samples; course: fly 3.97 m 2.50->1.08; fly 1.24 m 1.08->1.34",
+   "refusalAt": "too high for the archway. Descend before crossing @ 0.97 m along, 2.50 m, at -1.25 -7.96 -49.50",
+   "caps": [
+    "0.00 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -48.54",
+    "0.19 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -48.73",
+    "0.39 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -48.92",
+    "0.58 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -49.12",
+    "0.77 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -49.31",
+    "0.97 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.25 -7.96 -49.50",
+    "1.16 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.25 -7.96 -49.69",
+    "1.35 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.25 -7.96 -49.89",
+    "1.54 1.18 air 1.20 Unverified physical 2.53 lift 0.00 at -1.25 -7.96 -50.08",
+    "1.57 1.16 fine air 1.18 Unverified physical 2.51 lift 0.02 at -1.25 -7.96 -50.11",
+    "1.59 1.14 fine air 1.16 Unverified physical 2.50 lift 0.04 at -1.25 -7.96 -50.13",
+    "1.62 1.13 fine air 1.15 Unverified physical 2.48 lift 0.05 at -1.25 -7.96 -50.15",
+    "1.64 1.11 fine air 1.13 Unverified physical 2.47 lift 0.07 at -1.25 -7.96 -50.18",
+    "1.67 1.10 fine air 1.12 Unverified physical 2.46 lift 0.08 at -1.25 -7.96 -50.20",
+    "1.69 1.10 fine air 1.12 Unverified physical 2.45 lift 0.08 at -1.25 -7.96 -50.23",
+    "1.71 1.09 fine air 1.11 Unverified physical 2.45 lift 0.09 at -1.25 -7.96 -50.25",
+    "1.74 1.08 air 1.10 Unverified physical 2.44 lift 0.10 at -1.25 -7.96 -50.27",
+    "1.76 1.08 fine air 1.10 Unverified physical 2.44 lift 0.10 at -1.25 -7.96 -50.30",
+    "1.79 1.14 fine air 1.16 Unverified physical 2.44 lift 0.04 at -1.25 -7.90 -50.32",
+    "1.81 1.18 fine air 1.20 Unverified physical 2.43 lift 0.00 at -1.25 -7.86 -50.35",
+    "1.83 1.18 fine air 1.20 Unverified physical 2.43 lift 0.00 at -1.25 -7.86 -50.37",
+    "1.86 1.18 fine air 1.20 Unverified physical 2.43 lift 0.00 at -1.25 -7.86 -50.39",
+    "1.88 1.18 fine air 1.20 Unverified physical 2.34 lift 0.00 placement 2.34 at -1.25 -7.86 -50.42",
+    "1.91 1.18 fine air 1.20 Unverified physical 2.31 lift 0.00 placement 2.31 at -1.25 -7.86 -50.44",
+    "1.93 1.18 air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.25 -7.86 -50.47",
+    "2.12 1.18 air 1.20 Unverified physical 2.23 lift 0.00 placement 2.23 at -1.25 -7.86 -50.66",
+    "2.32 1.18 air 1.20 Unverified physical 2.23 lift 0.00 placement 2.23 at -1.25 -7.86 -50.85",
+    "2.34 1.15 fine air 1.17 Unverified physical 2.24 lift 0.03 placement 2.24 at -1.25 -7.89 -50.88",
+    "2.37 1.15 fine air 1.17 Unverified physical 2.24 lift 0.03 placement 2.24 at -1.25 -7.90 -50.90",
+    "2.39 1.15 fine air 1.17 Unverified physical 2.24 lift 0.03 placement 2.24 at -1.25 -7.90 -50.93",
+    "2.41 1.16 fine air 1.18 Unverified physical 2.25 lift 0.02 placement 2.25 at -1.25 -7.90 -50.95",
+    "2.44 1.17 fine air 1.19 Unverified physical 2.25 lift 0.01 placement 2.25 at -1.25 -7.90 -50.97",
+    "2.46 1.17 fine air 1.19 Unverified physical 2.26 lift 0.01 placement 2.26 at -1.25 -7.90 -51.00",
+    "2.49 1.18 fine air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.02",
+    "2.51 1.18 air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.05",
+    "2.70 1.18 air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.24",
+    "2.73 1.18 fine air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.26",
+    "2.75 1.18 fine air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.29",
+    "2.78 1.18 fine air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.31",
+    "2.80 1.18 fine air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.34",
+    "2.82 1.18 fine air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.36",
+    "2.85 1.18 fine air 1.20 Unverified physical 2.27 lift 0.00 placement 2.27 at -1.25 -7.90 -51.38",
+    "2.87 1.17 fine air 1.19 Unverified physical 2.26 lift 0.01 placement 2.26 at -1.25 -7.90 -51.41",
+    "2.90 1.16 air 1.18 Unverified physical 2.25 lift 0.02 placement 2.25 at -1.25 -7.90 -51.43",
+    "2.92 1.16 fine air 1.18 Unverified physical 2.25 lift 0.02 placement 2.25 at -1.25 -7.90 -51.46",
+    "2.94 1.15 fine air 1.17 Unverified physical 2.24 lift 0.03 placement 2.24 at -1.25 -7.90 -51.48",
+    "2.97 1.15 fine air 1.17 Unverified physical 2.24 lift 0.03 placement 2.24 at -1.25 -7.90 -51.51",
+    "2.99 1.16 fine air 1.18 Unverified physical 2.24 lift 0.02 placement 2.24 at -1.25 -7.89 -51.53",
+    "3.02 1.18 fine air 1.20 Unverified physical 2.23 lift 0.00 placement 2.23 at -1.25 -7.86 -51.55",
+    "3.04 1.18 fine air 1.20 Unverified physical 2.23 lift 0.00 placement 2.23 at -1.25 -7.86 -51.58",
+    "3.07 1.18 fine air 1.20 Unverified physical 2.23 lift 0.00 placement 2.23 at -1.25 -7.86 -51.60",
+    "3.09 1.18 air 1.20 Unverified physical 2.23 lift 0.00 placement 2.23 at -1.25 -7.86 -51.63",
+    "3.28 1.18 air 1.20 Unverified physical 2.23 lift 0.00 placement 2.23 at -1.25 -7.86 -51.82",
+    "3.48 1.18 air 1.20 Unverified physical 2.43 lift 0.00 at -1.25 -7.86 -52.01",
+    "3.50 1.18 fine air 1.20 Unverified physical 2.43 lift 0.00 at -1.25 -7.86 -52.04",
+    "3.52 1.18 fine air 1.20 Unverified physical 2.43 lift 0.00 at -1.25 -7.86 -52.06",
+    "3.55 1.14 fine air 1.16 Unverified physical 2.44 lift 0.04 at -1.25 -7.90 -52.08",
+    "3.57 1.08 fine air 1.10 Unverified physical 2.44 lift 0.10 at -1.25 -7.96 -52.11",
+    "3.60 1.08 fine air 1.10 Unverified physical 2.44 lift 0.10 at -1.25 -7.96 -52.13",
+    "3.62 1.09 fine air 1.11 Unverified physical 2.45 lift 0.09 at -1.25 -7.96 -52.16",
+    "3.64 1.10 fine air 1.12 Unverified physical 2.45 lift 0.08 at -1.25 -7.96 -52.18",
+    "3.67 1.10 air 1.12 Unverified physical 2.46 lift 0.08 at -1.25 -7.96 -52.21",
+    "3.69 1.12 fine air 1.14 Unverified physical 2.47 lift 0.06 at -1.25 -7.96 -52.23",
+    "3.72 1.13 fine air 1.15 Unverified physical 2.48 lift 0.05 at -1.25 -7.96 -52.25",
+    "3.74 1.14 fine air 1.16 Unverified physical 2.50 lift 0.04 at -1.25 -7.96 -52.28",
+    "3.77 1.16 fine air 1.18 Unverified physical 2.52 lift 0.02 at -1.25 -7.96 -52.30",
+    "3.79 1.18 fine air 1.20 Unverified physical 2.54 lift 0.00 at -1.25 -7.96 -52.33",
+    "3.81 1.18 fine air 1.20 Unverified physical 2.54 lift 0.00 at -1.25 -7.96 -52.35",
+    "3.84 1.18 fine air 1.20 Unverified physical 2.54 lift 0.00 at -1.25 -7.96 -52.37",
+    "3.86 1.18 air 1.20 Unverified physical 2.56 lift 0.00 at -1.25 -7.96 -52.40",
+    "4.06 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.25 -7.96 -52.59",
+    "4.25 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.25 -7.96 -52.78",
+    "4.44 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.25 -7.96 -52.98",
+    "4.63 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -53.17",
+    "4.83 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -53.36",
+    "5.02 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -53.56",
+    "5.21 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -53.75"
+   ],
+   "capSamples": 77,
+   "capSamplesBesideStep": 49,
+   "rest": 0.0,
+   "final": 1.34462416,
+   "nativeWalksStoppedDuring": 0,
+   "handoffEvents": [
+    "9|2574|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.00000|4.96459|retire native=0 kept=0 cmd=none stopped=0 moving=0",
+    "10|2574|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.00000|4.96459|commit cost=7.1628|dc=none|frame=2574|unit=6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|serial=5|speed=2.0320|move=UnitMoveTo#968816640"
+   ],
+   "samples": [
+    [
+     0.074,
+     2.5,
+     -48.61
+    ],
+    [
+     0.148,
+     2.342,
+     -48.684
+    ],
+    [
+     0.225,
+     2.182,
+     -48.761
+    ],
+    [
+     0.297,
+     2.016,
+     -48.833
+    ],
+    [
+     0.373,
+     1.861,
+     -48.91
+    ],
+    [
+     0.45,
+     1.698,
+     -48.986
+    ],
+    [
+     0.525,
+     1.533,
+     -49.061
+    ],
+    [
+     0.606,
+     1.371,
+     -49.143
+    ],
+    [
+     0.687,
+     1.197,
+     -49.223
+    ],
+    [
+     0.763,
+     1.08,
+     -49.299
+    ],
+    [
+     0.84,
+     1.08,
+     -49.376
+    ],
+    [
+     0.915,
+     1.08,
+     -49.452
+    ],
+    [
+     0.995,
+     1.08,
+     -49.531
+    ],
+    [
+     1.068,
+     1.08,
+     -49.604
+    ],
+    [
+     1.14,
+     1.08,
+     -49.677
+    ],
+    [
+     1.222,
+     1.08,
+     -49.758
+    ],
+    [
+     1.302,
+     1.08,
+     -49.838
+    ],
+    [
+     1.375,
+     1.08,
+     -49.911
+    ],
+    [
+     1.447,
+     1.08,
+     -49.983
+    ],
+    [
+     1.52,
+     1.08,
+     -50.056
+    ],
+    [
+     1.592,
+     1.08,
+     -50.128
+    ],
+    [
+     1.663,
+     1.08,
+     -50.199
+    ],
+    [
+     1.736,
+     1.08,
+     -50.272
+    ],
+    [
+     1.811,
+     1.08,
+     -50.347
+    ],
+    [
+     1.883,
+     1.08,
+     -50.42
+    ],
+    [
+     1.957,
+     1.08,
+     -50.493
+    ],
+    [
+     2.035,
+     1.08,
+     -50.571
+    ],
+    [
+     2.109,
+     1.08,
+     -50.645
+    ],
+    [
+     2.183,
+     1.08,
+     -50.719
+    ],
+    [
+     2.258,
+     1.08,
+     -50.794
+    ],
+    [
+     2.329,
+     1.08,
+     -50.865
+    ],
+    [
+     2.402,
+     1.08,
+     -50.939
+    ],
+    [
+     2.476,
+     1.08,
+     -51.012
+    ],
+    [
+     2.55,
+     1.08,
+     -51.087
+    ],
+    [
+     2.622,
+     1.08,
+     -51.158
+    ],
+    [
+     2.674,
+     1.08,
+     -51.21
+    ],
+    [
+     2.75,
+     1.08,
+     -51.287
+    ],
+    [
+     2.829,
+     1.08,
+     -51.365
+    ],
+    [
+     2.901,
+     1.08,
+     -51.438
+    ],
+    [
+     2.973,
+     1.08,
+     -51.509
+    ],
+    [
+     3.044,
+     1.08,
+     -51.581
+    ],
+    [
+     3.123,
+     1.08,
+     -51.66
+    ],
+    [
+     3.201,
+     1.08,
+     -51.738
+    ],
+    [
+     3.282,
+     1.08,
+     -51.819
+    ],
+    [
+     3.354,
+     1.08,
+     -51.89
+    ],
+    [
+     3.435,
+     1.08,
+     -51.972
+    ],
+    [
+     3.516,
+     1.08,
+     -52.053
+    ],
+    [
+     3.59,
+     1.08,
+     -52.126
+    ],
+    [
+     3.665,
+     1.08,
+     -52.201
+    ],
+    [
+     3.746,
+     1.08,
+     -52.282
+    ],
+    [
+     3.819,
+     1.08,
+     -52.355
+    ],
+    [
+     3.9,
+     1.08,
+     -52.436
+    ],
+    [
+     3.972,
+     1.08,
+     -52.509
+    ],
+    [
+     3.972,
+     1.08,
+     -52.509
+    ],
+    [
+     4.049,
+     1.08,
+     -52.585
+    ],
+    [
+     4.123,
+     1.096,
+     -52.66
+    ],
+    [
+     4.205,
+     1.112,
+     -52.741
+    ],
+    [
+     4.276,
+     1.13,
+     -52.813
+    ],
+    [
+     4.35,
+     1.145,
+     -52.886
+    ],
+    [
+     4.428,
+     1.161,
+     -52.965
+    ],
+    [
+     4.509,
+     1.177,
+     -53.046
+    ],
+    [
+     4.584,
+     1.195,
+     -53.12
+    ],
+    [
+     4.665,
+     1.21,
+     -53.202
+    ],
+    [
+     4.742,
+     1.228,
+     -53.278
+    ],
+    [
+     4.823,
+     1.244,
+     -53.359
+    ],
+    [
+     4.898,
+     1.261,
+     -53.434
+    ],
+    [
+     4.976,
+     1.277,
+     -53.512
+    ],
+    [
+     5.057,
+     1.294,
+     -53.593
+    ],
+    [
+     5.134,
+     1.311,
+     -53.671
+    ],
+    [
+     5.214,
+     1.328,
+     -53.75
+    ],
+    [
+     5.214,
+     1.345,
+     -53.75
+    ]
+   ],
+   "underArchMax": 1.08
+  }
+ }
+}

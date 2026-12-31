@@ -1,0 +1,479 @@
+{
+ "run": "20261231T082732Z-s17-save-motion-write",
+ "scenario": "s17-save-motion-write",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "3ed9ca9b8d195cea5bf6d6c18da77dc7e89b8288",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: sourced takeoff",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: refused while climbing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: refused while travelling",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: refused while descending",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: refused while landing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: landed between",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: four refusals, then airborne at rest",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: at rest before the save",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null,
+ "transfer": {
+  "trial.writer": "",
+  "trial.harness": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+  "trial.firstFrame": 381,
+  "trial.inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+  "trial.loadFrame": 381,
+  "trial.first": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 463,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.companion": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 463,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.countedHash": "150116ba83b637ac3f1f470aa065ffa8f052d05533901e84c5ad9e9c7e746201",
+  "trial.idle": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 473,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.barSetup": {
+   "placedByGame": false,
+   "placedByHarnessAt": 3
+  },
+  "trial.takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "trial.probes": [
+   {
+    "state": "climbing",
+    "frame": 532,
+    "owned": 0.579050362,
+    "carrier": 0.5790503,
+    "moving": false,
+    "legs": 1,
+    "position": [
+     20.25,
+     1.9874,
+     10.75
+    ],
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "probes": 1
+   },
+   {
+    "state": "travelling",
+    "frame": 553,
+    "owned": 1.5,
+    "carrier": 1.50000012,
+    "moving": true,
+    "legs": 0,
+    "position": [
+     20.25,
+     2.9084,
+     10.75
+    ],
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "probes": 1
+   },
+   {
+    "state": "descending",
+    "frame": 563,
+    "owned": 1.37742627,
+    "carrier": 1.37742615,
+    "moving": false,
+    "legs": 1,
+    "position": [
+     20.25,
+     2.7858,
+     10.75
+    ],
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "probes": 1
+   },
+   {
+    "state": "landing",
+    "frame": 580,
+    "owned": 0.441490978,
+    "carrier": 0.441490948,
+    "moving": false,
+    "legs": 1,
+    "position": [
+     20.25,
+     1.8499,
+     10.75
+    ],
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "probes": 1
+   }
+  ],
+  "trial.climb": {
+   "action": "altitude",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 0.5,
+   "altitudeAfter": 0.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "altitude pending at 0.5 m"
+  },
+  "trial.descent": {
+   "action": "altitude",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 1.5,
+   "altitudeAfter": 1.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "altitude pending at 1.5 m"
+  },
+  "trial.land": {
+   "action": "land",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 0.5,
+   "altitudeAfter": 0.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "land pending at 0.5 m"
+  },
+  "trial.takeoffAgain": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "trial.savedHeight": 0.5,
+  "trial.before": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 629,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.90839744,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.9084,
+    10.75
+   ],
+   "carrier": 0.50000006,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1056964608,
+   "owned": 0.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=24; enabled=True; appliedFrame=628; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.370; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 629,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.requestFrame": 629,
+  "trial.callbackFrame": 635,
+  "trial.after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 691,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.90839744,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.9084,
+    10.75
+   ],
+   "carrier": 0.50000006,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1056964608,
+   "owned": 0.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=86; enabled=True; appliedFrame=690; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.frames": 6,
+  "trial.settled": true,
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S17_REST.zks",
+   "sha256": "36f416b34fabf6a779adabafd3946a6d2a1cedd23b9a28f682f76b3ad6a2d3ba",
+   "bytes": 760106,
+   "problem": null,
+   "frame": 691
+  },
+  "trial.requests": 1,
+  "trial.prepared": 1,
+  "trial.denied": 0
+ }
+}

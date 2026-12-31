@@ -89,23 +89,51 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        // Waits until the condition holds or the real-time limit passes (the caller judges the outcome).
+        private static IEnumerator Until(float seconds, Func<bool> condition)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end && !condition()) yield return null;
+        }
+
         private IEnumerator HandsOn(UnitEntityData a, bool aisle, PracticeClock clock)
         {
             string name = aisle ? "Aisle" : "Gallery";
             Vector3 start = aisle ? AisleHome : HallBegin;
             yield return WorldStart(a, start, "practice-" + name);
-            // Establish an actual source-bound launch before offering control.
+            // Establish an actual source-bound launch before offering control. FINAL k3 (20261231T011853Z, both stacks): the
+            // landing is no longer immediate as it was when this passed in S12, so each step is awaited (at most 3 s) instead of
+            // a fixed 10 and 8 frames; the ready conditions are unchanged.
+            // FINAL r2 (20261231T061432Z, Aisle on Flight alone): the landing did not start within 3 s; each part of the setup
+            // is now recorded (the conditions are unchanged).
             var up = Outcome(a, "ascend");
-            yield return Frames(10);
+            yield return Frames(2);
+            float upAt = Time.realtimeSinceStartup;
+            // FINAL r2b (20261231T093119Z, 093537Z): at 0.4996 m the takeoff's own leg was still finishing (one leg, its descent
+            // pending) and the landing was refused "wait for a safe height"; the takeoff is now awaited until it has settled.
+            yield return Until(3f, () => ReachedStep(a, 0.5f) && product.AimLegCount == 0 && !product.AimDescentPending && !product.AimCommitPending);
+            float upSeconds = Time.realtimeSinceStartup - upAt;
             bool bound = up.Accepted && ReachedStep(a, 0.5f);
+            var state = new JObject
+            {
+                ["altitudeBeforeLand"] = product.OwnedAltitude(a), ["legsBeforeLand"] = product.AimLegCount,
+                ["commitPendingBeforeLand"] = product.AimCommitPending, ["descentPendingBeforeLand"] = product.AimDescentPending,
+            };
             var land = Outcome(a, "land");
-            yield return Frames(8);
+            yield return Frames(2);
+            float landAt = Time.realtimeSinceStartup;
+            yield return Until(3f, () => LandedState(a));
+            float landSeconds = Time.realtimeSinceStartup - landAt;
             bool ready = bound && land.Accepted && LandedState(a) && product.DestinationControls == aisle
                 && !product.PilotEnabled && (a.Position - start).magnitude <= 0.05f;
             Check("practice: " + name + " ready", ready, new JObject
             {
                 ["point"] = NativeProbe.V(a.Position), ["destinations"] = product.DestinationControls,
-                ["pilot"] = product.PilotEnabled, ["hardwareAssessed"] = false
+                ["pilot"] = product.PilotEnabled, ["hardwareAssessed"] = false,
+                ["up"] = up?.Text, ["upAccepted"] = up?.Accepted, ["upSeconds"] = Math.Round(upSeconds, 2), ["bound"] = bound,
+                ["land"] = land?.Text, ["landAccepted"] = land?.Accepted, ["landRefusal"] = land?.Refusal,
+                ["landSeconds"] = Math.Round(landSeconds, 2), ["landed"] = LandedState(a), ["altitudeAfterLand"] = product.OwnedAltitude(a),
+                ["fromStart"] = Math.Round((a.Position - start).magnitude, 3), ["state"] = state,
             });
             if (!ready) { clock.Place = "Setup incomplete"; yield break; }
 

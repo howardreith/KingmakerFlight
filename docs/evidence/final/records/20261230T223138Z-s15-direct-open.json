@@ -1,0 +1,3240 @@
+{
+ "run": "20261230T223138Z-s15-direct-open",
+ "scenario": "s15-direct-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "e63cf9a956149f7d5f60505cb725a6bdf3a04b4b",
+ "dirty": false,
+ "dll_sha256": "b1dd925578f76a5fb8c864349cb07c6908bd28cc61dd674000a81b40fe2514a5",
+ "harness_sha256": "d21a3da656eb8701938d443ef4ab21bb82fa2cb5ad8e69cac65ce792866fa5fa",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct setup: one Wings takeoff to minimum height on a measured course",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "native level: one aerial confirmation and a paused redirect from a running native move",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct replay: only A and C ran, failed replacement left A in motion",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "vertical order: one released fractional target, intermediate mechanical height and stable footprint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "vertical order: one released fractional target, intermediate mechanical height and stable footprint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "vertical order: one released fractional target, intermediate mechanical height and stable footprint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "vertical land: voluntary descent has intermediate mechanical heights and a grounded endpoint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "vertical order: one released fractional target, intermediate mechanical height and stable footprint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "vertical order: one released fractional target, intermediate mechanical height and stable footprint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "vertical order: one released fractional target, intermediate mechanical height and stable footprint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "vertical land: voluntary descent has intermediate mechanical heights and a grounded endpoint",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct Wings Stop: restore just the unacquired activation",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct Wings Stop: restore just the unacquired activation",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct Wings before recognition: stop",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct Wings before recognition: walk",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct Wings before recognition: acquire",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct sweep: no speculative route, refusal or pending caption",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct press: the game keeps the pointer and no order is issued before click resolution",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct reversal: a moving flyer returned before the outbound order arrived",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "injected in-scene cursor, native Tick and selection, resolved ground call on reversal",
+  "takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "rise": [
+   {
+    "frame": 1104,
+    "game": 43251.674999999996,
+    "height": 0.011149521,
+    "owner": 0.01114952,
+    "entity": 0.0111495256,
+    "view": 0.0111495256,
+    "drift": 0.0,
+    "pose": "not posed"
+   },
+   {
+    "frame": 1105,
+    "game": 43251.715,
+    "height": 0.03754825,
+    "owner": 0.0375482552,
+    "entity": 0.037548244,
+    "view": 0.037548244,
+    "drift": 0.0,
+    "pose": "posed frames=1; enabled=True; appliedFrame=1104; weight=1.000; fold=0.545; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1106,
+    "game": 43251.752,
+    "height": 0.08197227,
+    "owner": 0.08197228,
+    "entity": 0.08197224,
+    "view": 0.08197224,
+    "drift": 0.0,
+    "pose": "posed frames=2; enabled=True; appliedFrame=1105; weight=1.000; fold=0.523; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1107,
+    "game": 43251.792,
+    "height": 0.133659661,
+    "owner": 0.133659676,
+    "entity": 0.133659661,
+    "view": 0.133659661,
+    "drift": 0.0,
+    "pose": "posed frames=3; enabled=True; appliedFrame=1106; weight=1.000; fold=0.502; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1108,
+    "game": 43251.831999999995,
+    "height": 0.196549878,
+    "owner": 0.196549863,
+    "entity": 0.196549892,
+    "view": 0.196549892,
+    "drift": 0.0,
+    "pose": "posed frames=4; enabled=True; appliedFrame=1107; weight=1.000; fold=0.480; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1109,
+    "game": 43251.871999999996,
+    "height": 0.26284194,
+    "owner": 0.26284197,
+    "entity": 0.26284194,
+    "view": 0.26284194,
+    "drift": 0.0,
+    "pose": "posed frames=5; enabled=True; appliedFrame=1108; weight=1.000; fold=0.460; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1110,
+    "game": 43251.912,
+    "height": 0.328322083,
+    "owner": 0.328322053,
+    "entity": 0.328322053,
+    "view": 0.328322053,
+    "drift": 0.0,
+    "pose": "posed frames=6; enabled=True; appliedFrame=1109; weight=1.000; fold=0.448; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1111,
+    "game": 43251.952,
+    "height": 0.3887761,
+    "owner": 0.388776064,
+    "entity": 0.388776064,
+    "view": 0.388776064,
+    "drift": 0.0,
+    "pose": "posed frames=7; enabled=True; appliedFrame=1110; weight=1.000; fold=0.436; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1112,
+    "game": 43251.992,
+    "height": 0.439989984,
+    "owner": 0.43999,
+    "entity": 0.439989924,
+    "view": 0.439989924,
+    "drift": 0.0,
+    "pose": "posed frames=8; enabled=True; appliedFrame=1111; weight=1.000; fold=0.434; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1113,
+    "game": 43252.032,
+    "height": 0.477749944,
+    "owner": 0.477749974,
+    "entity": 0.477749944,
+    "view": 0.477749944,
+    "drift": 0.0,
+    "pose": "posed frames=9; enabled=True; appliedFrame=1112; weight=1.000; fold=0.430; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1114,
+    "game": 43252.072,
+    "height": 0.497841835,
+    "owner": 0.497841865,
+    "entity": 0.497841835,
+    "view": 0.497841835,
+    "drift": 0.0,
+    "pose": "posed frames=10; enabled=True; appliedFrame=1113; weight=1.000; fold=0.432; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1115,
+    "game": 43252.109,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=11; enabled=True; appliedFrame=1114; weight=1.000; fold=0.450; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1116,
+    "game": 43252.149,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=12; enabled=True; appliedFrame=1115; weight=1.000; fold=0.077; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1117,
+    "game": 43252.189,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=13; enabled=True; appliedFrame=1116; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.148; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1118,
+    "game": 43252.229,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=14; enabled=True; appliedFrame=1117; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.216; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1119,
+    "game": 43252.269,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=15; enabled=True; appliedFrame=1118; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.254; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1120,
+    "game": 43252.309,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=16; enabled=True; appliedFrame=1119; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.290; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1121,
+    "game": 43252.347,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=17; enabled=True; appliedFrame=1120; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.312; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1122,
+    "game": 43252.386999999995,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=18; enabled=True; appliedFrame=1121; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.326; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1123,
+    "game": 43252.426999999996,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=19; enabled=True; appliedFrame=1122; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.339; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1124,
+    "game": 43252.467,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=20; enabled=True; appliedFrame=1123; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.348; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1125,
+    "game": 43252.507,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=21; enabled=True; appliedFrame=1124; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.357; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1126,
+    "game": 43252.547,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=22; enabled=True; appliedFrame=1125; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.364; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1127,
+    "game": 43252.587,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=23; enabled=True; appliedFrame=1126; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.370; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1128,
+    "game": 43252.627,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=24; enabled=True; appliedFrame=1127; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.374; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1129,
+    "game": 43252.667,
+    "height": 0.50000006,
+    "owner": 0.5,
+    "entity": 0.5000001,
+    "view": 0.5000001,
+    "drift": 0.0,
+    "pose": "posed frames=25; enabled=True; appliedFrame=1128; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.376; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   }
+  ],
+  "baseAltitude": 0.50000006,
+  "distance": 7.0,
+  "nativeLevel": {
+   "optionsOff": true,
+   "groundClickMark": false,
+   "native": true,
+   "groundMoveMark": false,
+   "marks": 1,
+   "lines": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "clover": [
+    4.0,
+    1.0,
+    -10.67646,
+    1.15107667,
+    -5.386318,
+    1.0
+   ],
+   "cloverGround": 0.6510767,
+   "orders": 0,
+   "searches": 0,
+   "outbound": 1.66488528,
+   "before": 0.50000006,
+   "held": true,
+   "pauseDrift": 0.0,
+   "pausedSearches": 0,
+   "pausedOrders": 0,
+   "miss": 0.008079628,
+   "after": 0.50000006,
+   "returnOrders": 1,
+   "returnSearches": 2,
+   "bytes": 1218255
+  },
+  "sweep": [
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   },
+   {
+    "drawn": true,
+    "label": "",
+    "guide": [
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.2784314,
+     1.0,
+     0.3882353,
+     0.6666667,
+     0.018,
+     0.018
+    ],
+    "state": "neutral",
+    "searches": 0
+   }
+  ],
+  "sweepBytes": 566862,
+  "sweepSearches": 0,
+  "red": 0,
+  "pendingCaptions": 0,
+  "afterPause": 0,
+  "above": {
+   "pressed": true,
+   "beforeRelease": 0,
+   "pixels": 5.0,
+   "drag": true,
+   "box": false,
+   "changedSelection": true,
+   "held": 0,
+   "released": true,
+   "orders": 0,
+   "pending": false
+  },
+  "pointerEntries": 21,
+  "pointerBodies": 21,
+  "downClaimed": false,
+  "pointerTicksSuppressed": 0,
+  "ordersDuringDrag": 0,
+  "below": {
+   "pressed": true,
+   "beforeRelease": 0,
+   "pixels": 3.0,
+   "drag": false,
+   "box": false,
+   "held": 0,
+   "released": true,
+   "orders": 1
+  },
+  "outbound": 1.71308112,
+  "legAtReversal": 1,
+  "arrivedBeforeVertical": true,
+  "returnMiss": 0.0279879551,
+  "orders": 2,
+  "previews": 0,
+  "executionSearches": 2,
+  "last": "Flight Tester|MoveOnly|arrived.",
+  "frames": 35,
+  "bytes": 1679451,
+  "trace": [
+   "f1160 Flight Tester target=0.5 route#0 aim started at 1.66 m from 0.5 m",
+   "f1160 Flight Tester target=0.5 route#0 drawn neutral",
+   "f1169 Flight Tester target=0.5 route#1 execution route asked",
+   "f1170 Flight Tester target=0.5 route#2 execution route asked",
+   "f1170 Flight Tester target=0.5 route#2 route answered #2: 1.91 m, 2 points",
+   "f1218 Flight Tester target=0.5 route#0 aim started at 0.01 m (straight up or down) from 0.5 m",
+   "f1218 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+   "f1224 Flight Tester target=0.5 route#0 aim started at 0.19 m (straight up or down) from 0.5 m",
+   "f1224 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+   "f1225 Flight Tester target=0.5 route#0 aim started at 0.38 m (straight up or down) from 0.5 m",
+   "f1225 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+   "f1226 Flight Tester target=0.5 route#0 aim started at 0.58 m from 0.5 m",
+   "f1226 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1227 Flight Tester target=0.5 route#0 aim started at 0.77 m from 0.5 m",
+   "f1227 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1228 Flight Tester target=0.5 route#0 aim started at 0.96 m from 0.5 m",
+   "f1228 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1229 Flight Tester target=0.5 route#0 aim started at 1.16 m from 0.5 m",
+   "f1229 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1230 Flight Tester target=0.5 route#0 aim started at 1.35 m from 0.5 m",
+   "f1230 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1231 Flight Tester target=0.5 route#0 aim started at 1.55 m from 0.5 m",
+   "f1231 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1232 Flight Tester target=0.5 route#0 aim started at 1.74 m from 0.5 m",
+   "f1232 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1233 Flight Tester target=0.5 route#0 aim started at 1.94 m from 0.5 m",
+   "f1233 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1234 Flight Tester target=0.5 route#0 aim started at 2.13 m from 0.5 m",
+   "f1234 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1235 Flight Tester target=0.5 route#0 aim started at 2.33 m from 0.5 m",
+   "f1235 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1236 Flight Tester target=0.5 route#0 aim started at 2.52 m from 0.5 m",
+   "f1236 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1237 Flight Tester target=0.5 route#0 aim started at 2.71 m from 0.5 m",
+   "f1237 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1238 Flight Tester target=0.5 route#0 aim started at 2.91 m from 0.5 m",
+   "f1238 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1239 Flight Tester target=0.5 route#0 aim started at 3.10 m from 0.5 m",
+   "f1239 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1240 Flight Tester target=0.5 route#0 aim started at 3.30 m from 0.5 m",
+   "f1240 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1241 Flight Tester target=0.5 route#0 aim started at 3.49 m from 0.5 m",
+   "f1241 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1242 Flight Tester target=0.5 route#0 aim started at 3.69 m from 0.5 m",
+   "f1242 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1243 Flight Tester target=0.5 route#0 aim started at 3.88 m from 0.5 m",
+   "f1243 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1244 Flight Tester target=0.5 route#0 aim started at 4.08 m from 0.5 m",
+   "f1244 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1245 Flight Tester target=0.5 route#0 aim started at 4.27 m from 0.5 m",
+   "f1245 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1246 Flight Tester target=0.5 route#0 aim started at 4.46 m from 0.5 m",
+   "f1246 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1247 Flight Tester target=0.5 route#0 aim started at 4.66 m from 0.5 m",
+   "f1247 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1248 Flight Tester target=0.5 route#0 aim started at 4.85 m from 0.5 m",
+   "f1248 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1249 Flight Tester target=0.5 route#0 aim started at 5.05 m from 0.5 m",
+   "f1249 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1250 Flight Tester target=0.5 route#0 aim started at 5.24 m from 0.5 m",
+   "f1250 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1251 Flight Tester target=0.5 route#0 aim started at 5.44 m from 0.5 m",
+   "f1251 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1252 Flight Tester target=0.5 route#0 aim started at 5.63 m from 0.5 m",
+   "f1252 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1253 Flight Tester target=0.5 route#0 aim started at 5.83 m from 0.5 m",
+   "f1253 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1254 Flight Tester target=0.5 route#0 aim started at 6.02 m from 0.5 m",
+   "f1254 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1255 Flight Tester target=0.5 route#0 aim started at 6.21 m from 0.5 m",
+   "f1255 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1256 Flight Tester target=0.5 route#0 aim started at 6.41 m from 0.5 m",
+   "f1256 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1257 Flight Tester target=0.5 route#0 aim started at 6.60 m from 0.5 m",
+   "f1257 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1258 Flight Tester target=0.5 route#0 aim started at 6.80 m from 0.5 m",
+   "f1258 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1259 Flight Tester target=0.5 route#0 aim started at 6.99 m from 0.5 m",
+   "f1259 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1270 Flight Tester target=0.5 route#0 aim started at 7.27 m from 0.5 m",
+   "f1270 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1296 Flight Tester target=0.5 route#0 aim started at 6.99 m from 0.5 m",
+   "f1296 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1313 Flight Tester target=0.5 route#0 aim started at 7.27 m from 0.5 m",
+   "f1313 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1322 Flight Tester target=0.5 route#1 execution route asked",
+   "f1323 Flight Tester target=0.5 route#1 route answered #1: 7.27 m, 2 points",
+   "f1353 Flight Tester target=0.5 route#0 aim started at 1.83 m from 0.5 m",
+   "f1353 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+   "f1353 Flight Tester target=0.5 route#1 execution route asked",
+   "f1354 Flight Tester target=0.5 route#1 route answered #1: 1.95 m, 2 points"
+  ],
+  "redirects": {
+   "input": "game ground clicks, controlled path delivery, one synthetic null result",
+   "hook": true,
+   "continued": true,
+   "progress": 0.6093478,
+   "refused": 1,
+   "waitingB": true,
+   "generationB": 45,
+   "generationC": 46,
+   "waitingC": true,
+   "acceptedC": "request=1 waiting=False problem=none pending=none callbacks=10 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node",
+   "afterReplay": "request=1 waiting=False problem=none pending=none callbacks=12 discarded=2 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node",
+   "miss": 0.0436185263,
+   "height": 0.50000006,
+   "orders": 2,
+   "settled": true,
+   "trace": [
+    "f1160 Flight Tester target=0.5 route#0 aim started at 1.66 m from 0.5 m",
+    "f1160 Flight Tester target=0.5 route#0 drawn neutral",
+    "f1169 Flight Tester target=0.5 route#1 execution route asked",
+    "f1170 Flight Tester target=0.5 route#2 execution route asked",
+    "f1170 Flight Tester target=0.5 route#2 route answered #2: 1.91 m, 2 points",
+    "f1218 Flight Tester target=0.5 route#0 aim started at 0.01 m (straight up or down) from 0.5 m",
+    "f1218 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+    "f1224 Flight Tester target=0.5 route#0 aim started at 0.19 m (straight up or down) from 0.5 m",
+    "f1224 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+    "f1225 Flight Tester target=0.5 route#0 aim started at 0.38 m (straight up or down) from 0.5 m",
+    "f1225 Flight Tester target=0.5 route#0 drawn neutral: nothing to do: that is where the character is",
+    "f1226 Flight Tester target=0.5 route#0 aim started at 0.58 m from 0.5 m",
+    "f1226 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1227 Flight Tester target=0.5 route#0 aim started at 0.77 m from 0.5 m",
+    "f1227 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1228 Flight Tester target=0.5 route#0 aim started at 0.96 m from 0.5 m",
+    "f1228 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1229 Flight Tester target=0.5 route#0 aim started at 1.16 m from 0.5 m",
+    "f1229 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1230 Flight Tester target=0.5 route#0 aim started at 1.35 m from 0.5 m",
+    "f1230 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1231 Flight Tester target=0.5 route#0 aim started at 1.55 m from 0.5 m",
+    "f1231 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1232 Flight Tester target=0.5 route#0 aim started at 1.74 m from 0.5 m",
+    "f1232 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1233 Flight Tester target=0.5 route#0 aim started at 1.94 m from 0.5 m",
+    "f1233 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1234 Flight Tester target=0.5 route#0 aim started at 2.13 m from 0.5 m",
+    "f1234 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1235 Flight Tester target=0.5 route#0 aim started at 2.33 m from 0.5 m",
+    "f1235 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1236 Flight Tester target=0.5 route#0 aim started at 2.52 m from 0.5 m",
+    "f1236 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1237 Flight Tester target=0.5 route#0 aim started at 2.71 m from 0.5 m",
+    "f1237 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1238 Flight Tester target=0.5 route#0 aim started at 2.91 m from 0.5 m",
+    "f1238 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1239 Flight Tester target=0.5 route#0 aim started at 3.10 m from 0.5 m",
+    "f1239 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1240 Flight Tester target=0.5 route#0 aim started at 3.30 m from 0.5 m",
+    "f1240 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1241 Flight Tester target=0.5 route#0 aim started at 3.49 m from 0.5 m",
+    "f1241 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1242 Flight Tester target=0.5 route#0 aim started at 3.69 m from 0.5 m",
+    "f1242 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1243 Flight Tester target=0.5 route#0 aim started at 3.88 m from 0.5 m",
+    "f1243 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1244 Flight Tester target=0.5 route#0 aim started at 4.08 m from 0.5 m",
+    "f1244 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1245 Flight Tester target=0.5 route#0 aim started at 4.27 m from 0.5 m",
+    "f1245 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1246 Flight Tester target=0.5 route#0 aim started at 4.46 m from 0.5 m",
+    "f1246 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1247 Flight Tester target=0.5 route#0 aim started at 4.66 m from 0.5 m",
+    "f1247 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1248 Flight Tester target=0.5 route#0 aim started at 4.85 m from 0.5 m",
+    "f1248 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1249 Flight Tester target=0.5 route#0 aim started at 5.05 m from 0.5 m",
+    "f1249 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1250 Flight Tester target=0.5 route#0 aim started at 5.24 m from 0.5 m",
+    "f1250 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1251 Flight Tester target=0.5 route#0 aim started at 5.44 m from 0.5 m",
+    "f1251 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1252 Flight Tester target=0.5 route#0 aim started at 5.63 m from 0.5 m",
+    "f1252 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1253 Flight Tester target=0.5 route#0 aim started at 5.83 m from 0.5 m",
+    "f1253 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1254 Flight Tester target=0.5 route#0 aim started at 6.02 m from 0.5 m",
+    "f1254 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1255 Flight Tester target=0.5 route#0 aim started at 6.21 m from 0.5 m",
+    "f1255 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1256 Flight Tester target=0.5 route#0 aim started at 6.41 m from 0.5 m",
+    "f1256 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1257 Flight Tester target=0.5 route#0 aim started at 6.60 m from 0.5 m",
+    "f1257 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1258 Flight Tester target=0.5 route#0 aim started at 6.80 m from 0.5 m",
+    "f1258 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1259 Flight Tester target=0.5 route#0 aim started at 6.99 m from 0.5 m",
+    "f1259 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1270 Flight Tester target=0.5 route#0 aim started at 7.27 m from 0.5 m",
+    "f1270 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1296 Flight Tester target=0.5 route#0 aim started at 6.99 m from 0.5 m",
+    "f1296 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1313 Flight Tester target=0.5 route#0 aim started at 7.27 m from 0.5 m",
+    "f1313 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1322 Flight Tester target=0.5 route#1 execution route asked",
+    "f1323 Flight Tester target=0.5 route#1 route answered #1: 7.27 m, 2 points",
+    "f1353 Flight Tester target=0.5 route#0 aim started at 1.83 m from 0.5 m",
+    "f1353 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1353 Flight Tester target=0.5 route#1 execution route asked",
+    "f1354 Flight Tester target=0.5 route#1 route answered #1: 1.95 m, 2 points",
+    "f1393 Flight Tester target=0.5 route#0 aim started at 6.97 m from 0.5 m",
+    "f1393 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1393 Flight Tester target=0.5 route#1 execution route asked",
+    "f1394 Flight Tester target=0.5 route#1 route answered #1: 6.97 m, 2 points",
+    "f1416 Flight Tester target=0.5 route#0 aim started at 0.96 m from 0.5 m",
+    "f1416 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1416 Flight Tester target=0.5 route#1 execution route asked",
+    "f1417 Flight Tester target=0.5 route#1 route answered #1: no route (search not complete)",
+    "f1418 Flight Tester target=0.5 route#1 drawn refused: no route to that point",
+    "f1419 Flight Tester target=0.5 route#2 drawn neutral: finding the route...",
+    "f1421 Flight Tester target=0.5 route#0 aim started at 4.39 m from 0.5 m",
+    "f1421 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f1421 Flight Tester target=0.5 route#1 execution route asked",
+    "f1424 Flight Tester target=0.5 route#0 aim started at 2.00 m from 0.5 m",
+    "f1424 Flight Tester target=0.5 route#1 execution route asked",
+    "f1424 Flight Tester target=0.5 route#1 drawn neutral",
+    "f1425 Flight Tester target=0.5 route#1 route answered #1: 2.00 m, 2 points"
+   ],
+   "paths": 4,
+   "bytes": 1252499
+  },
+  "vertical": [
+   {
+    "destinations": false,
+    "target": 1.37,
+    "samples": [
+     {
+      "frame": 1496,
+      "game": 43266.558,
+      "height": 0.50000006,
+      "owner": 0.5,
+      "entity": 0.5,
+      "view": 0.5,
+      "drift": 0.0,
+      "pose": "posed frames=393; enabled=True; appliedFrame=1496; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.387; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1497,
+      "game": 43266.595,
+      "height": 0.50000006,
+      "owner": 0.5,
+      "entity": 0.5,
+      "view": 0.5,
+      "drift": 0.0,
+      "pose": "posed frames=394; enabled=True; appliedFrame=1497; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.387; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1498,
+      "game": 43266.634999999995,
+      "height": 0.5104255,
+      "owner": 0.510425448,
+      "entity": 0.5103667,
+      "view": 0.5103667,
+      "drift": 0.0,
+      "pose": "posed frames=395; enabled=True; appliedFrame=1498; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.398; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1500,
+      "game": 43266.715,
+      "height": 0.594478965,
+      "owner": 0.594479,
+      "entity": 0.5944202,
+      "view": 0.5944202,
+      "drift": 0.0,
+      "pose": "posed frames=397; enabled=True; appliedFrame=1500; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.482; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1501,
+      "game": 43266.75,
+      "height": 0.661002338,
+      "owner": 0.6610023,
+      "entity": 0.6609435,
+      "view": 0.6609435,
+      "drift": 0.0,
+      "pose": "posed frames=398; enabled=True; appliedFrame=1501; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.548; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1502,
+      "game": 43266.786,
+      "height": 0.728114069,
+      "owner": 0.728114,
+      "entity": 0.728055239,
+      "view": 0.728055239,
+      "drift": 0.0,
+      "pose": "posed frames=399; enabled=True; appliedFrame=1502; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.615; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1504,
+      "game": 43266.865999999995,
+      "height": 0.8951109,
+      "owner": 0.895110846,
+      "entity": 0.8950522,
+      "view": 0.8950522,
+      "drift": 0.0,
+      "pose": "posed frames=401; enabled=True; appliedFrame=1504; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.782; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1505,
+      "game": 43266.905999999995,
+      "height": 0.9863939,
+      "owner": 0.986394,
+      "entity": 0.986335158,
+      "view": 0.986335158,
+      "drift": 0.0,
+      "pose": "posed frames=402; enabled=True; appliedFrame=1505; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.873; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1506,
+      "game": 43266.945999999996,
+      "height": 1.07565427,
+      "owner": 1.07565439,
+      "entity": 1.0755955,
+      "view": 1.0755955,
+      "drift": 0.0,
+      "pose": "posed frames=403; enabled=True; appliedFrame=1506; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.963; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1508,
+      "game": 43267.024,
+      "height": 1.23057806,
+      "owner": 1.230578,
+      "entity": 1.23051929,
+      "view": 1.23051929,
+      "drift": 0.0,
+      "pose": "posed frames=405; enabled=True; appliedFrame=1508; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.117; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1509,
+      "game": 43267.059,
+      "height": 1.29288661,
+      "owner": 1.2928865,
+      "entity": 1.29282784,
+      "view": 1.29282784,
+      "drift": 0.0,
+      "pose": "posed frames=406; enabled=True; appliedFrame=1509; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.179; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1510,
+      "game": 43267.095,
+      "height": 1.33465588,
+      "owner": 1.33465576,
+      "entity": 1.33459711,
+      "view": 1.33459711,
+      "drift": 0.0,
+      "pose": "posed frames=407; enabled=True; appliedFrame=1510; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.221; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1512,
+      "game": 43267.174999999996,
+      "height": 1.37,
+      "owner": 1.36999989,
+      "entity": 1.36994123,
+      "view": 1.36994123,
+      "drift": 0.0,
+      "pose": "posed frames=409; enabled=True; appliedFrame=1512; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.256; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     }
+    ],
+    "from": 0.50000006,
+    "plainFree": true,
+    "pinned": 0.5,
+    "ctrlFree": true,
+    "afterWheel": 0.5,
+    "ready": 1.36999989,
+    "beforeClick": 0,
+    "final": 1.37,
+    "searches": 0,
+    "orders": 1
+   },
+   {
+    "destinations": false,
+    "target": 2.65,
+    "samples": [
+     {
+      "frame": 1531,
+      "game": 43267.929,
+      "height": 1.37,
+      "owner": 1.36999989,
+      "entity": 1.36994123,
+      "view": 1.36994123,
+      "drift": 0.0,
+      "pose": "posed frames=428; enabled=True; appliedFrame=1531; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.254; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1532,
+      "game": 43267.969,
+      "height": 1.37,
+      "owner": 1.36999989,
+      "entity": 1.36994123,
+      "view": 1.36994123,
+      "drift": 0.0,
+      "pose": "posed frames=429; enabled=True; appliedFrame=1532; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.254; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1533,
+      "game": 43268.009,
+      "height": 1.37843311,
+      "owner": 1.378433,
+      "entity": 1.37837434,
+      "view": 1.37837434,
+      "drift": 0.0,
+      "pose": "posed frames=430; enabled=True; appliedFrame=1533; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.262; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1535,
+      "game": 43268.089,
+      "height": 1.44092035,
+      "owner": 1.44092047,
+      "entity": 1.44086146,
+      "view": 1.44086146,
+      "drift": 0.0,
+      "pose": "posed frames=432; enabled=True; appliedFrame=1535; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.325; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1536,
+      "game": 43268.129,
+      "height": 1.4916563,
+      "owner": 1.49165642,
+      "entity": 1.49159741,
+      "view": 1.49159741,
+      "drift": 0.0,
+      "pose": "posed frames=433; enabled=True; appliedFrame=1536; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.375; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1537,
+      "game": 43268.165,
+      "height": 1.55317509,
+      "owner": 1.553175,
+      "entity": 1.55311632,
+      "view": 1.55311632,
+      "drift": 0.0,
+      "pose": "posed frames=434; enabled=True; appliedFrame=1537; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.437; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1539,
+      "game": 43268.242999999995,
+      "height": 1.69115663,
+      "owner": 1.69115674,
+      "entity": 1.691098,
+      "view": 1.691098,
+      "drift": 0.0,
+      "pose": "posed frames=436; enabled=True; appliedFrame=1539; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.575; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1540,
+      "game": 43268.282,
+      "height": 1.774391,
+      "owner": 1.77439094,
+      "entity": 1.77433228,
+      "view": 1.77433228,
+      "drift": 0.0,
+      "pose": "posed frames=437; enabled=True; appliedFrame=1540; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.659; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1541,
+      "game": 43268.318999999996,
+      "height": 1.86002231,
+      "owner": 1.86002243,
+      "entity": 1.85996366,
+      "view": 1.85996366,
+      "drift": 0.0,
+      "pose": "posed frames=438; enabled=True; appliedFrame=1541; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.744; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1543,
+      "game": 43268.399,
+      "height": 2.03508759,
+      "owner": 2.03508782,
+      "entity": 2.0350287,
+      "view": 2.0350287,
+      "drift": 0.0,
+      "pose": "posed frames=440; enabled=True; appliedFrame=1543; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.920; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1544,
+      "game": 43268.439,
+      "height": 2.12596154,
+      "owner": 2.1259613,
+      "entity": 2.125903,
+      "view": 2.125903,
+      "drift": 0.0,
+      "pose": "posed frames=441; enabled=True; appliedFrame=1544; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.011; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1545,
+      "game": 43268.475,
+      "height": 2.21364284,
+      "owner": 2.2136426,
+      "entity": 2.21358418,
+      "view": 2.21358418,
+      "drift": 0.0,
+      "pose": "posed frames=442; enabled=True; appliedFrame=1545; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.099; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1547,
+      "game": 43268.555,
+      "height": 2.370005,
+      "owner": 2.37000465,
+      "entity": 2.36994624,
+      "view": 2.36994624,
+      "drift": 0.0,
+      "pose": "posed frames=444; enabled=True; appliedFrame=1547; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.255; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1548,
+      "game": 43268.591,
+      "height": 2.443408,
+      "owner": 2.44340825,
+      "entity": 2.44334912,
+      "view": 2.44334912,
+      "drift": 0.0,
+      "pose": "posed frames=445; enabled=True; appliedFrame=1548; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.329; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1549,
+      "game": 43268.628,
+      "height": 2.502653,
+      "owner": 2.50265265,
+      "entity": 2.50259423,
+      "view": 2.50259423,
+      "drift": 0.0,
+      "pose": "posed frames=446; enabled=True; appliedFrame=1549; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.388; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1551,
+      "game": 43268.704999999994,
+      "height": 2.59609723,
+      "owner": 2.596097,
+      "entity": 2.59603858,
+      "view": 2.59603858,
+      "drift": 0.0,
+      "pose": "posed frames=448; enabled=True; appliedFrame=1551; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.482; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1552,
+      "game": 43268.742999999995,
+      "height": 2.62890983,
+      "owner": 2.62890959,
+      "entity": 2.62885118,
+      "view": 2.62885118,
+      "drift": 0.0,
+      "pose": "posed frames=449; enabled=True; appliedFrame=1552; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.515; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1553,
+      "game": 43268.780999999995,
+      "height": 2.64638853,
+      "owner": 2.64638877,
+      "entity": 2.64632964,
+      "view": 2.64632964,
+      "drift": 0.0,
+      "pose": "posed frames=450; enabled=True; appliedFrame=1553; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.533; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     }
+    ],
+    "from": 1.37,
+    "plainFree": true,
+    "pinned": 1.36999989,
+    "ctrlFree": true,
+    "afterWheel": 1.36999989,
+    "ready": 2.64999962,
+    "beforeClick": 0,
+    "final": 2.64999986,
+    "searches": 0,
+    "orders": 1
+   },
+   {
+    "destinations": false,
+    "target": 4.2,
+    "samples": [
+     {
+      "frame": 1573,
+      "game": 43269.570999999996,
+      "height": 2.64999986,
+      "owner": 2.64999962,
+      "entity": 2.64994121,
+      "view": 2.64994121,
+      "drift": 0.0,
+      "pose": "posed frames=470; enabled=True; appliedFrame=1573; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.537; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1574,
+      "game": 43269.611,
+      "height": 2.64999986,
+      "owner": 2.64999962,
+      "entity": 2.64994121,
+      "view": 2.64994121,
+      "drift": 0.0,
+      "pose": "posed frames=471; enabled=True; appliedFrame=1574; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.537; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1575,
+      "game": 43269.651,
+      "height": 2.6570034,
+      "owner": 2.65700364,
+      "entity": 2.65694451,
+      "view": 2.65694451,
+      "drift": 0.0,
+      "pose": "posed frames=472; enabled=True; appliedFrame=1575; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.544; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1577,
+      "game": 43269.731,
+      "height": 2.70964,
+      "owner": 2.70964026,
+      "entity": 2.70958114,
+      "view": 2.70958114,
+      "drift": 0.0,
+      "pose": "posed frames=474; enabled=True; appliedFrame=1577; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.596; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1578,
+      "game": 43269.771,
+      "height": 2.75301051,
+      "owner": 2.75301027,
+      "entity": 2.75295186,
+      "view": 2.75295186,
+      "drift": 0.0,
+      "pose": "posed frames=475; enabled=True; appliedFrame=1578; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.639; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1579,
+      "game": 43269.811,
+      "height": 2.80623937,
+      "owner": 2.80623913,
+      "entity": 2.80618072,
+      "view": 2.80618072,
+      "drift": 0.0,
+      "pose": "posed frames=476; enabled=True; appliedFrame=1579; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.692; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1581,
+      "game": 43269.890999999996,
+      "height": 2.93774819,
+      "owner": 2.937748,
+      "entity": 2.93768954,
+      "view": 2.93768954,
+      "drift": 0.0,
+      "pose": "posed frames=478; enabled=True; appliedFrame=1581; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.823; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1582,
+      "game": 43269.93,
+      "height": 3.013765,
+      "owner": 3.01376486,
+      "entity": 3.01370645,
+      "view": 3.01370645,
+      "drift": 0.0,
+      "pose": "posed frames=479; enabled=True; appliedFrame=1582; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.899; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1583,
+      "game": 43269.966,
+      "height": 3.093552,
+      "owner": 3.09355235,
+      "entity": 3.09349322,
+      "view": 3.09349322,
+      "drift": 0.0,
+      "pose": "posed frames=480; enabled=True; appliedFrame=1583; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.979; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1585,
+      "game": 43270.043999999994,
+      "height": 3.25506258,
+      "owner": 3.25506282,
+      "entity": 3.25500369,
+      "view": 3.25500369,
+      "drift": 0.0,
+      "pose": "posed frames=482; enabled=True; appliedFrame=1585; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.140; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1586,
+      "game": 43270.083999999995,
+      "height": 3.345391,
+      "owner": 3.3453908,
+      "entity": 3.34533238,
+      "view": 3.34533238,
+      "drift": 0.0,
+      "pose": "posed frames=483; enabled=True; appliedFrame=1586; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.230; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1587,
+      "game": 43270.121999999996,
+      "height": 3.436705,
+      "owner": 3.43670535,
+      "entity": 3.43664622,
+      "view": 3.43664622,
+      "drift": 0.0,
+      "pose": "posed frames=484; enabled=True; appliedFrame=1587; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.321; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     }
+    ],
+    "from": 2.64999986,
+    "plainFree": true,
+    "pinned": 2.64999962,
+    "ctrlFree": true,
+    "afterWheel": 2.64999962,
+    "ready": 4.20000029,
+    "beforeClick": 0,
+    "pauseDrift": 0.0,
+    "atStop": 3.52399278,
+    "final": 3.52399278,
+    "searches": 0,
+    "orders": 1
+   },
+   {
+    "destinations": true,
+    "target": 1.37,
+    "samples": [
+     {
+      "frame": 1707,
+      "game": 43274.581999999995,
+      "height": 0.50000006,
+      "owner": 0.5,
+      "entity": 0.499941349,
+      "view": 0.499941349,
+      "drift": 0.0,
+      "pose": "posed frames=52; enabled=True; appliedFrame=1707; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.395; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1708,
+      "game": 43274.621999999996,
+      "height": 0.50000006,
+      "owner": 0.5,
+      "entity": 0.499941349,
+      "view": 0.499941349,
+      "drift": 0.0,
+      "pose": "posed frames=53; enabled=True; appliedFrame=1708; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.395; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1709,
+      "game": 43274.662,
+      "height": 0.5122157,
+      "owner": 0.5122156,
+      "entity": 0.512156963,
+      "view": 0.512156963,
+      "drift": 0.0,
+      "pose": "posed frames=54; enabled=True; appliedFrame=1709; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.407; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1711,
+      "game": 43274.742,
+      "height": 0.599166036,
+      "owner": 0.5991661,
+      "entity": 0.599107265,
+      "view": 0.599107265,
+      "drift": 0.0,
+      "pose": "posed frames=56; enabled=True; appliedFrame=1711; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.494; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1712,
+      "game": 43274.778,
+      "height": 0.6667179,
+      "owner": 0.666717947,
+      "entity": 0.6666591,
+      "view": 0.6666591,
+      "drift": 0.0,
+      "pose": "posed frames=57; enabled=True; appliedFrame=1712; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.561; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1713,
+      "game": 43274.814999999995,
+      "height": 0.736867547,
+      "owner": 0.7368676,
+      "entity": 0.7368088,
+      "view": 0.7368088,
+      "drift": 0.0,
+      "pose": "posed frames=58; enabled=True; appliedFrame=1713; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.631; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1715,
+      "game": 43274.895,
+      "height": 0.9062991,
+      "owner": 0.9062992,
+      "entity": 0.906240344,
+      "view": 0.906240344,
+      "drift": 0.0,
+      "pose": "posed frames=60; enabled=True; appliedFrame=1715; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.801; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1716,
+      "game": 43274.935,
+      "height": 0.99752754,
+      "owner": 0.9975275,
+      "entity": 0.9974687,
+      "view": 0.9974687,
+      "drift": 0.0,
+      "pose": "posed frames=61; enabled=True; appliedFrame=1716; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.892; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1717,
+      "game": 43274.97,
+      "height": 1.08629239,
+      "owner": 1.08629227,
+      "entity": 1.08623362,
+      "view": 1.08623362,
+      "drift": 0.0,
+      "pose": "posed frames=62; enabled=True; appliedFrame=1717; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.980; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1719,
+      "game": 43275.049999999996,
+      "height": 1.23412931,
+      "owner": 1.23412919,
+      "entity": 1.23407054,
+      "view": 1.23407054,
+      "drift": 0.0,
+      "pose": "posed frames=64; enabled=True; appliedFrame=1719; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.128; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1720,
+      "game": 43275.09,
+      "height": 1.29568911,
+      "owner": 1.29568923,
+      "entity": 1.29563022,
+      "view": 1.29563022,
+      "drift": 0.0,
+      "pose": "posed frames=65; enabled=True; appliedFrame=1720; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.189; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1721,
+      "game": 43275.126,
+      "height": 1.34084022,
+      "owner": 1.3408401,
+      "entity": 1.34078145,
+      "view": 1.34078145,
+      "drift": 0.0,
+      "pose": "posed frames=66; enabled=True; appliedFrame=1721; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.234; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1723,
+      "game": 43275.206,
+      "height": 1.37,
+      "owner": 1.36999989,
+      "entity": 1.36994123,
+      "view": 1.36994123,
+      "drift": 0.0,
+      "pose": "posed frames=68; enabled=True; appliedFrame=1723; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.263; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     }
+    ],
+    "from": 0.50000006,
+    "plainFree": true,
+    "pinned": 0.5,
+    "ctrlFree": true,
+    "afterWheel": 0.5,
+    "ready": 1.36999989,
+    "beforeClick": 0,
+    "final": 1.37,
+    "searches": 0,
+    "orders": 1
+   },
+   {
+    "destinations": true,
+    "target": 2.65,
+    "samples": [
+     {
+      "frame": 1742,
+      "game": 43275.954999999994,
+      "height": 1.37,
+      "owner": 1.36999989,
+      "entity": 1.36994123,
+      "view": 1.36994123,
+      "drift": 0.0,
+      "pose": "posed frames=87; enabled=True; appliedFrame=1742; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.261; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1743,
+      "game": 43275.994,
+      "height": 1.37,
+      "owner": 1.36999989,
+      "entity": 1.36994123,
+      "view": 1.36994123,
+      "drift": 0.0,
+      "pose": "posed frames=88; enabled=True; appliedFrame=1743; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.261; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1744,
+      "game": 43276.030999999995,
+      "height": 1.3782233,
+      "owner": 1.37822318,
+      "entity": 1.37816453,
+      "view": 1.37816453,
+      "drift": 0.0,
+      "pose": "posed frames=89; enabled=True; appliedFrame=1744; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.270; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1746,
+      "game": 43276.111,
+      "height": 1.43700945,
+      "owner": 1.43700933,
+      "entity": 1.43695068,
+      "view": 1.43695068,
+      "drift": 0.0,
+      "pose": "posed frames=91; enabled=True; appliedFrame=1746; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.329; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1747,
+      "game": 43276.151,
+      "height": 1.48671234,
+      "owner": 1.48671222,
+      "entity": 1.48665357,
+      "view": 1.48665357,
+      "drift": 0.0,
+      "pose": "posed frames=92; enabled=True; appliedFrame=1747; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.378; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1748,
+      "game": 43276.185,
+      "height": 1.54734421,
+      "owner": 1.54734433,
+      "entity": 1.54728532,
+      "view": 1.54728532,
+      "drift": 0.0,
+      "pose": "posed frames=93; enabled=True; appliedFrame=1748; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.439; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1750,
+      "game": 43276.265,
+      "height": 1.68346608,
+      "owner": 1.683466,
+      "entity": 1.68340731,
+      "view": 1.68340731,
+      "drift": 0.0,
+      "pose": "posed frames=95; enabled=True; appliedFrame=1750; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.576; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1751,
+      "game": 43276.305,
+      "height": 1.76619411,
+      "owner": 1.76619422,
+      "entity": 1.76613545,
+      "view": 1.76613545,
+      "drift": 0.0,
+      "pose": "posed frames=96; enabled=True; appliedFrame=1751; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.658; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1752,
+      "game": 43276.344,
+      "height": 1.85235143,
+      "owner": 1.85235155,
+      "entity": 1.85229278,
+      "view": 1.85229278,
+      "drift": 0.0,
+      "pose": "posed frames=97; enabled=True; appliedFrame=1752; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.745; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1754,
+      "game": 43276.422,
+      "height": 2.026731,
+      "owner": 2.02673125,
+      "entity": 2.02667212,
+      "view": 2.02667212,
+      "drift": 0.0,
+      "pose": "posed frames=99; enabled=True; appliedFrame=1754; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.919; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1755,
+      "game": 43276.458999999995,
+      "height": 2.117715,
+      "owner": 2.11771512,
+      "entity": 2.117656,
+      "view": 2.117656,
+      "drift": 0.0,
+      "pose": "posed frames=100; enabled=True; appliedFrame=1755; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.011; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1756,
+      "game": 43276.494999999995,
+      "height": 2.20000648,
+      "owner": 2.20000672,
+      "entity": 2.1999476,
+      "view": 2.1999476,
+      "drift": 0.0,
+      "pose": "posed frames=101; enabled=True; appliedFrame=1756; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.093; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1758,
+      "game": 43276.575,
+      "height": 2.35871816,
+      "owner": 2.358718,
+      "entity": 2.35865951,
+      "view": 2.35865951,
+      "drift": 0.0,
+      "pose": "posed frames=103; enabled=True; appliedFrame=1758; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.252; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1759,
+      "game": 43276.611,
+      "height": 2.43322682,
+      "owner": 2.43322659,
+      "entity": 2.43316817,
+      "view": 2.43316817,
+      "drift": 0.0,
+      "pose": "posed frames=104; enabled=True; appliedFrame=1759; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.327; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1760,
+      "game": 43276.65,
+      "height": 2.49358273,
+      "owner": 2.493583,
+      "entity": 2.49352384,
+      "view": 2.49352384,
+      "drift": 0.0,
+      "pose": "posed frames=105; enabled=True; appliedFrame=1760; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.387; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1762,
+      "game": 43276.729999999996,
+      "height": 2.59532571,
+      "owner": 2.59532547,
+      "entity": 2.595267,
+      "view": 2.595267,
+      "drift": 0.0,
+      "pose": "posed frames=107; enabled=True; appliedFrame=1762; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.489; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1763,
+      "game": 43276.77,
+      "height": 2.62840867,
+      "owner": 2.62840843,
+      "entity": 2.62835,
+      "view": 2.62835,
+      "drift": 0.0,
+      "pose": "posed frames=108; enabled=True; appliedFrame=1763; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.523; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1764,
+      "game": 43276.804,
+      "height": 2.64675379,
+      "owner": 2.646754,
+      "entity": 2.646695,
+      "view": 2.646695,
+      "drift": 0.0,
+      "pose": "posed frames=109; enabled=True; appliedFrame=1764; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.541; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     }
+    ],
+    "from": 1.37,
+    "plainFree": true,
+    "pinned": 1.36999989,
+    "ctrlFree": true,
+    "afterWheel": 1.36999989,
+    "ready": 2.64999962,
+    "beforeClick": 0,
+    "final": 2.64999986,
+    "searches": 0,
+    "orders": 1
+   },
+   {
+    "destinations": true,
+    "target": 4.2,
+    "samples": [
+     {
+      "frame": 1784,
+      "game": 43277.598,
+      "height": 2.64999986,
+      "owner": 2.64999962,
+      "entity": 2.64994121,
+      "view": 2.64994121,
+      "drift": 0.0,
+      "pose": "posed frames=129; enabled=True; appliedFrame=1784; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.544; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1785,
+      "game": 43277.638,
+      "height": 2.64999986,
+      "owner": 2.64999962,
+      "entity": 2.64994121,
+      "view": 2.64994121,
+      "drift": 0.0,
+      "pose": "posed frames=130; enabled=True; appliedFrame=1785; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.544; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1786,
+      "game": 43277.678,
+      "height": 2.6570034,
+      "owner": 2.65700364,
+      "entity": 2.65694451,
+      "view": 2.65694451,
+      "drift": 0.0,
+      "pose": "posed frames=131; enabled=True; appliedFrame=1786; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.551; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1788,
+      "game": 43277.758,
+      "height": 2.70964,
+      "owner": 2.70964026,
+      "entity": 2.70958114,
+      "view": 2.70958114,
+      "drift": 0.0,
+      "pose": "posed frames=133; enabled=True; appliedFrame=1788; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.603; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1789,
+      "game": 43277.797999999995,
+      "height": 2.75301051,
+      "owner": 2.75301027,
+      "entity": 2.75295186,
+      "view": 2.75295186,
+      "drift": 0.0,
+      "pose": "posed frames=134; enabled=True; appliedFrame=1789; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.646; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1790,
+      "game": 43277.837,
+      "height": 2.80623937,
+      "owner": 2.80623913,
+      "entity": 2.80618072,
+      "view": 2.80618072,
+      "drift": 0.0,
+      "pose": "posed frames=135; enabled=True; appliedFrame=1790; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.699; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1792,
+      "game": 43277.917,
+      "height": 2.93634486,
+      "owner": 2.93634462,
+      "entity": 2.93628621,
+      "view": 2.93628621,
+      "drift": 0.0,
+      "pose": "posed frames=137; enabled=True; appliedFrame=1792; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.829; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1793,
+      "game": 43277.952,
+      "height": 3.01224756,
+      "owner": 3.0122478,
+      "entity": 3.01218867,
+      "view": 3.01218867,
+      "drift": 0.0,
+      "pose": "posed frames=138; enabled=True; appliedFrame=1793; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.905; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1794,
+      "game": 43277.987,
+      "height": 3.083112,
+      "owner": 3.08311176,
+      "entity": 3.08305335,
+      "view": 3.08305335,
+      "drift": 0.0,
+      "pose": "posed frames=139; enabled=True; appliedFrame=1794; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.976; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1796,
+      "game": 43278.062,
+      "height": 3.235294,
+      "owner": 3.23529387,
+      "entity": 3.23523545,
+      "view": 3.23523545,
+      "drift": 0.0,
+      "pose": "posed frames=141; enabled=True; appliedFrame=1796; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.127; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1797,
+      "game": 43278.102,
+      "height": 3.32525039,
+      "owner": 3.32525015,
+      "entity": 3.32519174,
+      "view": 3.32519174,
+      "drift": 0.0,
+      "pose": "posed frames=142; enabled=True; appliedFrame=1797; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.217; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     },
+     {
+      "frame": 1798,
+      "game": 43278.136,
+      "height": 3.41540885,
+      "owner": 3.41540861,
+      "entity": 3.4153502,
+      "view": 3.4153502,
+      "drift": 0.0,
+      "pose": "posed frames=143; enabled=True; appliedFrame=1798; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.307; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+     }
+    ],
+    "from": 2.64999986,
+    "plainFree": true,
+    "pinned": 2.64999962,
+    "ctrlFree": true,
+    "afterWheel": 2.64999962,
+    "ready": 4.20000029,
+    "beforeClick": 0,
+    "pauseDrift": 0.0,
+    "atStop": 3.493519,
+    "final": 3.493519,
+    "searches": 0,
+    "orders": 1
+   }
+  ],
+  "landOff": [
+   {
+    "frame": 1604,
+    "game": 43270.549,
+    "height": 3.52399278,
+    "owner": 3.52399254,
+    "entity": 3.52393413,
+    "view": 3.52393413,
+    "drift": 0.0,
+    "pose": "posed frames=501; enabled=True; appliedFrame=1604; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.408; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1605,
+    "game": 43270.589,
+    "height": 3.51949978,
+    "owner": 3.5195,
+    "entity": 3.519441,
+    "view": 3.519441,
+    "drift": 0.0,
+    "pose": "posed frames=502; enabled=True; appliedFrame=1605; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.403; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1606,
+    "game": 43270.629,
+    "height": 3.506275,
+    "owner": 3.5062747,
+    "entity": 3.50621629,
+    "view": 3.50621629,
+    "drift": 0.0,
+    "pose": "posed frames=503; enabled=True; appliedFrame=1606; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1608,
+    "game": 43270.704999999994,
+    "height": 3.458642,
+    "owner": 3.45864224,
+    "entity": 3.458583,
+    "view": 3.458583,
+    "drift": 0.0,
+    "pose": "posed frames=505; enabled=True; appliedFrame=1608; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.342; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1609,
+    "game": 43270.742,
+    "height": 3.42227674,
+    "owner": 3.4222765,
+    "entity": 3.422218,
+    "view": 3.422218,
+    "drift": 0.0,
+    "pose": "posed frames=506; enabled=True; appliedFrame=1609; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.306; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1610,
+    "game": 43270.780999999995,
+    "height": 3.38254929,
+    "owner": 3.38254952,
+    "entity": 3.3824904,
+    "view": 3.3824904,
+    "drift": 0.0,
+    "pose": "posed frames=507; enabled=True; appliedFrame=1610; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.266; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1612,
+    "game": 43270.858,
+    "height": 3.28154826,
+    "owner": 3.281548,
+    "entity": 3.28148961,
+    "view": 3.28148961,
+    "drift": 0.0,
+    "pose": "posed frames=509; enabled=True; appliedFrame=1612; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.166; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1613,
+    "game": 43270.896,
+    "height": 3.21945548,
+    "owner": 3.21945524,
+    "entity": 3.21939683,
+    "view": 3.21939683,
+    "drift": 0.0,
+    "pose": "posed frames=510; enabled=True; appliedFrame=1613; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.104; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1614,
+    "game": 43270.934,
+    "height": 3.15500188,
+    "owner": 3.15500164,
+    "entity": 3.15494323,
+    "view": 3.15494323,
+    "drift": 0.0,
+    "pose": "posed frames=511; enabled=True; appliedFrame=1614; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.039; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1616,
+    "game": 43271.013999999996,
+    "height": 3.00773883,
+    "owner": 3.00773859,
+    "entity": 3.00768018,
+    "view": 3.00768018,
+    "drift": 0.0,
+    "pose": "posed frames=513; enabled=True; appliedFrame=1616; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.892; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1617,
+    "game": 43271.051,
+    "height": 2.92510724,
+    "owner": 2.925107,
+    "entity": 2.92504859,
+    "view": 2.92504859,
+    "drift": 0.0,
+    "pose": "posed frames=514; enabled=True; appliedFrame=1617; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.810; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1618,
+    "game": 43271.09,
+    "height": 2.8437717,
+    "owner": 2.84377146,
+    "entity": 2.843713,
+    "view": 2.843713,
+    "drift": 0.0,
+    "pose": "posed frames=515; enabled=True; appliedFrame=1618; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.729; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1620,
+    "game": 43271.17,
+    "height": 2.66068363,
+    "owner": 2.66068387,
+    "entity": 2.66062474,
+    "view": 2.66062474,
+    "drift": 0.0,
+    "pose": "posed frames=517; enabled=True; appliedFrame=1620; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.546; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1621,
+    "game": 43271.204999999994,
+    "height": 2.56322479,
+    "owner": 2.563225,
+    "entity": 2.563166,
+    "view": 2.563166,
+    "drift": 0.0,
+    "pose": "posed frames=518; enabled=True; appliedFrame=1621; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.449; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1622,
+    "game": 43271.244999999995,
+    "height": 2.47663951,
+    "owner": 2.47663927,
+    "entity": 2.47658086,
+    "view": 2.47658086,
+    "drift": 0.0,
+    "pose": "posed frames=519; enabled=True; appliedFrame=1622; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.362; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1624,
+    "game": 43271.325,
+    "height": 2.26953244,
+    "owner": 2.2695322,
+    "entity": 2.26947379,
+    "view": 2.26947379,
+    "drift": 0.0,
+    "pose": "posed frames=521; enabled=True; appliedFrame=1624; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.155; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1625,
+    "game": 43271.361,
+    "height": 2.16313124,
+    "owner": 2.16313148,
+    "entity": 2.16307235,
+    "view": 2.16307235,
+    "drift": 0.0,
+    "pose": "posed frames=522; enabled=True; appliedFrame=1625; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.049; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1626,
+    "game": 43271.401,
+    "height": 2.06737351,
+    "owner": 2.06737328,
+    "entity": 2.06731486,
+    "view": 2.06731486,
+    "drift": 0.0,
+    "pose": "posed frames=523; enabled=True; appliedFrame=1626; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.954; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1628,
+    "game": 43271.477,
+    "height": 1.860082,
+    "owner": 1.86008191,
+    "entity": 1.86002326,
+    "view": 1.86002326,
+    "drift": 0.0,
+    "pose": "posed frames=525; enabled=True; appliedFrame=1628; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.747; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1629,
+    "game": 43271.511999999995,
+    "height": 1.75039887,
+    "owner": 1.750399,
+    "entity": 1.75034022,
+    "view": 1.75034022,
+    "drift": 0.0,
+    "pose": "posed frames=526; enabled=True; appliedFrame=1629; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.637; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1630,
+    "game": 43271.549999999996,
+    "height": 1.65395141,
+    "owner": 1.65395153,
+    "entity": 1.65389276,
+    "view": 1.65389276,
+    "drift": 0.0,
+    "pose": "posed frames=527; enabled=True; appliedFrame=1630; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.541; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1632,
+    "game": 43271.63,
+    "height": 1.44152689,
+    "owner": 1.441527,
+    "entity": 1.441468,
+    "view": 1.441468,
+    "drift": 0.0,
+    "pose": "posed frames=529; enabled=True; appliedFrame=1632; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.329; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1633,
+    "game": 43271.67,
+    "height": 1.33404636,
+    "owner": 1.33404648,
+    "entity": 1.33398747,
+    "view": 1.33398747,
+    "drift": 0.0,
+    "pose": "posed frames=530; enabled=True; appliedFrame=1633; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.221; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1634,
+    "game": 43271.708,
+    "height": 1.22850025,
+    "owner": 1.22850013,
+    "entity": 1.22844148,
+    "view": 1.22844148,
+    "drift": 0.0,
+    "pose": "posed frames=531; enabled=True; appliedFrame=1634; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.116; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1636,
+    "game": 43271.786,
+    "height": 1.03101134,
+    "owner": 1.03101146,
+    "entity": 1.03095257,
+    "view": 1.03095257,
+    "drift": 0.0,
+    "pose": "posed frames=533; enabled=True; appliedFrame=1636; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.918; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1637,
+    "game": 43271.826,
+    "height": 0.9315057,
+    "owner": 0.93150574,
+    "entity": 0.9314469,
+    "view": 0.9314469,
+    "drift": 0.0,
+    "pose": "posed frames=534; enabled=True; appliedFrame=1637; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.819; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1638,
+    "game": 43271.863,
+    "height": 0.834967852,
+    "owner": 0.8349679,
+    "entity": 0.8349091,
+    "view": 0.8349091,
+    "drift": 0.0,
+    "pose": "posed frames=535; enabled=True; appliedFrame=1638; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.722; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1640,
+    "game": 43271.943,
+    "height": 0.658138633,
+    "owner": 0.6581387,
+    "entity": 0.658079863,
+    "view": 0.658079863,
+    "drift": 0.0,
+    "pose": "posed frames=537; enabled=True; appliedFrame=1640; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.546; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1641,
+    "game": 43271.983,
+    "height": 0.572489262,
+    "owner": 0.5724893,
+    "entity": 0.5724305,
+    "view": 0.5724305,
+    "drift": 0.0,
+    "pose": "posed frames=538; enabled=True; appliedFrame=1641; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.460; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1642,
+    "game": 43272.02,
+    "height": 0.491295785,
+    "owner": 0.491295755,
+    "entity": 0.491237044,
+    "view": 0.491237044,
+    "drift": 0.0,
+    "pose": "posed frames=539; enabled=True; appliedFrame=1642; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.290; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1644,
+    "game": 43272.1,
+    "height": 0.348892,
+    "owner": 0.348891973,
+    "entity": 0.3488332,
+    "view": 0.3488332,
+    "drift": 0.0,
+    "pose": "posed frames=541; enabled=True; appliedFrame=1644; weight=1.000; fold=0.465; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1645,
+    "game": 43272.138999999996,
+    "height": 0.2829064,
+    "owner": 0.282906443,
+    "entity": 0.282847643,
+    "view": 0.282847643,
+    "drift": 0.0,
+    "pose": "posed frames=542; enabled=True; appliedFrame=1645; weight=1.000; fold=0.523; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1646,
+    "game": 43272.174999999996,
+    "height": 0.22481133,
+    "owner": 0.224811316,
+    "entity": 0.224752545,
+    "view": 0.224752545,
+    "drift": 0.0,
+    "pose": "posed frames=543; enabled=True; appliedFrame=1646; weight=1.000; fold=0.600; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1648,
+    "game": 43272.252,
+    "height": 0.130785346,
+    "owner": 0.130785361,
+    "entity": 0.130726576,
+    "view": 0.130726576,
+    "drift": 0.0,
+    "pose": "posed frames=545; enabled=True; appliedFrame=1648; weight=1.000; fold=0.630; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1649,
+    "game": 43272.292,
+    "height": 0.0894143954,
+    "owner": 0.08941439,
+    "entity": 0.08935565,
+    "view": 0.08935565,
+    "drift": 0.0,
+    "pose": "posed frames=546; enabled=True; appliedFrame=1649; weight=1.000; fold=0.674; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1650,
+    "game": 43272.331999999995,
+    "height": 0.0554229133,
+    "owner": 0.05542291,
+    "entity": 0.0553641319,
+    "view": 0.0553641319,
+    "drift": 0.0,
+    "pose": "posed frames=547; enabled=True; appliedFrame=1650; weight=1.000; fold=0.700; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1652,
+    "game": 43272.412,
+    "height": 0.0111028776,
+    "owner": 0.0111028785,
+    "entity": 0.011044085,
+    "view": 0.011044085,
+    "drift": 0.0,
+    "pose": "posed frames=549; enabled=True; appliedFrame=1652; weight=1.000; fold=0.563; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1653,
+    "game": 43272.448,
+    "height": 0.00151235692,
+    "owner": 0.0015123568,
+    "entity": 0.00145357847,
+    "view": 0.00145357847,
+    "drift": 0.0,
+    "pose": "posed frames=550; enabled=True; appliedFrame=1653; weight=1.000; fold=0.579; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1654,
+    "game": 43272.488,
+    "height": 0.0,
+    "owner": null,
+    "entity": -5.877018e-05,
+    "view": -5.877018e-05,
+    "drift": 0.0,
+    "pose": "not posed"
+   }
+  ],
+  "landOn": [
+   {
+    "frame": 1815,
+    "game": 43278.585999999996,
+    "height": 3.493519,
+    "owner": 3.49351883,
+    "entity": 3.49346042,
+    "view": 3.49346042,
+    "drift": 0.0,
+    "pose": "posed frames=160; enabled=True; appliedFrame=1815; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.385; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1816,
+    "game": 43278.623,
+    "height": 3.48898745,
+    "owner": 3.48898768,
+    "entity": 3.48892856,
+    "view": 3.48892856,
+    "drift": 0.0,
+    "pose": "posed frames=161; enabled=True; appliedFrame=1816; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.380; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1817,
+    "game": 43278.663,
+    "height": 3.476772,
+    "owner": 3.47677183,
+    "entity": 3.47671342,
+    "view": 3.47671342,
+    "drift": 0.0,
+    "pose": "posed frames=162; enabled=True; appliedFrame=1817; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.368; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1819,
+    "game": 43278.742,
+    "height": 3.42744,
+    "owner": 3.42743969,
+    "entity": 3.42738128,
+    "view": 3.42738128,
+    "drift": 0.0,
+    "pose": "posed frames=164; enabled=True; appliedFrame=1819; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.319; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1820,
+    "game": 43278.782,
+    "height": 3.3907454,
+    "owner": 3.39074516,
+    "entity": 3.39068675,
+    "view": 3.39068675,
+    "drift": 0.0,
+    "pose": "posed frames=165; enabled=True; appliedFrame=1820; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.282; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1821,
+    "game": 43278.820999999996,
+    "height": 3.34674621,
+    "owner": 3.346746,
+    "entity": 3.34668756,
+    "view": 3.34668756,
+    "drift": 0.0,
+    "pose": "posed frames=166; enabled=True; appliedFrame=1821; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.238; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1823,
+    "game": 43278.901,
+    "height": 3.2397933,
+    "owner": 3.23979354,
+    "entity": 3.23973441,
+    "view": 3.23973441,
+    "drift": 0.0,
+    "pose": "posed frames=168; enabled=True; appliedFrame=1823; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.132; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1824,
+    "game": 43278.941,
+    "height": 3.17632914,
+    "owner": 3.17632937,
+    "entity": 3.17627025,
+    "view": 3.17627025,
+    "drift": 0.0,
+    "pose": "posed frames=169; enabled=True; appliedFrame=1824; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.068; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1825,
+    "game": 43278.977999999996,
+    "height": 3.10709167,
+    "owner": 3.10709143,
+    "entity": 3.107033,
+    "view": 3.107033,
+    "drift": 0.0,
+    "pose": "posed frames=170; enabled=True; appliedFrame=1825; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.999; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1827,
+    "game": 43279.058,
+    "height": 2.9597795,
+    "owner": 2.95977926,
+    "entity": 2.95972085,
+    "view": 2.95972085,
+    "drift": 0.0,
+    "pose": "posed frames=172; enabled=True; appliedFrame=1827; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.852; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1828,
+    "game": 43279.095,
+    "height": 2.875905,
+    "owner": 2.87590528,
+    "entity": 2.87584615,
+    "view": 2.87584615,
+    "drift": 0.0,
+    "pose": "posed frames=173; enabled=True; appliedFrame=1828; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.769; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1829,
+    "game": 43279.134999999995,
+    "height": 2.79539442,
+    "owner": 2.79539466,
+    "entity": 2.79533553,
+    "view": 2.79533553,
+    "drift": 0.0,
+    "pose": "posed frames=174; enabled=True; appliedFrame=1829; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.688; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1831,
+    "game": 43279.215,
+    "height": 2.60863924,
+    "owner": 2.60863948,
+    "entity": 2.60858035,
+    "view": 2.60858035,
+    "drift": 0.0,
+    "pose": "posed frames=176; enabled=True; appliedFrame=1831; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.502; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1832,
+    "game": 43279.251,
+    "height": 2.51026082,
+    "owner": 2.51026058,
+    "entity": 2.51020217,
+    "view": 2.51020217,
+    "drift": 0.0,
+    "pose": "posed frames=177; enabled=True; appliedFrame=1832; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.404; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1833,
+    "game": 43279.291,
+    "height": 2.419836,
+    "owner": 2.41983628,
+    "entity": 2.41977715,
+    "view": 2.41977715,
+    "drift": 0.0,
+    "pose": "posed frames=178; enabled=True; appliedFrame=1833; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.314; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1835,
+    "game": 43279.371,
+    "height": 2.21123385,
+    "owner": 2.21123362,
+    "entity": 2.2111752,
+    "view": 2.2111752,
+    "drift": 0.0,
+    "pose": "posed frames=180; enabled=True; appliedFrame=1835; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.105; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1836,
+    "game": 43279.407,
+    "height": 2.10426974,
+    "owner": 2.1042695,
+    "entity": 2.104211,
+    "view": 2.104211,
+    "drift": 0.0,
+    "pose": "posed frames=181; enabled=True; appliedFrame=1836; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.998; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1837,
+    "game": 43279.445999999996,
+    "height": 2.00604987,
+    "owner": 2.00604963,
+    "entity": 2.00599122,
+    "view": 2.00599122,
+    "drift": 0.0,
+    "pose": "posed frames=182; enabled=True; appliedFrame=1837; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.900; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1839,
+    "game": 43279.521,
+    "height": 1.8013941,
+    "owner": 1.801394,
+    "entity": 1.80133533,
+    "view": 1.80133533,
+    "drift": 0.0,
+    "pose": "posed frames=184; enabled=True; appliedFrame=1839; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.696; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1840,
+    "game": 43279.559,
+    "height": 1.69168186,
+    "owner": 1.691682,
+    "entity": 1.691623,
+    "view": 1.691623,
+    "drift": 0.0,
+    "pose": "posed frames=185; enabled=True; appliedFrame=1840; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.586; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1841,
+    "game": 43279.595,
+    "height": 1.58860207,
+    "owner": 1.58860219,
+    "entity": 1.58854318,
+    "view": 1.58854318,
+    "drift": 0.0,
+    "pose": "posed frames=186; enabled=True; appliedFrame=1841; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.483; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1843,
+    "game": 43279.674,
+    "height": 1.385202,
+    "owner": 1.38520193,
+    "entity": 1.38514328,
+    "view": 1.38514328,
+    "drift": 0.0,
+    "pose": "posed frames=188; enabled=True; appliedFrame=1843; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.280; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1844,
+    "game": 43279.712999999996,
+    "height": 1.278293,
+    "owner": 1.27829289,
+    "entity": 1.27823424,
+    "view": 1.27823424,
+    "drift": 0.0,
+    "pose": "posed frames=189; enabled=True; appliedFrame=1844; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.173; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1845,
+    "game": 43279.75,
+    "height": 1.17598772,
+    "owner": 1.17598784,
+    "entity": 1.17592883,
+    "view": 1.17592883,
+    "drift": 0.0,
+    "pose": "posed frames=190; enabled=True; appliedFrame=1845; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.071; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1847,
+    "game": 43279.829999999994,
+    "height": 0.979084551,
+    "owner": 0.9790845,
+    "entity": 0.979025841,
+    "view": 0.979025841,
+    "drift": 0.0,
+    "pose": "posed frames=192; enabled=True; appliedFrame=1847; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.874; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1848,
+    "game": 43279.865,
+    "height": 0.8808295,
+    "owner": 0.880829453,
+    "entity": 0.8807707,
+    "view": 0.8807707,
+    "drift": 0.0,
+    "pose": "posed frames=193; enabled=True; appliedFrame=1848; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.776; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1849,
+    "game": 43279.9,
+    "height": 0.796979249,
+    "owner": 0.7969792,
+    "entity": 0.796920538,
+    "view": 0.796920538,
+    "drift": 0.0,
+    "pose": "posed frames=194; enabled=True; appliedFrame=1849; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.692; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1851,
+    "game": 43279.979999999996,
+    "height": 0.6275603,
+    "owner": 0.627560258,
+    "entity": 0.6275015,
+    "view": 0.6275015,
+    "drift": 0.0,
+    "pose": "posed frames=196; enabled=True; appliedFrame=1851; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.522; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1852,
+    "game": 43280.02,
+    "height": 0.5431749,
+    "owner": 0.543174863,
+    "entity": 0.5431161,
+    "view": 0.5431161,
+    "drift": 0.0,
+    "pose": "posed frames=197; enabled=True; appliedFrame=1852; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.438; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1853,
+    "game": 43280.057,
+    "height": 0.463397324,
+    "owner": 0.463397354,
+    "entity": 0.4633386,
+    "view": 0.4633386,
+    "drift": 0.0,
+    "pose": "posed frames=198; enabled=True; appliedFrame=1853; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.272; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1855,
+    "game": 43280.133,
+    "height": 0.3318805,
+    "owner": 0.33188054,
+    "entity": 0.33182168,
+    "view": 0.33182168,
+    "drift": 0.0,
+    "pose": "posed frames=200; enabled=True; appliedFrame=1855; weight=1.000; fold=0.440; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1856,
+    "game": 43280.170999999995,
+    "height": 0.267118335,
+    "owner": 0.267118365,
+    "entity": 0.267059565,
+    "view": 0.267059565,
+    "drift": 0.0,
+    "pose": "posed frames=201; enabled=True; appliedFrame=1856; weight=1.000; fold=0.502; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1857,
+    "game": 43280.210999999996,
+    "height": 0.211136341,
+    "owner": 0.211136356,
+    "entity": 0.211077571,
+    "view": 0.211077571,
+    "drift": 0.0,
+    "pose": "posed frames=202; enabled=True; appliedFrame=1857; weight=1.000; fold=0.570; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1859,
+    "game": 43280.288,
+    "height": 0.116197988,
+    "owner": 0.116197996,
+    "entity": 0.116139233,
+    "view": 0.116139233,
+    "drift": 0.0,
+    "pose": "posed frames=204; enabled=True; appliedFrame=1859; weight=1.000; fold=0.612; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1860,
+    "game": 43280.328,
+    "height": 0.07710333,
+    "owner": 0.07710334,
+    "entity": 0.07704455,
+    "view": 0.07704455,
+    "drift": 0.0,
+    "pose": "posed frames=205; enabled=True; appliedFrame=1860; weight=1.000; fold=0.656; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1861,
+    "game": 43280.365,
+    "height": 0.04557401,
+    "owner": 0.0455740131,
+    "entity": 0.04551524,
+    "view": 0.04551524,
+    "drift": 0.0,
+    "pose": "posed frames=206; enabled=True; appliedFrame=1861; weight=1.000; fold=0.683; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1863,
+    "game": 43280.445,
+    "height": 0.007718292,
+    "owner": 0.00771829253,
+    "entity": 0.007659495,
+    "view": 0.007659495,
+    "drift": 0.0,
+    "pose": "posed frames=208; enabled=True; appliedFrame=1863; weight=1.000; fold=0.555; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1864,
+    "game": 43280.485,
+    "height": 0.00043404373,
+    "owner": 0.0004340437,
+    "entity": 0.000375270844,
+    "view": 0.000375270844,
+    "drift": 0.0,
+    "pose": "posed frames=209; enabled=True; appliedFrame=1864; weight=1.000; fold=0.566; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider"
+   },
+   {
+    "frame": 1865,
+    "game": 43280.522,
+    "height": 0.0,
+    "owner": null,
+    "entity": -5.877018e-05,
+    "view": -5.877018e-05,
+    "drift": 0.0,
+    "pose": "not posed"
+   }
+  ],
+  "verticalBytes": 1615833,
+  "wingsStop": [
+   {
+    "before": false,
+    "input": "slot down/up/click and selection Stop",
+    "released": true,
+    "submitted": 1,
+    "height": 0.0,
+    "activationOwned": true,
+    "click": "Flight Tester|ActivateThenTakeOff|Flight Tester: turning the Wings on to take off...",
+    "after": false,
+    "grounded": true,
+    "finished": true,
+    "clicks": 1,
+    "settlements": 0
+   },
+   {
+    "before": true,
+    "input": "slot down/up/click and selection Stop",
+    "released": true,
+    "submitted": 1,
+    "height": 0.0,
+    "activationOwned": false,
+    "click": "Flight Tester|TakeOff|Flight Tester: taking off...",
+    "after": true,
+    "grounded": true,
+    "finished": true,
+    "clicks": 1,
+    "settlements": 0
+   }
+  ],
+  "wingSlot": {
+   "placedByGame": true
+  },
+  "recognition": [
+   {
+    "action": "stop",
+    "before": false,
+    "release": true,
+    "hidden": 4,
+    "activated": true,
+    "pending": true,
+    "submitted": 0,
+    "height": 0.0,
+    "temporary": true,
+    "restored": true,
+    "elapsed": 0.145126343,
+    "launches": 0,
+    "peak": 0.0,
+    "distance": 0.0,
+    "miss": 0.0,
+    "clicks": 1,
+    "settlements": 0,
+    "after": false,
+    "grounded": true,
+    "finished": true
+   },
+   {
+    "action": "walk",
+    "before": false,
+    "release": true,
+    "hidden": 4,
+    "activated": true,
+    "pending": true,
+    "submitted": 0,
+    "height": 0.0,
+    "temporary": true,
+    "restored": true,
+    "elapsed": 0.134933472,
+    "launches": 0,
+    "peak": 0.0,
+    "distance": 2.999701,
+    "miss": 0.0003016411,
+    "clicks": 1,
+    "settlements": 0,
+    "after": false,
+    "grounded": true,
+    "finished": true
+   },
+   {
+    "action": "acquire",
+    "before": false,
+    "release": true,
+    "hidden": 4,
+    "activated": true,
+    "pending": true,
+    "submitted": 0,
+    "height": 0.0,
+    "temporary": true,
+    "restored": true,
+    "elapsed": 0.1361084,
+    "launches": 1,
+    "peak": 0.50000006,
+    "distance": 0.0,
+    "miss": 0.0,
+    "clicks": 1,
+    "settlements": 0,
+    "acquired": true,
+    "after": true,
+    "grounded": true,
+    "finished": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,182 @@
+{
+ "run": "20261231T103324Z-s20-save-walk-read",
+ "scenario": "s20-save-walk-read",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "cde541003d130667112a30b7cb47e5b17f036bb4",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ed03299ba9067e7ec07165350a2b70b8508bd1507cf170719a02687fee8ee2db",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "required check missing: save: first control",
+   "required check missing: save: stable before input",
+   "required check missing: save: restored grounded with nothing resuming",
+   "required check missing: save: still after two seconds",
+   "required check missing: save: a new move after the load",
+   "required check missing: save: a takeoff after the load",
+   "required check missing: save: only the load counter changed",
+   "required check missing: save: bounded operations",
+   "scenario status 'error'",
+   "unexpected save operations",
+   "something resumed after the load",
+   "cold snapshot 'first' failed",
+   "cold snapshot 'idle' failed",
+   "cold snapshot 'still' failed",
+   "no new move after the load",
+   "no takeoff after the load",
+   "save trial: The property 'requests' cannot be found on this object. Verify that the property exists."
+  ],
+  "not_shown": [],
+  "status": "error",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null,
+ "transfer": {
+  "writer": "20261231T103220Z-s20-save-walk-write",
+  "transfer_sha256": "4faf24ba985228972decf941b21600d6c34baeb3cf2fbd2e41041ffaf86657ee",
+  "producerStart": "2026-12-31T10:32:26.2357625Z",
+  "saved": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 784,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -19.4831257,
+   "y": 0.0260624588,
+   "z": -3.37024164,
+   "view": [
+    -19.4831,
+    0.0261,
+    -3.3702
+   ],
+   "carrier": 0.0,
+   "support": 0.0260624364,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "cover_2_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=61; enabled=True; appliedFrame=783; weight=1.000; fold=0.670; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": false,
+   "moving": true,
+   "groundedWalking": true
+  },
+  "savedAfter": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 846,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -19.4426632,
+   "y": 0.0237282813,
+   "z": -8.318518,
+   "view": [
+    -19.4427,
+    0.0237,
+    -8.3185
+   ],
+   "carrier": 0.0,
+   "support": -1.69956056e-05,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "polySurface2744",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": false,
+   "moving": true,
+   "groundedWalking": true
+  },
+  "other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 784,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -11.3650007,
+   "y": 0.06,
+   "z": 11.0520077,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": -1.69255181e-05,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "polySurface2743",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": false,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.writer": "20261231T103220Z-s20-save-walk-write",
+  "trial.harness": "ed03299ba9067e7ec07165350a2b70b8508bd1507cf170719a02687fee8ee2db",
+  "trial.firstFrame": 378,
+  "trial.inputSha256": "4faf24ba985228972decf941b21600d6c34baeb3cf2fbd2e41041ffaf86657ee",
+  "trial.loadFrame": 378
+ }
+}

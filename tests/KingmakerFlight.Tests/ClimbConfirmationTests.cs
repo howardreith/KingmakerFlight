@@ -53,6 +53,21 @@ namespace KingmakerFlight.Tests
             Assert.Equal(ClimbConfirmations.Answer.Offered, offers.Press(Offer("leinna"), 1.5f, 5f, out _), "a confirmation is used once: a third press offers again");
         }
 
+        public static void AnOfferWaitsOnlyWithinItsWindowAndUntilItIsUsed()
+        {
+            // FINAL R1-F3: the interruption rule asks whether a flyer's offer still waits; only an unexpired, unused offer does.
+            var offers = new ClimbConfirmations();
+            Assert.True(!offers.Waiting("leinna", 0f), "no offer: nothing waits");
+            offers.Press(Offer("leinna"), 0f, 5f, out _);
+            Assert.True(offers.Waiting("leinna", 4.9f), "within the window the offer waits");
+            Assert.True(!offers.Waiting("valerie", 1f), "another flyer has none");
+            Assert.True(!offers.Waiting(null, 1f), "no flyer");
+            Assert.True(!offers.Waiting("leinna", 5.1f), "after the window it no longer waits");
+            offers.Press(Offer("leinna"), 6f, 5f, out _);
+            offers.Press(Offer("leinna"), 7f, 5f, out _);
+            Assert.True(!offers.Waiting("leinna", 7.5f), "a confirmed offer is used up");
+        }
+
         public static void AnOfferNeverApprovesAnotherFlyersRisk()
         {
             var offers = new ClimbConfirmations();

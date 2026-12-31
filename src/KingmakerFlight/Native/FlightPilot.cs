@@ -46,6 +46,7 @@ namespace KingmakerFlight.Native
         private sealed class ShownPanelRisk
         {
             public string UnitId;
+            public UnitEntityData Unit;
             public long Flight;
             public CombatMode Mode;
             public object Turn;
@@ -81,6 +82,21 @@ namespace KingmakerFlight.Native
         // Codex R1-F3 of Sprint 13 stage B), the risk shown (owner review of S07), and since Sprint 18 the combat mode and the
         // order it was offered over, one offer per flyer (A4: a press over several selected flyers kept only the last).
         private static readonly ClimbConfirmations keyOffers = new ClimbConfirmations();
+
+        // The flyers behind the key offers, by id (FINAL R1-F3: the interruption rule asks whether a list has one waiting).
+        private static readonly Dictionary<string, UnitEntityData> offerUnits = new Dictionary<string, UnitEntityData>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// FINAL R1-F3: whether a climb confirmation is pending for a flyer <paramref name="on"/> accepts: a key offer still within its
+        /// window, or the risk the panel shows. An empty AI-only interruption must leave it confirmable (S21's rule).
+        /// </summary>
+        internal static bool ConfirmationWaiting(Func<UnitEntityData, bool> on)
+        {
+            float now = Time.realtimeSinceStartup;
+            foreach (var pair in offerUnits) if (keyOffers.Waiting(pair.Key, now) && on(pair.Value)) return true;
+            ShownPanelRisk shown = panelShown;
+            return shown?.Unit != null && on(shown.Unit);
+        }
 
         // A turn that has ended, with what it needs settled on the next frame (never inside the game's turn ending).
         private sealed class EndedTurn
@@ -168,6 +184,7 @@ namespace KingmakerFlight.Native
             rounds.Clear();
             groundRounds.Clear();
             keyOffers.Clear();
+            offerUnits.Clear();
             panelShown = null;
             landings.Clear();
             ended.Clear();
@@ -273,6 +290,8 @@ namespace KingmakerFlight.Native
                     CommandEpoch = FlightAim.CommandEpochOf(unit), ModeEpoch = modeEpoch,
                 };
                 ClimbConfirmations.Answer answer = keyOffers.Press(offer, Time.realtimeSinceStartup, ConfirmSeconds, out ClimbConfirmations.Offer pending);
+                if (answer == ClimbConfirmations.Answer.Confirmed) offerUnits.Remove(unit.UniqueId);
+                else offerUnits[unit.UniqueId] = unit;
                 if (answer != ClimbConfirmations.Answer.Confirmed)
                 {
                     bool worse = answer == ClimbConfirmations.Answer.Changed;
@@ -310,7 +329,7 @@ namespace KingmakerFlight.Native
                     StaleConfirmations++;
                     panelShown = new ShownPanelRisk
                     {
-                        UnitId = unit.UniqueId, Flight = flight, Mode = mode, Turn = turn, CommandEpoch = FlightAim.CommandEpochOf(unit), ModeEpoch = modeEpoch,
+                        UnitId = unit.UniqueId, Unit = unit, Flight = flight, Mode = mode, Turn = turn, CommandEpoch = FlightAim.CommandEpochOf(unit), ModeEpoch = modeEpoch,
                         From = from, Target = from + rise, Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value,
                         DisplayedModifier = context.Modifier.Total, DisplayedDc = cost.CheckDc.Value,
                     };
@@ -758,7 +777,7 @@ namespace KingmakerFlight.Native
 
             panelShown = new ShownPanelRisk
             {
-                UnitId = unit.UniqueId, Flight = flight, Mode = mode, Turn = turn, CommandEpoch = FlightAim.CommandEpochOf(unit), ModeEpoch = modeEpoch,
+                UnitId = unit.UniqueId, Unit = unit, Flight = flight, Mode = mode, Turn = turn, CommandEpoch = FlightAim.CommandEpochOf(unit), ModeEpoch = modeEpoch,
                 From = from, Target = target, Modifier = shownModifier, Dc = cost.CheckDc,
                 DisplayedModifier = shownModifier, DisplayedDc = cost.CheckDc, AllowedSinceFrame = allowed ? Time.frameCount : int.MaxValue,
             };

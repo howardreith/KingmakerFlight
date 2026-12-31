@@ -1,0 +1,163 @@
+{
+ "run": "20261231T160005Z-s04-gamepad-open",
+ "scenario": "s04-gamepad-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "2436054c45ab1b7c420dd0cf0a02b5afd26dac35",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad setup: the game is in gamepad mode with its gameplay input layers loaded",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: in the game's gamepad mode with flight mode closed there is no flight panel (none built) and the readout's one line names the selected flyer with its Wings and the open gesture",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: holding the open button opened flight mode, which took the game's input (Flight's layer current, the game's in-game layer unbound), showed the full panel for the flyer in place of the one-line hint, and changed nothing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: D-pad up planned a free takeoff to 0.5 m and Confirm took off to it",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages, with flight mode still open",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: Decline cancelled a planned climb, changed nothing, and kept flight mode open",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: Decline with nothing planned closed flight mode and every button is the game's again (the game's in-game layer current and bound; Flight ignores the D-pad, the land button and a tap of the open button); the panel went with the mode and the one-line hint is back",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: closing flight mode while the open button is still held keeps Flight's layer (the game's in-game layer unbound) until the release, then gives the input back; the panel is gone while the button is still held",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: when the panel goes away while the open button is held (the flyer's Wings turned off), flight mode closes at once and Flight's layer stays (the game's in-game layer unbound) until the release, then gives the input back",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: a player's melee order on a flyer out of height reach is refused with its reason drawn on screen, with no keyboard hints and no flight panel for the attacker; the same order as an AI decision draws nothing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: the game leaving ordinary play for a full-screen window while flight mode is open with a height planned closes the mode and leaves no panel and no plan; afterwards the mode is still closed with the one-line hint back, and reopening shows nothing planned",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: a window that takes the controller's input without the game leaving ordinary play (an input layer pushed above Flight's) closes flight mode and leaves no panel and no plan; afterwards the mode is still closed with the one-line hint back, and reopening shows nothing planned",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: when another selected character becomes the flyer while flight mode is open with a takeoff planned, the mode closes and leaves no panel and no plan, the planned takeoff has not happened, and the one-line hint names the new flyer",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad combat setup: native turn-based combat on the flyer's turn, at 3.0 m",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad combat: a planned climb beyond the movement left is shown refused with the reason, and Confirm refuses it, spending nothing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad combat: D-pad down recovered an affordable climb, and Confirm spent exactly the quoted movement",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad combat: the land button, with the landing cost shown, landed the flyer and spent exactly the quoted movement",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: after landing, Decline closed flight mode and the game's in-game layer has the input again",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: disabling Flight while the open button is held closes flight mode at once and keeps Flight's layer; the unload is refused until the release, after which the layer is gone",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: on every frame of the run the full panel was shown exactly while flight mode was open (never with the mode closed, so it was gone in the frame of every close, by the player, held, forced, on disable and on the refused unload; never a plan kept without the panel)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: every flight action was a gamepad press Flight's gamepad mode handled from its poll (tier recorded per press)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gamepad: no gamepad press dispatched a move order or moved the flyer",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

@@ -649,6 +649,20 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "final-lock")
+            {
+                // FINAL R1-F4: the game's control lock against an empty AI-only interruption, during a climb.
+                yield return WithSourceWatch(LockCells(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "final-confirm")
+            {
+                // FINAL R1-F3: an empty AI-only interruption between a climb's offer and its confirmation.
+                yield return WithSourceWatch(ConfirmInterrupts(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s21-interrupt")
             {
                 // Codex R1-F2 (S21): under the source watch, which produces the required flight source check.
@@ -659,6 +673,13 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s18-walk-owner")
             {
                 yield return WalkOwner(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s19-practice")
+            {
+                // FINAL K3: the owner's guarded combat practice on Sprint 19's fight (setup and timer only).
+                yield return WithSourceWatch(CombatPractice(flyer, ally), flyer, ally);
                 yield break;
             }
 

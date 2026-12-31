@@ -26,6 +26,16 @@ namespace KingmakerFlight.RuntimeHarness
             trial["site"] = site;
             yield return VisitPoint(CeilingPoints.All.Single(p => p.Id == "TV5"), site);
             if (!(bool)site["loaded"]) throw new InvalidOperationException("Missing tavern.");
+            // FINAL r2b (20261231T094224Z, 094330Z): after the tavern visit the party held the flyer alone, so the companion read at
+            // load is no actor of this one-character trial; it is kept as read, with the party as it is now.
+            var party = Game.Instance.Player.Party.Where(u => u != null).Select(u => u.UniqueId).ToArray();
+            trial["partyAtWalk"] = new JArray(party.Cast<object>().ToArray());
+            trial["companionInParty"] = party.Contains(second.UniqueId);
+            if (!party.Contains(second.UniqueId) && trial["companion"] != null)
+            {
+                trial["companionAtLoad"] = trial["companion"];
+                trial.Remove("companion");
+            }
             ClearBystanders();
             Vector3 Floor(string id)
             {
@@ -84,6 +94,15 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator S20WalkAfterLoad()
         {
+            // As in the writer: a companion outside the loaded party is no actor of this trial; it is kept as read.
+            var party = Game.Instance.Player.Party.Where(u => u != null).Select(u => u.UniqueId).ToArray();
+            trial["partyAtLoad"] = new JArray(party.Cast<object>().ToArray());
+            trial["companionInParty"] = second != null && party.Contains(second.UniqueId);
+            if (second != null && !party.Contains(second.UniqueId) && trial["companion"] != null)
+            {
+                trial["companionAtLoad"] = trial["companion"];
+                trial.Remove("companion");
+            }
             TrialUnpause();
             Select(flyer);
             Focus(flyer);

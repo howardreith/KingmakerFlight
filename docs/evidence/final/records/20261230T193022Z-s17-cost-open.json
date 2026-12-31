@@ -1,0 +1,364 @@
+{
+ "run": "20261230T193022Z-s17-cost-open",
+ "scenario": "s17-cost-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "94a37907e928885bd1c75d3cab56dfd78389c547",
+ "dirty": false,
+ "dll_sha256": "91763a42d9d8eaae342aa8d05e35fb6b0704a4e9faafb81f32b50516d7c3fff2",
+ "harness_sha256": "e74e3f3e74689056cb9462a54ba88b37c9980672199fedb85894555602f76e59",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "cost measured: Flight's own per-system cost and the game's frame time over 10 s grounded idle, 10 s hovering idle and 10 s flying",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "cost readout: hovering idle, the readout allocates nothing while its text is unchanged (no line built again with the same text; no join while the text stays)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "cost hover repeats: hovering idle, no route or preview is asked for again (no answer that cannot have changed is worked out again)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "resolved ground clicks, destination controls on",
+  "windows": {
+   "grounded idle": {
+    "frames": 213,
+    "sampledFrames": 213,
+    "flightFrames": 214,
+    "gameMsMean": 47.1121025,
+    "gameMsP95": 57.9046021,
+    "gen0Collections": 0,
+    "heapGrowth": 503808,
+    "systems": {
+     "action bars": {
+      "calls": 213,
+      "msPerFrame": 0.013551401869158878,
+      "maxMs": 0.045,
+      "bytesPerFrame": 0.0
+     },
+     "controller": {
+      "calls": 213,
+      "msPerFrame": 0.007981308411214954,
+      "maxMs": 0.024,
+      "bytesPerFrame": 0.0
+     },
+     "gamepad": {
+      "calls": 213,
+      "msPerFrame": 0.000705607476635514,
+      "maxMs": 0.003,
+      "bytesPerFrame": 0.0
+     },
+     "gui aim": {
+      "calls": 426,
+      "msPerFrame": 0.0012850467289719626,
+      "maxMs": 0.004,
+      "bytesPerFrame": 0.0
+     },
+     "gui readout": {
+      "calls": 426,
+      "msPerFrame": 0.029542056074766357,
+      "maxMs": 0.077,
+      "bytesPerFrame": 0.0
+     },
+     "gui wings": {
+      "calls": 426,
+      "msPerFrame": 0.0007897196261682244,
+      "maxMs": 0.03,
+      "bytesPerFrame": 0.0
+     },
+     "keyboard": {
+      "calls": 213,
+      "msPerFrame": 0.003542056074766355,
+      "maxMs": 0.019,
+      "bytesPerFrame": 0.0
+     },
+     "late update": {
+      "calls": 213,
+      "msPerFrame": 0.0017803738317757009,
+      "maxMs": 0.01,
+      "bytesPerFrame": 0.0
+     },
+     "orders": {
+      "calls": 213,
+      "msPerFrame": 0.02291588785046729,
+      "maxMs": 0.064,
+      "bytesPerFrame": 0.0
+     },
+     "panel": {
+      "calls": 213,
+      "msPerFrame": 0.0011682242990654205,
+      "maxMs": 0.004,
+      "bytesPerFrame": 0.0
+     },
+     "pilot": {
+      "calls": 213,
+      "msPerFrame": 0.002116822429906542,
+      "maxMs": 0.007,
+      "bytesPerFrame": 0.0
+     },
+     "travel": {
+      "calls": 213,
+      "msPerFrame": 0.0005514018691588785,
+      "maxMs": 0.002,
+      "bytesPerFrame": 0.0
+     }
+    },
+    "flightMsPerFrame": 0.08592991,
+    "flightBytesPerFrame": 0.0
+   },
+   "hover idle": {
+    "frames": 204,
+    "sampledFrames": 204,
+    "flightFrames": 205,
+    "gameMsMean": 49.123848,
+    "gameMsP95": 60.496,
+    "gen0Collections": 1,
+    "heapGrowth": -1478656,
+    "systems": {
+     "action bars": {
+      "calls": 204,
+      "msPerFrame": 0.012960975609756098,
+      "maxMs": 0.056,
+      "bytesPerFrame": 239.7658536585366
+     },
+     "controller": {
+      "calls": 204,
+      "msPerFrame": 0.041321951219512196,
+      "maxMs": 0.188,
+      "bytesPerFrame": 139.86341463414635
+     },
+     "gamepad": {
+      "calls": 204,
+      "msPerFrame": 0.000648780487804878,
+      "maxMs": 0.003,
+      "bytesPerFrame": 0.0
+     },
+     "gui aim": {
+      "calls": 408,
+      "msPerFrame": 0.0013512195121951221,
+      "maxMs": 0.004,
+      "bytesPerFrame": 0.0
+     },
+     "gui readout": {
+      "calls": 408,
+      "msPerFrame": 0.10006829268292683,
+      "maxMs": 0.262,
+      "bytesPerFrame": 0.0
+     },
+     "gui wings": {
+      "calls": 408,
+      "msPerFrame": 0.0007268292682926829,
+      "maxMs": 0.003,
+      "bytesPerFrame": 0.0
+     },
+     "keyboard": {
+      "calls": 204,
+      "msPerFrame": 0.0036682926829268293,
+      "maxMs": 0.019,
+      "bytesPerFrame": 0.0
+     },
+     "late update": {
+      "calls": 204,
+      "msPerFrame": 0.0015658536585365854,
+      "maxMs": 0.005,
+      "bytesPerFrame": 0.0
+     },
+     "orders": {
+      "calls": 204,
+      "msPerFrame": 0.016814634146341465,
+      "maxMs": 0.055,
+      "bytesPerFrame": 0.0
+     },
+     "panel": {
+      "calls": 204,
+      "msPerFrame": 0.0010780487804878049,
+      "maxMs": 0.005,
+      "bytesPerFrame": 0.0
+     },
+     "pilot": {
+      "calls": 204,
+      "msPerFrame": 0.002117073170731707,
+      "maxMs": 0.009,
+      "bytesPerFrame": 0.0
+     },
+     "travel": {
+      "calls": 204,
+      "msPerFrame": 0.00025853658536585363,
+      "maxMs": 0.001,
+      "bytesPerFrame": 0.0
+     }
+    },
+    "flightMsPerFrame": 0.182580486,
+    "flightBytesPerFrame": 379.629272
+   },
+   "flying": {
+    "frames": 208,
+    "sampledFrames": 91,
+    "flightFrames": 209,
+    "gameMsMean": 48.0661469,
+    "gameMsP95": 59.8845,
+    "gen0Collections": 0,
+    "heapGrowth": 38277120,
+    "systems": {
+     "action bars": {
+      "calls": 208,
+      "msPerFrame": 0.012631578947368423,
+      "maxMs": 0.032,
+      "bytesPerFrame": 313.5693779904306
+     },
+     "controller": {
+      "calls": 208,
+      "msPerFrame": 0.042837320574162674,
+      "maxMs": 0.19,
+      "bytesPerFrame": 215.57894736842104
+     },
+     "gamepad": {
+      "calls": 208,
+      "msPerFrame": 0.0006985645933014354,
+      "maxMs": 0.003,
+      "bytesPerFrame": 0.0
+     },
+     "gui aim": {
+      "calls": 416,
+      "msPerFrame": 0.007933014354066984,
+      "maxMs": 0.22,
+      "bytesPerFrame": 0.0
+     },
+     "gui readout": {
+      "calls": 416,
+      "msPerFrame": 0.09966507177033491,
+      "maxMs": 0.544,
+      "bytesPerFrame": 19.598086124401913
+     },
+     "gui wings": {
+      "calls": 416,
+      "msPerFrame": 0.0008038277511961723,
+      "maxMs": 0.008,
+      "bytesPerFrame": 0.0
+     },
+     "keyboard": {
+      "calls": 208,
+      "msPerFrame": 0.0038660287081339717,
+      "maxMs": 0.051,
+      "bytesPerFrame": 0.0
+     },
+     "late update": {
+      "calls": 208,
+      "msPerFrame": 0.00614354066985646,
+      "maxMs": 0.291,
+      "bytesPerFrame": 0.0
+     },
+     "orders": {
+      "calls": 208,
+      "msPerFrame": 0.43676076555023924,
+      "maxMs": 13.839,
+      "bytesPerFrame": 7525.665071770335
+     },
+     "panel": {
+      "calls": 208,
+      "msPerFrame": 0.001076555023923445,
+      "maxMs": 0.004,
+      "bytesPerFrame": 0.0
+     },
+     "pilot": {
+      "calls": 208,
+      "msPerFrame": 0.0020430622009569377,
+      "maxMs": 0.006,
+      "bytesPerFrame": 0.0
+     },
+     "travel": {
+      "calls": 208,
+      "msPerFrame": 0.0002583732057416268,
+      "maxMs": 0.002,
+      "bytesPerFrame": 0.0
+     }
+    },
+    "flightMsPerFrame": 0.6147177,
+    "flightBytesPerFrame": 8074.41162
+   }
+  },
+  "takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "climb": null,
+  "hovering": true,
+  "hoverWork": {
+   "readoutJoins": 0,
+   "readoutUnchangedBuilds": 0,
+   "routeRequests": 0,
+   "previewRequests": 0,
+   "textBefore": "Flight Tester flying at 2.00 m  (PgUp/PgDn preview · Ctrl + mouse height · End land)",
+   "textAfter": "Flight Tester flying at 2.00 m  (PgUp/PgDn preview · Ctrl + mouse height · End land)"
+  },
+  "quoteCost": {
+   "quotes": 62,
+   "ms": 3.0891999999999995,
+   "msPerQuote": 0.04982580645161289,
+   "sweepStations": 1,
+   "sweepBesideStep": 0,
+   "route": 0.0
+  },
+  "legs": 18,
+  "hoverExtraMsPerFrame": 0.09665058,
+  "hoverReadoutBytesPerFrame": 0.0,
+  "hoverOtherBytesPerFrame": 379.6292682926829
+ }
+}

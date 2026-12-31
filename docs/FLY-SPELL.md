@@ -141,8 +141,9 @@ hour per caster level. It follows Flight's own Fly and the same **Spell flight**
 - **Saves.** A character who learns Flight's standalone Overland Flight needs Flight installed to load that save, as for Fly; keep a
   save from before learning. A provider spell learned with the provider installed depends on the provider, not on Flight.
 
-Evidence: [Sprint 25](evidence/s25/README.md). Not yet qualified: the Sorcerer's access, the reduced speed in play, a dispel, rest,
-area transitions, cold resume, the natural end and the acquisition and recovery cases listed there.
+Evidence: [Sprint 25](evidence/s25/README.md): the Sorcerer's access and spontaneous cast, the reduced speed in medium armour, a
+dispel and the natural end pass natively on both stacks. Not yet qualified: rest, area transitions, a recast, cold resume, the pilot's
+measurements and the acquisition and recovery cases listed there.
 
 ## Mass Fly (Sprint 24)
 
@@ -165,8 +166,9 @@ Unreleased (Sprint 24's draft). Mass Fly is the seventh-level Wizard and Sorcere
   from before learning. Adding Call of the Wild later does not replace the learned spell. A provider spell learned with the provider
   installed depends on the provider, not on Flight. Removing the provider is not supported.
 
-Evidence: [Sprint 24](evidence/s24/README.md). Not yet qualified: the Sorcerer's cast, the target cap and spacing cases, the four
-cold processes, and the ordinary acquisition and recovery cases listed there.
+Evidence: [Sprint 24](evidence/s24/README.md): the four cold processes per stack (save and restore of both and of one recipient)
+pass. Not yet qualified: the Sorcerer's cast, the target cap and spacing cases, the natural end through the clock, a cast after rest,
+the formation reversal, and the ordinary acquisition and recovery cases listed there.
 
 ## Flying on the spell (Stage B)
 

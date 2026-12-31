@@ -3455,6 +3455,49 @@ Test-Case 'Sprint 28 pilot stage requires the creature''s own source, both parti
     }
 }
 
+Test-Case 'FINAL practice and interruption cells are each required, and the practice end is judged before cleanup' {
+    # FINAL R1-F11: a calm end certified while Flight work remained, a wrong setup charge, or a duplicated ready in place of the clear fails.
+    $state = [pscustomobject]@{ sameArea=$true; moving=$false; airborne=$false; altitude=$null; flightOrders=0; aim=$false; commitPending=$false; descentPending=$false
+        releasePending=0; wingsPending=$false; gamepadMode=$false; inCombat=$true; t=400.0; draws=13000; casts=0 }
+    $practice = [pscustomobject]@{ hardwareAssessed=$false; setupBalance=[pscustomobject]@{ before=12.192; after=11.192; charged=1.0 }; timerEnd=$state; end=$state }
+    Assert-That (@(Get-PracticeProblems $practice).Count -eq 0) "a calm practice failed: $(Get-PracticeProblems $practice)"
+    Assert-That (@(Get-PracticeProblems $null).Count -gt 0) 'accepted a missing practice stage'
+    foreach ($change in @({ $bad.end.flightOrders=1 }, { $bad.end.aim=$true }, { $bad.end.descentPending=$true }, { $bad.end.commitPending=$true }, { $bad.end.moving=$true },
+        { $bad.end.releasePending=1 }, { $bad.end.wingsPending=$true }, { $bad.end.gamepadMode=$true }, { $bad.end.sameArea=$false }, { $bad.end.draws=0 },
+        { $bad.end.PSObject.Properties.Remove('flightOrders') }, { $bad.PSObject.Properties.Remove('end') }, { $bad.PSObject.Properties.Remove('timerEnd') },
+        { $bad.setupBalance.charged=0.5 }, { $bad.setupBalance.charged=1.5 }, { $bad.PSObject.Properties.Remove('setupBalance') }, { $bad.hardwareAssessed=$true })) {
+        $bad = $practice | ConvertTo-Json -Depth 6 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-PracticeProblems $bad).Count -gt 0) "accepted $change"
+    }
+    $clean = [pscustomobject]@{ clean = $true }
+    $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
+    $alone = [pscustomobject]@{ requestedMods = @(); loadedMods = @('KingmakerFlight', 'KingmakerFlightHarness'); stagedModsMatch = @(); stackMatchesReceipt = $true }
+    $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+        savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+    function New-Final([string] $scenario, [string] $drop, [string] $extra, $stage) {
+        $c = @($script:RequiredChecks[$scenario].Keys | Where-Object { $_ -cne $drop } | ForEach-Object { [pscustomobject]@{ name = "$_ (detail)"; passed = $true } })
+        if ($extra) { $c += [pscustomobject]@{ name = "$extra (detail)"; passed = $true } }
+        $stages = @(); if ($stage) { $stages = @([pscustomobject]@{ label = 'practice19'; record = $stage }) }
+        [pscustomobject]@{ status = 'passed'; checks = $c; stages = $stages; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation; modStack = $alone }
+    }
+    $full = Get-RunVerdict 's19-practice-open' (New-Final 's19-practice-open' '' '' $practice) $ok $clean -StagedMods @()
+    Assert-That $full.passed "the complete practice run failed: $($full.problems -join '; ')"
+    $twoReady = Get-RunVerdict 's19-practice-open' (New-Final 's19-practice-open' 'practice combat: clear' 'practice combat: ready' $practice) $ok $clean -StagedMods @()
+    Assert-That ($twoReady.problems -contains 'required check missing: practice combat: clear') 'a duplicated practice ready stood in for the missing clear'
+    $editing = $practice | ConvertTo-Json -Depth 6 | ConvertFrom-Json
+    $editing.end.aim = $true
+    Assert-That (-not (Get-RunVerdict 's19-practice-open' (New-Final 's19-practice-open' '' '' $editing) $ok $clean -StagedMods @()).passed) 'a practice ending during an aim edit passed'
+    foreach ($scenario in @('final-confirm-open', 'final-lock-open')) {
+        $whole = Get-RunVerdict $scenario (New-Final $scenario '' '' $null) $ok $clean -StagedMods @()
+        Assert-That $whole.passed "the complete $scenario run failed: $($whole.problems -join '; ')"
+        foreach ($prefix in @($script:RequiredChecks[$scenario].Keys | Where-Object { $_ -like 'confirm *' -or $_ -like 'lock *' })) {
+            $missing = Get-RunVerdict $scenario (New-Final $scenario $prefix '' $null) $ok $clean -StagedMods @()
+            Assert-That ($missing.problems -contains "required check missing: $prefix") "$scenario passed without $prefix"
+        }
+    }
+}
+
 Test-Case 'Sprint 27 census explains each record by its own mechanism and stack' {
     # Codex S27 R1-F1: the published census (docs/evidence/s27/CENSUS.csv). Direct abilities are not flight evidence; the flight casts,
     # toggles and effects are kept by identity; each class's sustained-flight explanation is its own (the base game trait's conditional

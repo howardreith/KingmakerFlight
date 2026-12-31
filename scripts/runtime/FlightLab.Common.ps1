@@ -3787,6 +3787,34 @@ function Get-ObserveProblems($Record, $Source) {
 # pilot turns from the same positions; every weapon attack rule of the creature complete and inside Flight's reach rule while Flight is
 # active; the pilot's plan an attack on a participant, its steps continuous and each charged one metre at the creature's speed, then one
 # complete attack rule on the planned target inside its reach and sight, the standard action spent and the movement inside the move action.
+# FINAL R1-F11: the combat practice re-judged from its recorded state before cleanup: the setup's launch and landing charged their
+# 1 m, the timer reached, and at the end nothing moving and no Flight order, aim, commit, descent, release, Wings takeoff or gamepad
+# flight mode pending, in the same area, with the timer drawn and no hardware claimed.
+function Get-PracticeProblems($Record) {
+    try {
+        if ($null -eq $Record) { throw 'missing practice19 stage' }
+        if ((Get-RawProperty $Record 'hardwareAssessed') -ne $false) { throw 'the practice claims an assessed input' }
+        $balance = Get-RawProperty $Record 'setupBalance'
+        $charged = Get-RawProperty $balance 'charged'
+        if ($null -eq $charged -or [math]::Abs([double] $charged - 1.0) -gt 0.05) { throw "the setup charged $charged m, not its 1 m" }
+        if ($null -eq (Get-RawProperty $Record 'timerEnd')) { throw 'the timer end was not recorded' }
+        $end = Get-RawProperty $Record 'end'
+        if ($null -eq $end) { throw 'the end state was not recorded' }
+        foreach ($flag in @('moving', 'aim', 'commitPending', 'descentPending', 'wingsPending', 'gamepadMode')) {
+            if ((Get-RawProperty $end $flag) -ne $false) { throw "at the end: $flag" }
+        }
+        foreach ($count in @('flightOrders', 'releasePending')) {
+            $v = Get-RawProperty $end $count
+            if ($null -eq $v -or [int] $v -ne 0) { throw "at the end: $count $v" }
+        }
+        if ((Get-RawProperty $end 'sameArea') -ne $true) { throw 'the area changed' }
+        $draws = Get-RawProperty $end 'draws'
+        if ($null -eq $draws -or [int] $draws -le 0) { throw 'the timer was never drawn' }
+        return @()
+    }
+    catch { return @("practice: $($_.Exception.Message)") }
+}
+
 function Get-PilotProblems($Record) {
     try {
         if ($null -eq $Record) { throw 'missing pilot28 stage' }
@@ -6830,6 +6858,30 @@ $script:RequiredChecks = @{
         'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
         'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
     }
+    # FINAL K3: the owner's guarded combat practice on Sprint 19's fight (setup, a five-minute timer and a calm end; no input judged).
+    # FINAL R1-F11: ready and clear are required each on its own (a duplicated ready cannot stand in for the clear).
+    's19-practice-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat site:' = 1; 'practice setup:' = 1; 'practice combat: ready' = 1; 'practice combat: clear' = 1
+    }
+    # FINAL R1-F4: the game's control lock ends a climb with nothing on the command list; an empty AI-only interruption does not.
+    'final-lock-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'lock setup:' = 1; 'lock empty:' = 1; 'lock control:' = 1; 'lock release:' = 1
+    }
+    # FINAL R1-F3: an empty AI-only interruption between a climb's offer and its confirmation (key and panel, each with a Stop control).
+    'final-confirm-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'confirm setup:' = 1; 'confirm key empty:' = 1; 'confirm key stop:' = 1; 'confirm key lock:' = 1; 'confirm panel empty:' = 1; 'confirm panel stop:' = 1
+        # FINAL R2-F3: a real mouse press held on Land or on Confirm for a step lower, through an empty interruption and through a Stop.
+        'confirm held land empty:' = 1; 'confirm held land stop:' = 1; 'confirm held lower empty:' = 1; 'confirm held lower stop:' = 1
+    }
     # Sprint 28 (J1, harness-confined): a lab pilot's one height step from the shadow plan, with its own-AI controls.
     's28-pilot-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -6936,7 +6988,7 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders failed:' = 1
+        'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders bend price:' = 1; 'orders failed:' = 1
         'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1; 'orders lockout:' = 1
         'orders spell:' = 1
     }
@@ -7136,7 +7188,7 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'cost measured:' = 1; 'cost readout:' = 1; 'cost hover repeats:' = 1
+        'cost measured:' = 1; 'cost readout:' = 1; 'cost hover repeats:' = 1; 'cost flying work:' = 1; 'cost disabled:' = 1
     }
     's16-winghit-open' = [ordered]@{
         'flight source:' = 1
@@ -7217,7 +7269,7 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders failed:' = 1
+        'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders bend price:' = 1; 'orders failed:' = 1
         'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1; 'orders lockout:' = 1
     }
     's15-direct-open' = [ordered]@{
@@ -8337,7 +8389,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -like 's25-*' -or $Scenario -like 's26-*' -or $Scenario -like 's27-*' -or $Scenario -like 's28-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -like 's25-*' -or $Scenario -like 's26-*' -or $Scenario -like 's27-*' -or $Scenario -like 's28-*' -or $Scenario -like 'final-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
@@ -8350,6 +8402,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-SpreadProblems (Get-StageRecord $Result 'dust'))
             }
             if ($Scenario -ceq 's28-pilot-open') { $problems += @(Get-PilotProblems (Get-StageRecord $Result 'pilot28')) }
+            if ($Scenario -ceq 's19-practice-open') { $problems += @(Get-PracticeProblems (Get-StageRecord $Result 'practice19')) }
             if ($Scenario -ceq 's27-observe-open') { $problems += @(Get-ObserveProblems (Get-StageRecord $Result 'observe27') (Get-OptionalValue $Result @('flightSource'))) }
             if ($Scenario -ceq 's25-overland-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'

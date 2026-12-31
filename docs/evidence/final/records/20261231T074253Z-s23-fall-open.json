@@ -1,0 +1,540 @@
+{
+ "run": "20261231T074253Z-s23-fall-open",
+ "scenario": "s23-fall-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "3ed9ca9b8d195cea5bf6d6c18da77dc7e89b8288",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall setup: a Wings flyer in the open area, the pilot on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall exposure: no saved setting holds the fall and the lab switch starts off",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall off: with the switch off a miss by five or more drops 10 ft, the hit's own injury only",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall miss by two: with the switch on a miss by one to four still drops 10 ft, the hit's own injury only",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall at 5 m: a miss by five or more falls once: grounded (measured), one engine impact of 1d6 at or after contact, hit points lost equal to the hit and the impact, one agreeing product row",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall below 10 ft: a miss by five or more at 2.5 m lands the flyer (measured) with no engine impact",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall disabled: Flight disabled the frame a fall begins ends it with no engine impact and the hit's own injury only",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall pause: a fall paused as it begins deals nothing while the pause is in effect and settles once after the resume",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fall option: the lab switch is refused while anyone is airborne and changes on the ground",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "the game's RuleDealDamage with the Fly check's d20 forced; the lab's Falling switch",
+  "armourRemoved": "ScalemailStandard",
+  "offHandRemoved": "LightShield",
+  "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+  "flyModifierTotal": 2,
+  "diceInstalled": true,
+  "pilotSwitch": null,
+  "exposure": {
+   "settingsType": true,
+   "savedFallingMember": false,
+   "switchAtStart": false
+  },
+  "off": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climb": null,
+   "airborneBefore": true,
+   "heightBefore": 5.0,
+   "elevationBefore": 5.00000048,
+   "carrierBefore": 5.00000048,
+   "flyModifier": 2,
+   "die": 1,
+   "checks": 1,
+   "failures": 1,
+   "d20Results": [
+    1
+   ],
+   "d20Rolls": 1,
+   "margin": 7,
+   "drops": 1,
+   "touchdowns": 0,
+   "begun": 0,
+   "applied": 0,
+   "cancelled": 0,
+   "lastFall": null,
+   "hpLost": 1,
+   "grounded": false,
+   "groundedFrame": -1,
+   "heightAfter": 1.9519999,
+   "elevationAfter": 1.952,
+   "carrierAfter": 1.952,
+   "rules": [
+    {
+     "frame": 1134,
+     "from": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "self": false,
+     "damage": 1,
+     "parts": 1,
+     "direct": 0,
+     "d6": -1
+    }
+   ],
+   "incomingRules": 1,
+   "incomingDamage": 1,
+   "impactRules": 0,
+   "impactDice": -1,
+   "impactDamage": 0,
+   "impactFrame": -1,
+   "otherRules": 0,
+   "observations": [
+    "43252.884|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|altitude||before=5.000|after=1.952|serial=1|source=BuffWingsDraconicRed#1|pos=-10.68,2.80,1.61|hp=415/416|descent=False|damage=0.0s ago 1 from Baron|wing drop of 10 ft; no fall"
+   ],
+   "fallRows": 0,
+   "checksLater": 0
+  },
+  "switchOn": null,
+  "switchNow": true,
+  "missByTwo": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climb": null,
+   "airborneBefore": true,
+   "heightBefore": 5.0,
+   "elevationBefore": 5.00000048,
+   "carrierBefore": 5.00000048,
+   "flyModifier": 2,
+   "die": 6,
+   "checks": 1,
+   "failures": 1,
+   "d20Results": [
+    6
+   ],
+   "d20Rolls": 1,
+   "margin": 2,
+   "drops": 1,
+   "touchdowns": 0,
+   "begun": 0,
+   "applied": 0,
+   "cancelled": 0,
+   "lastFall": null,
+   "hpLost": 2,
+   "grounded": false,
+   "groundedFrame": -1,
+   "heightAfter": 1.9519999,
+   "elevationAfter": 1.952,
+   "carrierAfter": 1.952,
+   "rules": [
+    {
+     "frame": 1363,
+     "from": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "self": false,
+     "damage": 2,
+     "parts": 1,
+     "direct": 0,
+     "d6": -1
+    }
+   ],
+   "incomingRules": 1,
+   "incomingDamage": 2,
+   "impactRules": 0,
+   "impactDice": -1,
+   "impactDamage": 0,
+   "impactFrame": -1,
+   "otherRules": 0,
+   "observations": [
+    "43261.901|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|altitude||before=5.000|after=1.952|serial=2|source=BuffWingsDraconicRed#1|pos=-10.68,2.80,1.61|hp=413/416|descent=False|damage=0.0s ago 2 from Baron|wing drop of 10 ft; no fall"
+   ],
+   "fallRows": 0,
+   "checksLater": 0
+  },
+  "missByFive": {
+   "climb": null,
+   "airborneBefore": true,
+   "heightBefore": 5.0,
+   "elevationBefore": 5.00000048,
+   "carrierBefore": 5.00000048,
+   "flyModifier": 2,
+   "die": 1,
+   "checks": 1,
+   "failures": 1,
+   "d20Results": [
+    1
+   ],
+   "d20Rolls": 1,
+   "margin": 7,
+   "drops": 0,
+   "touchdowns": 0,
+   "begun": 1,
+   "applied": 1,
+   "cancelled": 0,
+   "lastFall": "Flight Tester misses the Fly check by 7 after a hit to the wings and falls 5.00 m: 1d6 falling damage. (hp 411 -> 407)",
+   "hpLost": 6,
+   "grounded": true,
+   "groundedFrame": 1551,
+   "heightAfter": null,
+   "elevationAfter": 0.0,
+   "carrierAfter": 0.0,
+   "rules": [
+    {
+     "frame": 1550,
+     "from": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "self": false,
+     "damage": 2,
+     "parts": 1,
+     "direct": 0,
+     "d6": -1
+    },
+    {
+     "frame": 1552,
+     "from": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "self": true,
+     "damage": 4,
+     "parts": 1,
+     "direct": 1,
+     "d6": 1
+    }
+   ],
+   "incomingRules": 1,
+   "incomingDamage": 2,
+   "impactRules": 1,
+   "impactDice": 1,
+   "impactDamage": 4,
+   "impactFrame": 1552,
+   "otherRules": 0,
+   "observations": [
+    "43269.250|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|FlyCheckFailed|before=5.000|after=0.000|serial=2|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=411/416|descent=False|damage=0.0s ago 2 from Baron|failed check, safe landing; no fall",
+    "43269.290|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|fall|missed by 7|before=5.000|after=0.000|dice=1|protected=False|hp=411->407|fall: 1d6 from 5.00 m"
+   ],
+   "fallRows": 1,
+   "rowDice": 1,
+   "rowHpLost": 4,
+   "checksLater": 0
+  },
+  "lowFall": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climb": null,
+   "airborneBefore": true,
+   "heightBefore": 2.5,
+   "elevationBefore": 2.5,
+   "carrierBefore": 2.50000024,
+   "flyModifier": 2,
+   "die": 1,
+   "checks": 1,
+   "failures": 1,
+   "d20Results": [
+    1
+   ],
+   "d20Rolls": 1,
+   "margin": 7,
+   "drops": 0,
+   "touchdowns": 0,
+   "begun": 1,
+   "applied": 1,
+   "cancelled": 0,
+   "lastFall": "Flight Tester misses the Fly check by 7 after a hit to the wings and falls 2.50 m; less than 10 ft: no damage. (hp 404 -> 404)",
+   "hpLost": 3,
+   "grounded": true,
+   "groundedFrame": 1748,
+   "heightAfter": null,
+   "elevationAfter": 0.0,
+   "carrierAfter": 0.0,
+   "rules": [
+    {
+     "frame": 1747,
+     "from": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "self": false,
+     "damage": 3,
+     "parts": 1,
+     "direct": 0,
+     "d6": -1
+    }
+   ],
+   "incomingRules": 1,
+   "incomingDamage": 3,
+   "impactRules": 0,
+   "impactDice": -1,
+   "impactDamage": 0,
+   "impactFrame": -1,
+   "otherRules": 0,
+   "observations": [
+    "43277.033|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|FlyCheckFailed|before=2.500|after=0.000|serial=3|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=404/416|descent=False|damage=0.0s ago 3 from Baron|failed check, safe landing; no fall",
+    "43277.073|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|fall|missed by 7|before=2.500|after=0.000|dice=0|protected=False|hp=404->404|fall: 0d6 from 2.50 m"
+   ],
+   "fallRows": 1,
+   "rowDice": 0,
+   "rowHpLost": 0,
+   "checksLater": 0
+  },
+  "disabled": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climb": null,
+   "airborneBefore": true,
+   "heightBefore": 5.0,
+   "elevationBefore": 5.00000048,
+   "carrierBefore": 5.00000048,
+   "flyModifier": 2,
+   "die": 1,
+   "framesToFall": 1,
+   "pendingAtDisable": true,
+   "disableTookEffect": true,
+   "reenabled": true,
+   "checks": 1,
+   "failures": 1,
+   "d20Results": [
+    1
+   ],
+   "d20Rolls": 1,
+   "margin": 7,
+   "drops": 0,
+   "touchdowns": 0,
+   "begun": 1,
+   "applied": 0,
+   "cancelled": 0,
+   "lastFall": "Flight Tester misses the Fly check by 7 after a hit to the wings and falls 2.50 m; less than 10 ft: no damage. (hp 404 -> 404)",
+   "hpLost": 3,
+   "grounded": true,
+   "groundedFrame": 1944,
+   "heightAfter": null,
+   "elevationAfter": 0.0,
+   "carrierAfter": 0.0,
+   "rules": [
+    {
+     "frame": 1943,
+     "from": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "self": false,
+     "damage": 3,
+     "parts": 1,
+     "direct": 0,
+     "d6": -1
+    }
+   ],
+   "incomingRules": 1,
+   "incomingDamage": 3,
+   "impactRules": 0,
+   "impactDice": -1,
+   "impactDamage": 0,
+   "impactFrame": -1,
+   "otherRules": 0,
+   "observations": [
+    "43284.774|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|FlyCheckFailed|before=5.000|after=0.000|serial=4|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=401/416|descent=False|damage=0.0s ago 3 from Baron|failed check, safe landing; no fall"
+   ],
+   "fallRows": 0,
+   "checksLater": 0
+  },
+  "pause": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climb": null,
+   "airborneBefore": true,
+   "heightBefore": 5.0,
+   "elevationBefore": 5.00000048,
+   "carrierBefore": 5.00000048,
+   "flyModifier": 2,
+   "die": 1,
+   "pausedThroughout": true,
+   "pendingDuringPause": true,
+   "impactsDuringPause": 0,
+   "hpChangeDuringPause": 0,
+   "harnessPaused": true,
+   "resumed": true,
+   "checks": 1,
+   "failures": 1,
+   "d20Results": [
+    1
+   ],
+   "d20Rolls": 1,
+   "margin": 7,
+   "drops": 0,
+   "touchdowns": 0,
+   "begun": 1,
+   "applied": 1,
+   "cancelled": 0,
+   "lastFall": "Flight Tester misses the Fly check by 7 after a hit to the wings and falls 5.00 m: 1d6 falling damage. (hp 399 -> 394)",
+   "hpLost": 7,
+   "grounded": true,
+   "groundedFrame": 2222,
+   "heightAfter": null,
+   "elevationAfter": 0.0,
+   "carrierAfter": 0.0,
+   "rules": [
+    {
+     "frame": 2140,
+     "from": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "self": false,
+     "damage": 2,
+     "parts": 1,
+     "direct": 0,
+     "d6": -1
+    },
+    {
+     "frame": 2223,
+     "from": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "self": true,
+     "damage": 5,
+     "parts": 1,
+     "direct": 1,
+     "d6": 1
+    }
+   ],
+   "incomingRules": 1,
+   "incomingDamage": 2,
+   "impactRules": 1,
+   "impactDice": 1,
+   "impactDamage": 5,
+   "impactFrame": 2223,
+   "otherRules": 0,
+   "observations": [
+    "43292.590|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|FlyCheckFailed|before=5.000|after=0.000|serial=5|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=399/416|descent=False|damage=0.0s ago 2 from Baron|failed check, safe landing; no fall",
+    "43292.630|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|fall|missed by 7|before=5.000|after=0.000|dice=1|protected=False|hp=399->394|fall: 1d6 from 5.00 m"
+   ],
+   "fallRows": 1,
+   "rowDice": 1,
+   "rowHpLost": 5,
+   "checksLater": 0
+  },
+  "change": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "refusal": "land everyone first: falling can be changed only with everyone on the ground",
+   "stillOn": true,
+   "offOnGround": null,
+   "nowOff": true
+  },
+  "rows": [
+   "43252.884|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|altitude||before=5.000|after=1.952|serial=1|source=BuffWingsDraconicRed#1|pos=-10.68,2.80,1.61|hp=415/416|descent=False|damage=0.0s ago 1 from Baron|wing drop of 10 ft; no fall",
+   "43259.770|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|Landed|before=1.952|after=0.000|serial=1|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=415/416|descent=False|damage=|ordinary landing; no fall",
+   "43261.901|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|altitude||before=5.000|after=1.952|serial=2|source=BuffWingsDraconicRed#1|pos=-10.68,2.80,1.61|hp=413/416|descent=False|damage=0.0s ago 2 from Baron|wing drop of 10 ft; no fall",
+   "43269.250|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|FlyCheckFailed|before=5.000|after=0.000|serial=2|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=411/416|descent=False|damage=0.0s ago 2 from Baron|failed check, safe landing; no fall",
+   "43269.290|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|fall|missed by 7|before=5.000|after=0.000|dice=1|protected=False|hp=411->407|fall: 1d6 from 5.00 m",
+   "43277.033|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|FlyCheckFailed|before=2.500|after=0.000|serial=3|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=404/416|descent=False|damage=0.0s ago 3 from Baron|failed check, safe landing; no fall",
+   "43277.073|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|fall|missed by 7|before=2.500|after=0.000|dice=0|protected=False|hp=404->404|fall: 0d6 from 2.50 m",
+   "43284.774|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|FlyCheckFailed|before=5.000|after=0.000|serial=4|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=401/416|descent=False|damage=0.0s ago 3 from Baron|failed check, safe landing; no fall",
+   "43292.590|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|FlyCheckFailed|before=5.000|after=0.000|serial=5|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=399/416|descent=False|damage=0.0s ago 2 from Baron|failed check, safe landing; no fall",
+   "43292.630|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|fall|missed by 7|before=5.000|after=0.000|dice=1|protected=False|hp=399->394|fall: 1d6 from 5.00 m",
+   "43299.976|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|Flight Tester|released|Landed|before=0.499|after=0.000|serial=6|source=BuffWingsDraconicRed#1|pos=-10.68,0.85,1.61|hp=394/416|descent=False|damage=|ordinary landing; no fall"
+  ]
+ }
+}

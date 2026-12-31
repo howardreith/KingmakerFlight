@@ -1,0 +1,2995 @@
+{
+ "run": "20261231T090607Z-s13-air-read",
+ "scenario": "s13-air-read",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "3ed9ca9b8d195cea5bf6d6c18da77dc7e89b8288",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: save: companion landed",
+   "required check missing: save: only the load counter changed",
+   "required check missing: save: bounded operations",
+   "required check missing: save: companion landed",
+   "required check missing: save: command gone",
+   "required check missing: save: walk away",
+   "scenario status 'error'",
+   "air trial: requests is not 0",
+   "air trial: prepared is not 0",
+   "air trial: denied is not 0",
+   "air reader: the companion's own landing was not measured",
+   "air reader: the command did not go with the spell",
+   "air reader: the main character's walk was not measured",
+   "save trial: The property 'requests' cannot be found on this object. Verify that the property exists."
+  ],
+  "not_shown": [],
+  "status": "error",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: cold grounded companion",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: command lit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: height accepted and settled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: under chandelier",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: resumed control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: climbed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: safe descent",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: independent party",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: companion landed",
+   "passed": false,
+   "notShown": null,
+   "data": {
+    "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "frame": 715,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 19.625,
+    "y": 2.447733,
+    "z": 17.625,
+    "view": [
+     19.625,
+     2.4477,
+     17.625
+    ],
+    "carrier": 1.03712893,
+    "support": null,
+    "scene": null,
+    "surface": null,
+    "active": "BuffWingsDraconicRed",
+    "source": "BuffWingsDraconicRed#1",
+    "mass": null,
+    "heightBits": 1065664677,
+    "owned": 1.037129,
+    "serial": 1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=285; enabled=True; appliedFrame=714; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.018; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": "Already landing; wait for it to finish.",
+    "ok": false,
+    "moving": false,
+    "groundedWalking": false
+   }
+  }
+ ],
+ "record": null,
+ "transfer": {
+  "writer": "20261231T090445Z-s13-air-write",
+  "transfer_sha256": "2ba277bff40e3b5aecc34b981527b5d0b7e74896ab3f4ad76a30f33a31d1f6c3",
+  "producerStart": "2026-12-31T09:04:52.8265974Z",
+  "saved": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 806,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=74; enabled=True; appliedFrame=805; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "savedAfter": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 861,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=129; enabled=True; appliedFrame=860; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 806,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 2.910604,
+   "z": 17.625,
+   "view": [
+    19.625,
+    2.9106,
+    17.625
+   ],
+   "carrier": 1.50000012,
+   "support": 1.410604,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=310; enabled=True; appliedFrame=805; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.383; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "third": {
+   "unit": "7eba107c-01fc-43b8-ada2-f9da45b6165b",
+   "frame": 806,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 18.75,
+   "y": 1.4084,
+   "z": 9.75,
+   "view": [
+    18.75,
+    1.4084,
+    9.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "unrelated": {
+   "ids": {
+    "recipient": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "companion": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "wizard": "7eba107c-01fc-43b8-ada2-f9da45b6165b"
+   },
+   "party": [
+    "recipient",
+    "companion",
+    "wizard"
+   ],
+   "spells": {
+    "recipient": [],
+    "companion": [],
+    "wizard": [
+     "WizardSpellbook|0|0c852a2405dd9f14a8bbcfaf245ff823",
+     "WizardSpellbook|0|55f14bc84d7c85446b07a1b5dd6b2b4c",
+     "WizardSpellbook|0|16e23c7a8ae53cc42a93066d19766404",
+     "WizardSpellbook|0|95f206566c5261c42aa5b3e7e0d1e36c",
+     "WizardSpellbook|0|9af2ab69df6538f4793b2f9c3cc85603",
+     "WizardSpellbook|0|7bc8e27cba24f0e43ae64ed201ad5785",
+     "WizardSpellbook|0|5bf3315ce1ed4d94e8805706820ef64d",
+     "WizardSpellbook|0|652739779aa05504a9ad5db1db6d02ae",
+     "WizardSpellbook|0|f0f8e5b9808f44e4eadd22b138131d52",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|available",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|spent"
+    ]
+   },
+   "toolbar": {
+    "recipient": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
+     "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "companion": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "2|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "3|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "wizard": [
+     "0|MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|ok|bound|uses 0",
+     "1|MechanicActionBarSlotMemorizedSpell|9e1ad5d6f87d19e4d8883d63a6e35568|ok|bound|uses 1",
+     "2|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ]
+   },
+   "flightActions": {
+    "recipient": {
+     "actions": [
+      "6|Fly command|Fly command: Fly"
+     ],
+     "count": 1,
+     "wingsHeld": []
+    },
+    "companion": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": [
+      "b00344e4b4134bb42a374ad8971392fd|AbilityWingsDraconicRed|on"
+     ]
+    },
+    "wizard": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    }
+   }
+  },
+  "trial.writer": "20261231T090445Z-s13-air-write",
+  "trial.harness": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+  "trial.firstFrame": 378,
+  "trial.inputSha256": "2ba277bff40e3b5aecc34b981527b5d0b7e74896ab3f4ad76a30f33a31d1f6c3",
+  "trial.loadFrame": 378,
+  "trial.first": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 459,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=29; enabled=True; appliedFrame=458; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.companion": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 459,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 2.910604,
+   "z": 17.625,
+   "view": [
+    19.625,
+    2.9106,
+    17.625
+   ],
+   "carrier": 1.50000012,
+   "support": 1.410604,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=29; enabled=True; appliedFrame=458; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.third": {
+   "unit": "7eba107c-01fc-43b8-ada2-f9da45b6165b",
+   "frame": 459,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 18.75,
+   "y": 1.4084,
+   "z": 9.75,
+   "view": [
+    18.75,
+    1.4084,
+    9.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.countedHash": "06da707aa9f26c2f42e74cbdfa28e7a35f23fdd66f0b83b4e029e1125909da41",
+  "trial.idle": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 469,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=39; enabled=True; appliedFrame=468; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.stateRule": "archive-v1",
+  "trial.dRound": 4,
+  "trial.inputState": {
+   "rule": "archive-v1",
+   "gameTime": "12:00:43.2410000",
+   "units": [
+    {
+     "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     },
+     "previous": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     }
+    },
+    {
+     "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     },
+     "previous": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     }
+    }
+   ],
+   "effects": [
+    {
+     "reference": "2317",
+     "ability": "e70ed627e4ea48ceb44bb9c314d99994",
+     "caster": "7eba107c-01fc-43b8-ada2-f9da45b6165b",
+     "casterLevel": 5,
+     "endTime": "12:05:38.9640000",
+     "active": true,
+     "suppressed": false,
+     "fromSpell": true
+    }
+   ],
+   "spellbook": {
+    "owner": "7eba107c-01fc-43b8-ada2-f9da45b6165b",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "trial.loadedAt": {
+   "gameTime": "12:00:44.2740000",
+   "effects": [
+    {
+     "caster": "7eba107c-01fc-43b8-ada2-f9da45b6165b",
+     "casterLevel": 5,
+     "endTime": "12:05:38.9640000",
+     "secondsLeft": 294.69,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "7eba107c-01fc-43b8-ada2-f9da45b6165b",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "trial.unrelatedAtLoad": {
+   "ids": {
+    "recipient": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "companion": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "wizard": "7eba107c-01fc-43b8-ada2-f9da45b6165b"
+   },
+   "party": [
+    "recipient",
+    "companion",
+    "wizard"
+   ],
+   "spells": {
+    "recipient": [],
+    "companion": [],
+    "wizard": [
+     "WizardSpellbook|0|0c852a2405dd9f14a8bbcfaf245ff823",
+     "WizardSpellbook|0|55f14bc84d7c85446b07a1b5dd6b2b4c",
+     "WizardSpellbook|0|16e23c7a8ae53cc42a93066d19766404",
+     "WizardSpellbook|0|95f206566c5261c42aa5b3e7e0d1e36c",
+     "WizardSpellbook|0|9af2ab69df6538f4793b2f9c3cc85603",
+     "WizardSpellbook|0|7bc8e27cba24f0e43ae64ed201ad5785",
+     "WizardSpellbook|0|5bf3315ce1ed4d94e8805706820ef64d",
+     "WizardSpellbook|0|652739779aa05504a9ad5db1db6d02ae",
+     "WizardSpellbook|0|f0f8e5b9808f44e4eadd22b138131d52",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|available",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|spent"
+    ]
+   },
+   "toolbar": {
+    "recipient": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
+     "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "companion": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "2|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "3|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "wizard": [
+     "0|MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|ok|bound|uses 0",
+     "1|MechanicActionBarSlotMemorizedSpell|9e1ad5d6f87d19e4d8883d63a6e35568|ok|bound|uses 1",
+     "2|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ]
+   },
+   "flightActions": {
+    "recipient": {
+     "actions": [
+      "6|Fly command|Fly command: Fly"
+     ],
+     "count": 1,
+     "wingsHeld": []
+    },
+    "companion": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": [
+      "b00344e4b4134bb42a374ad8971392fd|AbilityWingsDraconicRed|on"
+     ]
+    },
+    "wizard": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    }
+   }
+  },
+  "trial.effectAfterLoad": [
+   "CallOfTheWild|FlyBuff|7eba107c-01fc-43b8-ada2-f9da45b6165b|5|294.31|True|False|True|True|1795072512"
+  ],
+  "trial.lit": "6|Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:53 left.|True",
+  "trial.beforeTravel": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 521,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.90839744,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.9084,
+    10.75
+   ],
+   "carrier": 0.50000006,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": null,
+   "heightBits": 1056964608,
+   "owned": 0.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=91; enabled=True; appliedFrame=520; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.passage": {
+   "peak": 0.019670248,
+   "corrected": 2.682209e-07,
+   "offset": 0.397663116,
+   "nearLight": 6,
+   "continuous": true,
+   "radius": 0.5,
+   "under": [
+    20.5,
+    1.4084,
+    13.125
+   ],
+   "samples": [
+    {
+     "frame": 522,
+     "entity": [
+      20.25,
+      1.9084,
+      10.75
+     ],
+     "view": [
+      20.25,
+      1.9084,
+      10.75
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 523,
+     "entity": [
+      20.1839,
+      1.9084,
+      10.7918
+     ],
+     "view": [
+      20.1839,
+      1.9084,
+      10.7918
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.40839744,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": -2.38418579e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 524,
+     "entity": [
+      20.1266,
+      1.9084,
+      10.8507
+     ],
+     "view": [
+      20.1266,
+      1.9084,
+      10.8507
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 525,
+     "entity": [
+      20.0809,
+      1.9084,
+      10.9304
+     ],
+     "view": [
+      20.0809,
+      1.9084,
+      10.9304
+     ],
+     "floor": 1.4083972,
+     "sphere": 1.4083972,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 526,
+     "entity": [
+      20.0556,
+      1.9084,
+      11.0116
+     ],
+     "view": [
+      20.0556,
+      1.9084,
+      11.0116
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.40839744,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 527,
+     "entity": [
+      20.0476,
+      1.9084,
+      11.1051
+     ],
+     "view": [
+      20.0476,
+      1.9084,
+      11.1051
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.40839744,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": -2.38418579e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 528,
+     "entity": [
+      20.0491,
+      1.9084,
+      11.2121
+     ],
+     "view": [
+      20.0491,
+      1.9084,
+      11.2121
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 529,
+     "entity": [
+      20.0556,
+      1.9084,
+      11.3187
+     ],
+     "view": [
+      20.0556,
+      1.9084,
+      11.3187
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": -1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 530,
+     "entity": [
+      20.0652,
+      1.9084,
+      11.4321
+     ],
+     "view": [
+      20.0652,
+      1.9084,
+      11.4321
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.40839744,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 531,
+     "entity": [
+      20.0788,
+      1.9084,
+      11.5734
+     ],
+     "view": [
+      20.0788,
+      1.9084,
+      11.5734
+     ],
+     "floor": 1.4083972,
+     "sphere": 1.4083972,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 532,
+     "entity": [
+      20.0947,
+      1.9084,
+      11.7289
+     ],
+     "view": [
+      20.0947,
+      1.9084,
+      11.7289
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 533,
+     "entity": [
+      20.11,
+      1.9084,
+      11.875
+     ],
+     "view": [
+      20.11,
+      1.9084,
+      11.875
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": -1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 534,
+     "entity": [
+      20.1265,
+      1.9084,
+      12.0288
+     ],
+     "view": [
+      20.1265,
+      1.9084,
+      12.0288
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 535,
+     "entity": [
+      20.1439,
+      1.9084,
+      12.1904
+     ],
+     "view": [
+      20.1439,
+      1.9084,
+      12.1904
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 536,
+     "entity": [
+      20.159,
+      1.9084,
+      12.3295
+     ],
+     "view": [
+      20.159,
+      1.9084,
+      12.3295
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.40839744,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 537,
+     "entity": [
+      20.1762,
+      1.9084,
+      12.4885
+     ],
+     "view": [
+      20.1762,
+      1.9084,
+      12.4885
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 538,
+     "entity": [
+      20.1916,
+      1.9084,
+      12.6303
+     ],
+     "view": [
+      20.1916,
+      1.9084,
+      12.6303
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 539,
+     "entity": [
+      20.2076,
+      1.9084,
+      12.7775
+     ],
+     "view": [
+      20.2076,
+      1.9084,
+      12.7775
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 540,
+     "entity": [
+      20.2251,
+      1.9084,
+      12.9391
+     ],
+     "view": [
+      20.2251,
+      1.9084,
+      12.9391
+     ],
+     "floor": 1.4083972,
+     "sphere": 1.4083972,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 2.38418579e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 541,
+     "entity": [
+      20.2399,
+      1.9084,
+      13.0751
+     ],
+     "view": [
+      20.2399,
+      1.9084,
+      13.0751
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 542,
+     "entity": [
+      20.2561,
+      1.9084,
+      13.2248
+     ],
+     "view": [
+      20.2561,
+      1.9084,
+      13.2248
+     ],
+     "floor": 1.4083972,
+     "sphere": 1.4083972,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 2.38418579e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 543,
+     "entity": [
+      20.2717,
+      1.9084,
+      13.3678
+     ],
+     "view": [
+      20.2717,
+      1.9084,
+      13.3678
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.40839744,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 544,
+     "entity": [
+      20.2881,
+      1.9084,
+      13.5185
+     ],
+     "view": [
+      20.2881,
+      1.9084,
+      13.5185
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.40839744,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 545,
+     "entity": [
+      20.3056,
+      1.9084,
+      13.6801
+     ],
+     "view": [
+      20.3056,
+      1.9084,
+      13.6801
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 546,
+     "entity": [
+      20.3217,
+      1.9084,
+      13.8279
+     ],
+     "view": [
+      20.3217,
+      1.9084,
+      13.8279
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 547,
+     "entity": [
+      20.3375,
+      1.9084,
+      13.9733
+     ],
+     "view": [
+      20.3375,
+      1.9084,
+      13.9733
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 548,
+     "entity": [
+      20.3536,
+      1.9084,
+      14.1216
+     ],
+     "view": [
+      20.3536,
+      1.9084,
+      14.1216
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 549,
+     "entity": [
+      20.3704,
+      1.9084,
+      14.2766
+     ],
+     "view": [
+      20.3704,
+      1.9084,
+      14.2766
+     ],
+     "floor": 1.4083972,
+     "sphere": 1.4083972,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 550,
+     "entity": [
+      20.388,
+      1.9084,
+      14.4382
+     ],
+     "view": [
+      20.388,
+      1.9084,
+      14.4382
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.40839744,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 0.0,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 551,
+     "entity": [
+      20.4031,
+      1.9084,
+      14.5771
+     ],
+     "view": [
+      20.4031,
+      1.9084,
+      14.5771
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": -1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 552,
+     "entity": [
+      20.4191,
+      1.9084,
+      14.7247
+     ],
+     "view": [
+      20.4191,
+      1.9084,
+      14.7247
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 553,
+     "entity": [
+      20.4349,
+      1.9084,
+      14.8704
+     ],
+     "view": [
+      20.4349,
+      1.9084,
+      14.8704
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": -1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 554,
+     "entity": [
+      20.4513,
+      1.9084,
+      15.0213
+     ],
+     "view": [
+      20.4513,
+      1.9084,
+      15.0213
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 555,
+     "entity": [
+      20.4689,
+      1.9084,
+      15.1829
+     ],
+     "view": [
+      20.4689,
+      1.9084,
+      15.1829
+     ],
+     "floor": 1.40839732,
+     "sphere": 1.40839732,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839715,
+     "error": -1.1920929e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 556,
+     "entity": [
+      20.4844,
+      1.9084,
+      15.3258
+     ],
+     "view": [
+      20.4844,
+      1.9084,
+      15.3258
+     ],
+     "floor": 1.4083972,
+     "sphere": 1.4083972,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70839739,
+     "error": 2.38418579e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 557,
+     "entity": [
+      20.5011,
+      1.9281,
+      15.4797
+     ],
+     "view": [
+      20.5011,
+      1.9281,
+      15.4797
+     ],
+     "floor": 1.40839744,
+     "sphere": 1.42806792,
+     "carrier": 0.50000006,
+     "bodyTop": 3.72806764,
+     "error": 0.019670248,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 558,
+     "entity": [
+      20.5165,
+      1.9275,
+      15.6214
+     ],
+     "view": [
+      20.5165,
+      1.9275,
+      15.6214
+     ],
+     "floor": 1.40841126,
+     "sphere": 1.42747331,
+     "carrier": 0.50000006,
+     "bodyTop": 3.7274735,
+     "error": 0.01906228,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 559,
+     "entity": [
+      20.5325,
+      1.9086,
+      15.7682
+     ],
+     "view": [
+      20.5325,
+      1.9086,
+      15.7682
+     ],
+     "floor": 1.40860963,
+     "sphere": 1.40861011,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70861,
+     "error": 4.76837158e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 560,
+     "entity": [
+      20.55,
+      1.9088,
+      15.9298
+     ],
+     "view": [
+      20.55,
+      1.9088,
+      15.9298
+     ],
+     "floor": 1.408828,
+     "sphere": 1.40882862,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70882845,
+     "error": 4.76837158e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 561,
+     "entity": [
+      20.5652,
+      1.909,
+      16.069
+     ],
+     "view": [
+      20.5652,
+      1.909,
+      16.069
+     ],
+     "floor": 1.40901637,
+     "sphere": 1.40901685,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70901656,
+     "error": 2.38418579e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 562,
+     "entity": [
+      20.5805,
+      1.9092,
+      16.2102
+     ],
+     "view": [
+      20.5805,
+      1.9092,
+      16.2102
+     ],
+     "floor": 1.40920722,
+     "sphere": 1.40920758,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70920777,
+     "error": 5.96046448e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 563,
+     "entity": [
+      20.5973,
+      1.9094,
+      16.3646
+     ],
+     "view": [
+      20.5973,
+      1.9094,
+      16.3646
+     ],
+     "floor": 1.409416,
+     "sphere": 1.40941644,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70941615,
+     "error": 2.38418579e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 564,
+     "entity": [
+      20.6135,
+      1.9096,
+      16.514
+     ],
+     "view": [
+      20.6135,
+      1.9096,
+      16.514
+     ],
+     "floor": 1.4096179,
+     "sphere": 1.40961814,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70961833,
+     "error": 4.76837158e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 565,
+     "entity": [
+      20.6294,
+      1.9098,
+      16.6602
+     ],
+     "view": [
+      20.6294,
+      1.9098,
+      16.6602
+     ],
+     "floor": 1.40981555,
+     "sphere": 1.409816,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70981574,
+     "error": 2.38418579e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 566,
+     "entity": [
+      20.6401,
+      1.9099,
+      16.7591
+     ],
+     "view": [
+      20.6401,
+      1.9099,
+      16.7591
+     ],
+     "floor": 1.4099493,
+     "sphere": 1.40994954,
+     "carrier": 0.50000006,
+     "bodyTop": 3.70994973,
+     "error": 4.76837158e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 567,
+     "entity": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "view": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "floor": 1.41004312,
+     "sphere": 1.41004348,
+     "carrier": 0.50000006,
+     "bodyTop": 3.71004343,
+     "error": 3.57627869e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 568,
+     "entity": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "view": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "floor": 1.41004312,
+     "sphere": 1.41004348,
+     "carrier": 0.50000006,
+     "bodyTop": 3.71004343,
+     "error": 3.57627869e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 569,
+     "entity": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "view": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "floor": 1.41004312,
+     "sphere": 1.41004348,
+     "carrier": 0.50000006,
+     "bodyTop": 3.71004343,
+     "error": 3.57627869e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 570,
+     "entity": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "view": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "floor": 1.41004312,
+     "sphere": 1.41004348,
+     "carrier": 0.50000006,
+     "bodyTop": 3.71004343,
+     "error": 3.57627869e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 571,
+     "entity": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "view": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "floor": 1.41004312,
+     "sphere": 1.41004348,
+     "carrier": 0.50000006,
+     "bodyTop": 3.71004343,
+     "error": 3.57627869e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 572,
+     "entity": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "view": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "floor": 1.41004312,
+     "sphere": 1.41004348,
+     "carrier": 0.50000006,
+     "bodyTop": 3.71004343,
+     "error": 3.57627869e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 573,
+     "entity": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "view": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "floor": 1.41004312,
+     "sphere": 1.41004348,
+     "carrier": 0.50000006,
+     "bodyTop": 3.71004343,
+     "error": 3.57627869e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    },
+    {
+     "frame": 574,
+     "entity": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "view": [
+      20.6477,
+      1.91,
+      16.8285
+     ],
+     "floor": 1.41004312,
+     "sphere": 1.41004348,
+     "carrier": 0.50000006,
+     "bodyTop": 3.71004343,
+     "error": 3.57627869e-07,
+     "support": "cover_03",
+     "scene": "JamandisMansionThroneroom_Static"
+    }
+   ]
+  },
+  "trial.airMove": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 574,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.6476631,
+   "y": 1.91004348,
+   "z": 16.8284931,
+   "view": [
+    20.6477,
+    1.91,
+    16.8285
+   ],
+   "carrier": 0.50000006,
+   "support": 1.41004312,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": null,
+   "heightBits": 1056964608,
+   "owned": 0.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=144; enabled=True; appliedFrame=573; weight=1.000; fold=0.000; travel=0.891; upper=True; lean=58.82; clearance=0.724; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false,
+   "target": [
+    20.65,
+    1.4084,
+    16.85
+   ],
+   "distance": 6.09148741,
+   "endError": 0.0216338076,
+   "finished": true
+  },
+  "trial.descent": {
+   "shortened": true,
+   "bound": "FlyBuff#2",
+   "boundEffect": "FlyBuff#1795072512",
+   "serialAtStart": 2,
+   "heightBefore": 4.0,
+   "orderDuringDescent": {
+    "action": "ascend",
+    "accepted": false,
+    "refusal": "the Fly spell has ended: the character is drifting down to the ground",
+    "altitudeBefore": null,
+    "altitudeAfter": 2.96918273,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "ascend refused: the Fly spell has ended: the character is drifting down to the ground at 2.97 m"
+   },
+   "commandDuringDescent": "6|Fly|The Fly spell has ended: the character is drifting down to the ground.|True",
+   "renderedCommand": {
+    "found": true,
+    "unit": "Flight Tester",
+    "ability": null,
+    "lit": true,
+    "activeMarkShown": true,
+    "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
+    "activeMarkSprite": "AnimSequence_18",
+    "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
+    "backgroundShown": true,
+    "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
+    "type": "FlyCommandSlot",
+    "iconSprite": "",
+    "iconIsSpells": true,
+    "title": "Fly"
+   },
+   "descentClick": "Flight Tester|Busy|Fly: the Fly spell has ended: the character is drifting down to the ground.",
+   "orderRefused": true,
+   "samples": [
+    [
+     596,
+     0.03386,
+     43248.999,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     597,
+     0.04,
+     43249.039,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     598,
+     0.03483,
+     43249.074,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     599,
+     0.03706,
+     43249.111,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     600,
+     0.04,
+     43249.151,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     601,
+     0.03368,
+     43249.185,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     602,
+     0.0375,
+     43249.223,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     603,
+     0.03604,
+     43249.259,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     604,
+     0.03536,
+     43249.294,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     605,
+     0.04,
+     43249.334,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     606,
+     0.03507,
+     43249.369,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     607,
+     0.03555,
+     43249.405,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     608,
+     0.03633,
+     43249.441,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     609,
+     0.03735,
+     43249.478,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     610,
+     0.04,
+     43249.518,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     611,
+     0.03674,
+     43249.555,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     612,
+     0.03638,
+     43249.591,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     613,
+     0.03653,
+     43249.628,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     614,
+     0.03593,
+     43249.664,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     615,
+     0.04,
+     43249.704,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     616,
+     0.03853,
+     43249.743,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     617,
+     0.03492,
+     43249.778,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     618,
+     0.03589,
+     43249.814,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     619,
+     0.03656,
+     43249.851,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     620,
+     0.04,
+     43249.891,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     621,
+     0.03531,
+     43249.926,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     622,
+     0.03706,
+     43249.963,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     623,
+     0.03722,
+     43250.0,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     624,
+     0.03622,
+     43250.036,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     625,
+     0.04,
+     43250.076,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     626,
+     0.0361,
+     43250.112,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     627,
+     0.03565,
+     43250.148,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     628,
+     0.03597,
+     43250.184,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     false,
+     false
+    ],
+    [
+     629,
+     0.03881,
+     43250.223,
+     20.6477,
+     16.8285,
+     4.0,
+     4.0,
+     4.0,
+     2,
+     true,
+     false
+    ],
+    [
+     630,
+     0.04,
+     43250.263,
+     20.6477,
+     16.8285,
+     3.8817,
+     3.8817,
+     3.8817,
+     2,
+     true,
+     false
+    ],
+    [
+     631,
+     0.03596,
+     43250.299,
+     20.6477,
+     16.8285,
+     3.7598,
+     3.7598,
+     3.7598,
+     2,
+     true,
+     false
+    ],
+    [
+     632,
+     0.03722,
+     43250.336,
+     20.6477,
+     16.8285,
+     3.6502,
+     3.6502,
+     3.6502,
+     2,
+     true,
+     false
+    ],
+    [
+     633,
+     0.03862,
+     43250.375,
+     20.6477,
+     16.8285,
+     3.5367,
+     3.5367,
+     3.5367,
+     2,
+     true,
+     false
+    ],
+    [
+     634,
+     0.03674,
+     43250.412,
+     20.6477,
+     16.8285,
+     3.419,
+     3.419,
+     3.419,
+     2,
+     true,
+     false
+    ],
+    [
+     635,
+     0.04,
+     43250.452,
+     20.6477,
+     16.8285,
+     3.307,
+     3.307,
+     3.307,
+     2,
+     true,
+     false
+    ],
+    [
+     636,
+     0.03424,
+     43250.486,
+     20.6477,
+     16.8285,
+     3.1851,
+     3.1851,
+     3.1851,
+     2,
+     true,
+     false
+    ],
+    [
+     637,
+     0.03661,
+     43250.523,
+     20.6477,
+     16.8285,
+     3.0808,
+     3.0808,
+     3.0808,
+     2,
+     true,
+     false
+    ],
+    [
+     638,
+     0.03566,
+     43250.559,
+     20.6477,
+     16.8285,
+     2.9692,
+     2.9692,
+     2.9692,
+     2,
+     true,
+     false
+    ],
+    [
+     639,
+     0.04,
+     43250.599,
+     20.6477,
+     16.8285,
+     2.8605,
+     2.8605,
+     2.8605,
+     2,
+     true,
+     false
+    ],
+    [
+     640,
+     0.04,
+     43250.639,
+     20.6477,
+     16.8285,
+     2.7386,
+     2.7386,
+     2.7386,
+     2,
+     true,
+     false
+    ],
+    [
+     641,
+     0.03611,
+     43250.675,
+     20.6477,
+     16.8285,
+     2.6167,
+     2.6167,
+     2.6167,
+     2,
+     true,
+     false
+    ],
+    [
+     642,
+     0.03662,
+     43250.712,
+     20.6477,
+     16.8285,
+     2.5066,
+     2.5066,
+     2.5066,
+     2,
+     true,
+     false
+    ],
+    [
+     643,
+     0.03936,
+     43250.751,
+     20.6477,
+     16.8285,
+     2.395,
+     2.395,
+     2.395,
+     2,
+     true,
+     false
+    ],
+    [
+     644,
+     0.03631,
+     43250.787,
+     20.6477,
+     16.8285,
+     2.275,
+     2.275,
+     2.275,
+     2,
+     true,
+     false
+    ],
+    [
+     645,
+     0.04,
+     43250.827,
+     20.6477,
+     16.8285,
+     2.1643,
+     2.1643,
+     2.1643,
+     2,
+     true,
+     false
+    ],
+    [
+     646,
+     0.03475,
+     43250.862,
+     20.6477,
+     16.8285,
+     2.0424,
+     2.0424,
+     2.0424,
+     2,
+     true,
+     false
+    ],
+    [
+     647,
+     0.03787,
+     43250.9,
+     20.6477,
+     16.8285,
+     1.9365,
+     1.9365,
+     1.9365,
+     2,
+     true,
+     false
+    ],
+    [
+     648,
+     0.0372,
+     43250.937,
+     20.6477,
+     16.8285,
+     1.8211,
+     1.8211,
+     1.8211,
+     2,
+     true,
+     false
+    ],
+    [
+     649,
+     0.03577,
+     43250.973,
+     20.6477,
+     16.8285,
+     1.7077,
+     1.7077,
+     1.7077,
+     2,
+     true,
+     false
+    ],
+    [
+     650,
+     0.04,
+     43251.013,
+     20.6477,
+     16.8285,
+     1.5987,
+     1.5987,
+     1.5987,
+     2,
+     true,
+     false
+    ],
+    [
+     651,
+     0.03542,
+     43251.048,
+     20.6477,
+     16.8285,
+     1.4767,
+     1.4767,
+     1.4767,
+     2,
+     true,
+     false
+    ],
+    [
+     652,
+     0.03754,
+     43251.086,
+     20.6477,
+     16.8285,
+     1.3688,
+     1.3688,
+     1.3688,
+     2,
+     true,
+     false
+    ],
+    [
+     653,
+     0.03542,
+     43251.121,
+     20.6477,
+     16.8285,
+     1.2544,
+     1.2544,
+     1.2544,
+     2,
+     true,
+     false
+    ],
+    [
+     654,
+     0.03915,
+     43251.16,
+     20.6477,
+     16.8285,
+     1.1464,
+     1.1464,
+     1.1464,
+     2,
+     true,
+     false
+    ],
+    [
+     655,
+     0.04,
+     43251.2,
+     20.6477,
+     16.8285,
+     1.0271,
+     1.0271,
+     1.0271,
+     2,
+     true,
+     false
+    ],
+    [
+     656,
+     0.03455,
+     43251.235,
+     20.6477,
+     16.8285,
+     0.9052,
+     0.9052,
+     0.9052,
+     2,
+     true,
+     false
+    ],
+    [
+     657,
+     0.03736,
+     43251.272,
+     20.6477,
+     16.8285,
+     0.7998,
+     0.7998,
+     0.7998,
+     2,
+     true,
+     false
+    ],
+    [
+     658,
+     0.03588,
+     43251.308,
+     20.6477,
+     16.8285,
+     0.686,
+     0.686,
+     0.686,
+     2,
+     true,
+     false
+    ],
+    [
+     659,
+     0.03824,
+     43251.346,
+     20.6477,
+     16.8285,
+     0.5766,
+     0.5766,
+     0.5766,
+     2,
+     true,
+     false
+    ],
+    [
+     660,
+     0.04,
+     43251.386,
+     20.6477,
+     16.8285,
+     0.4601,
+     0.4601,
+     0.4601,
+     2,
+     true,
+     false
+    ],
+    [
+     661,
+     0.03623,
+     43251.422,
+     20.6477,
+     16.8285,
+     0.3381,
+     0.3381,
+     0.3381,
+     2,
+     true,
+     false
+    ],
+    [
+     662,
+     0.0371,
+     43251.459,
+     20.6477,
+     16.8285,
+     0.2277,
+     0.2277,
+     0.2277,
+     2,
+     true,
+     false
+    ],
+    [
+     663,
+     0.03556,
+     43251.495,
+     20.6477,
+     16.8285,
+     0.1146,
+     0.1146,
+     0.1146,
+     2,
+     true,
+     false
+    ],
+    [
+     664,
+     0.0374,
+     43251.532,
+     20.6477,
+     16.8285,
+     0.0062,
+     0.0062,
+     0.0062,
+     2,
+     true,
+     false
+    ],
+    [
+     665,
+     0.04,
+     43251.572,
+     20.6477,
+     16.8285,
+     0.0,
+     -1.0,
+     0.0,
+     -1,
+     true,
+     false
+    ],
+    [
+     666,
+     0.04,
+     43251.612,
+     20.6477,
+     16.8285,
+     0.0,
+     -1.0,
+     0.0,
+     -1,
+     false,
+     false
+    ],
+    [
+     667,
+     0.03796,
+     43251.65,
+     20.6477,
+     16.8285,
+     0.0,
+     -1.0,
+     0.0,
+     -1,
+     false,
+     false
+    ],
+    [
+     668,
+     0.0399,
+     43251.69,
+     20.6477,
+     16.8285,
+     0.0,
+     -1.0,
+     0.0,
+     -1,
+     false,
+     false
+    ],
+    [
+     669,
+     0.03723,
+     43251.727,
+     20.6477,
+     16.8285,
+     0.0,
+     -1.0,
+     0.0,
+     -1,
+     false,
+     false
+    ]
+   ],
+   "derived": {
+    "samples": 74,
+    "samplesBeforeRemoval": 33,
+    "removalFrame": 629,
+    "releaseFrame": 665,
+    "intervalRule": "preceding",
+    "maxStepError": 9e-05,
+    "finalStepDelta": 0.0374,
+    "from": 4.0,
+    "removalHeight": 4.0,
+    "lastOwnedHeight": 0.0062,
+    "lastHeightBeforeRelease": 0.0062,
+    "dropMetres": 3.9938,
+    "appliedSeconds": 1.3103,
+    "rate": 3.048,
+    "supportAtRelease": 0.0,
+    "carrierAtRelease": 0.0,
+    "durationGameSeconds": 1.3477,
+    "expectedGameSeconds": 1.3123,
+    "metresPerSecond": 2.968,
+    "frameQuantum": 0.04,
+    "frames": 36,
+    "frameGaps": 0,
+    "maxStep": 0.122,
+    "maxDrift": 0.0,
+    "monotonic": true,
+    "pausedFrames": 0,
+    "pausedChange": 0.0,
+    "serialKept": true
+   },
+   "polledLossHeight": 4.0,
+   "from": 4.0,
+   "reportedGameSeconds": 1.348,
+   "measuredGameSeconds": 1.3477,
+   "expectedGameSeconds": 1.3123,
+   "monotonic": true,
+   "drift": 0.0,
+   "grounded": true,
+   "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.348|clock 1.349|frames 36|expected 1.312",
+   "releaseEvents": [
+    "09:07:01.914 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=3.882",
+    "09:07:01.950 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=3.76",
+    "09:07:01.988 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=3.65",
+    "09:07:02.025 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=3.537",
+    "09:07:02.062 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=3.419",
+    "09:07:02.182 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=3.307",
+    "09:07:02.216 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=3.185",
+    "09:07:02.254 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=3.081",
+    "09:07:02.288 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=2.969",
+    "09:07:02.387 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=2.861",
+    "09:07:02.504 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=2.739",
+    "09:07:02.540 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=2.617"
+   ],
+   "pendingReleases": 0,
+   "carrierAtEnd": 0.0,
+   "ownedAtEnd": null,
+   "landingConfirmed": true
+  },
+  "trial.clip": {
+   "file": "clips/s13-demo-resume-and-descent.gif",
+   "frames": 46,
+   "bytes": 1849243,
+   "failure": null
+  },
+  "trial.companionAfterDescent": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 707,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 2.910604,
+   "z": 17.625,
+   "view": [
+    19.625,
+    2.9106,
+    17.625
+   ],
+   "carrier": 1.50000012,
+   "support": 1.410604,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=277; enabled=True; appliedFrame=706; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.otherLanding": {
+   "action": "land",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 1.5,
+   "altitudeAfter": 1.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "land pending at 1.5 m"
+  },
+  "trial.otherLanded": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 715,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 2.447733,
+   "z": 17.625,
+   "view": [
+    19.625,
+    2.4477,
+    17.625
+   ],
+   "carrier": 1.03712893,
+   "support": null,
+   "scene": null,
+   "surface": null,
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1065664677,
+   "owned": 1.037129,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=285; enabled=True; appliedFrame=714; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.018; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Already landing; wait for it to finish.",
+   "ok": false,
+   "moving": false,
+   "groundedWalking": false
+  }
+ }
+}
