@@ -90,7 +90,22 @@
   {
    "name": "climb checks controller: in real-time combat the controller's flight mode shows the planned climb's Fly check (DC 20) and its Confirm rolls it once and climbs",
    "passed": false,
-   "notShown": "the controller's input available, A its flight mode's character, and gamepad flight mode opened in real-time combat"
+   "notShown": "the controller's input available, A its flight mode's character, and gamepad flight mode opened in real-time combat",
+   "data": {
+    "hook": null,
+    "controllerMode": "Gamepad",
+    "heldAt": 1.5,
+    "gamepadAvailable": false,
+    "candidate": null,
+    "open": false,
+    "planned": null,
+    "lines": [],
+    "rolled": 0,
+    "from": 1.5,
+    "heightAfter": 1.5,
+    "message": "Baron: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +1 = 21 vs DC 15: success; still aloft.",
+    "realTime": true
+   }
   },
   {
    "name": "climb checks realtime failure: with a 1 the climb is not made, one combat log line says so, and a further climb key is refused without a roll",

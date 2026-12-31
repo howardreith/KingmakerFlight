@@ -86,12 +86,27 @@
   {
    "name": "direct reversal: descent inTime",
    "passed": false,
-   "notShown": "a fight at Vordakai's arch reaching the flyer's own turn at 2.5 m by the walk's click (blocked after two attempts)"
+   "notShown": "a fight at Vordakai's arch reaching the flyer's own turn at 2.5 m by the walk's click (blocked after two attempts)",
+   "data": {
+    "blocked": "s18-p1a 20261228T210623Z, 211234Z; s18-p1b 20261228T212529Z, 212754Z",
+    "inTimeSetup": {
+     "ready": false
+    }
+   }
   },
   {
    "name": "direct reversal: descent late",
    "passed": false,
-   "notShown": "a fight at Vordakai's arch reaching the flyer's own turn at 2.5 m by the walk's click (blocked after two attempts)"
+   "notShown": "a fight at Vordakai's arch reaching the flyer's own turn at 2.5 m by the walk's click (blocked after two attempts)",
+   "data": {
+    "blocked": "s18-p1a 20261228T210623Z, 211234Z; s18-p1b 20261228T212529Z, 212754Z",
+    "inTimeSetup": {
+     "ready": false
+    },
+    "lateSetup": {
+     "ready": false
+    }
+   }
   }
  ],
  "record": {

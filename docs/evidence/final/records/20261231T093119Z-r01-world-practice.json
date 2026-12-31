@@ -66,7 +66,34 @@
   {
    "name": "practice: Aisle ready",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "point": [
+     20.25,
+     1.9084,
+     10.75
+    ],
+    "destinations": true,
+    "pilot": false,
+    "hardwareAssessed": false,
+    "up": "takeoff pending",
+    "upAccepted": true,
+    "upSeconds": 0.38,
+    "bound": true,
+    "land": "land refused: wait for a safe height at 0.5 m",
+    "landAccepted": false,
+    "landRefusal": "wait for a safe height",
+    "landSeconds": 3.0,
+    "landed": false,
+    "altitudeAfterLand": 0.5,
+    "fromStart": 0.5,
+    "state": {
+     "altitudeBeforeLand": 0.499650419,
+     "legsBeforeLand": 1,
+     "commitPendingBeforeLand": false,
+     "descentPendingBeforeLand": true
+    }
+   }
   },
   {
    "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",

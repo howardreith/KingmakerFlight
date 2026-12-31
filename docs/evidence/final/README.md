@@ -148,8 +148,8 @@ the failed runs are kept and counted in the [attempt ledger](LEDGER.md).
 | `final-r3a` | `67ed4c9b` | `8adb27a0…` | 2: `final-confirm-open` with the held-press cells, both stacks | the held empty cells fail on the round-2 product (the old result); the Stop cells pass |
 | `final-r3b` | `e1ee6e88` | `f582c0f5…` | 4: `final-confirm-open` and `final-lock-open`, both stacks | all pass |
 | `final-k3e` | `e1ee6e88` | `f582c0f5…` | 8: the three practices (world, combat, cold Fly writer and practice) on both stacks, the practice source | all pass |
-| `final-r4` | `2436054c` (the frozen product; the harness adds the sharp-turn price check) | `f582c0f5…` | 93: every journey of the coverage table but the eight in `final-r4b`, both stacks, each save chain writer → reader | 77 pass; every failure repeats a retained failure (none new); the price check and every save chain pass on both stacks |
-| `final-r4b` | `2436054c` | `f582c0f5…` | 16: the throne crossing, the Fly-boundary approaches, the owner's walk, the S18 formation, the indoor room, the controller passage, falling and the lifecycle, both stacks | falling passes on both; the indoor arch turn passes on Call of the Wild (an intermittent: it failed in every earlier FINAL run); every failure repeats a retained failure; the knock-out record repeats round 2's |
+| `final-r4` | `2436054c` (the frozen product; the harness adds the sharp-turn price check) | `f582c0f5…` | 93: every journey of the coverage table but the eight in `final-r4b`, both stacks, each save chain writer → reader | 77 pass; every failure repeats a retained failure (none new); the price check and every save chain pass on both stacks; runs of cells whose attempts were used are diagnostic only (PLAYTEST, attempts beyond two) |
+| `final-r4b` | `2436054c` | `f582c0f5…` | 16: the throne crossing, the Fly-boundary approaches, the owner's walk, the S18 formation, the indoor room, the controller passage, falling and the lifecycle, both stacks | falling passes on both; the indoor arch turn passes on Call of the Wild (a diagnostic observation: the cell's attempts were used; it failed in every earlier FINAL run); every failure repeats a retained failure; the knock-out record repeats round 2's |
 | `final-r4c` | `25db0712` (the price rules moved to `PriceRules`, tested offline) | `f582c0f5…` | 2: `s16-orders-open`, both stacks | the price check passes on both; the real-time lockout fails on both (retained) |
 
 **The no-result launch** `20261231T003209Z-s21-interrupt-open` (Flight alone, `final-k2`) has its own transaction in
@@ -201,9 +201,12 @@ managed heap's change over the window, the whole game's, not Flight's.
 
   The disabled window saw no damage, no turn change, no combat or mode change and no area change, so these event paths did no work
   there; their cost when they fire is not measured.
-- **Owned flyers and pending releases.** In the measured window Flight owned nobody (`disabledOwned` 0) and had no release pending:
-  the flyer had landed before the switch. A disable with a flyer still in the air returns its pending releases (logged "release(s)
-  pending") and the host keeps finishing them on later frames, outside the controller marker; that case was not measured here.
+- **Owned flyers and pending releases.** The probe ordered a landing from 2 m, waited 2 s, disabled Flight, waited 2 s more and
+  then sampled: Flight inactive and owning nobody (`disabledOwned` 0). When that landing finished, before or after the switch, was
+  not recorded. A disable with a flyer still in the air returns its pending releases (logged "release(s) pending"); the host's
+  `Tick` (`FlightApi.Tick`, then `Controller.Tick`) retries them on later frames inside the "controller" marker, so that work would
+  be timed there; the 10 s window began after the sample, with nothing owned. Not timed: the switch itself (`SetEnabled(false)`,
+  which stops flight and releases every flyer in its own frame) and the host's cleanup outside the marker (listed above).
 - **Earlier flying figures withdrawn.** Every flying window before this block (S17 through `final-r2`) gave the next order on the
   frame after a click, before its route was answered, so the flyer was redirected about every 0.3 s (18–20 orders, about 6.5 m).
   Those windows measured repeated re-ordering, not flight. The harness now counts an order as flying while its commit is pending and

@@ -66,7 +66,496 @@
   {
    "name": "passage arch setup: a Wings flyer alone selected at 2.5 m south of the arch on its own turn (its second, held for a second), the pilot and destination controls off, the pointer on empty floor north of it",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "openingMeasured": true,
+    "openingHalf": 9.0,
+    "previousCombatWait": 0.0,
+    "previousCombatOver": true,
+    "controlWait": 1.75,
+    "controllable": true,
+    "mode": "Default",
+    "armourRemoved": null,
+    "offHandRemoved": null,
+    "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+    "flyModifierTotal": 2,
+    "takeoff": {
+     "action": "takeoff",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": null,
+     "altitudeAfter": null,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "takeoff pending"
+    },
+    "climbs": [
+     "2.5: ok"
+    ],
+    "height": 2.5,
+    "settleBeforeSpawn": {
+     "surpriseAgesBefore": [
+      43302.88,
+      43302.88
+     ],
+     "surprisePartsBefore": [
+      42,
+      42
+     ],
+     "inCombatBeforeWait": false,
+     "surpriseWait": 0.0,
+     "surpriseAgesAfter": [
+      43302.88,
+      43302.88
+     ],
+     "surprisePartsAfter": [
+      42,
+      42
+     ],
+     "inCombatAfterWait": false
+    },
+    "enemy": true,
+    "combat": [
+     {
+      "t": 0.0,
+      "mode": "Default",
+      "inCombat": false,
+      "paused": false,
+      "turnBasedCombat": false,
+      "waitingForUI": false,
+      "waitingForUICount": 0,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 0,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "False",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "False",
+       "<Initialized>k__BackingField": "False",
+       "<RoundNumber>k__BackingField": "0",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "0",
+       "m_NavmeshUpdateTimer": "-195.2614"
+      },
+      "next": null,
+      "order": [],
+      "units": []
+     },
+     {
+      "t": 0.037,
+      "frame": 6096,
+      "unit": "Flight Tester",
+      "inCombat": false,
+      "commands": "UnitMoveTo"
+     },
+     {
+      "t": 0.071,
+      "frame": 6097,
+      "unit": "Flight Tester",
+      "inCombat": true,
+      "commands": ""
+     },
+     {
+      "t": 1.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-195.2614"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 2.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-195.2614"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 3.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-195.2614"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 4.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-195.2614"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     }
+    ],
+    "secondTurn": true,
+    "turnHeld": false,
+    "turnTakenBy": "none",
+    "selected": [],
+    "heightAtTurn": 2.5,
+    "ownTurn": false,
+    "pointerBefore": {
+     "object": "Floor_041",
+     "handler": "ClickGroundHandler",
+     "hit": [
+      -1.25018573,
+      -7.963862,
+      -46.0000267
+     ]
+    },
+    "onScreen": true
+   }
   },
   {
    "name": "reverse setup: airborne on the requested source",

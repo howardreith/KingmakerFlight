@@ -140,7 +140,12 @@
   {
    "name": "combat flyer obstructed: on an obstructed opponent in range the flyer casts as often as the walker with Flight disabled, and never without sight at the cast",
    "passed": false,
-   "notShown": "an opponent in range the pointer sees but neither the walker nor the flyer has a line of sight to, on the same geometry"
+   "notShown": "an opponent in range the pointer sees but neither the walker nor the flyer has a line of sight to, on the same geometry",
+   "data": {
+    "placement": [],
+    "placed": false,
+    "reason": "no point within range where the pointer sees the enemy and the actor has no line of sight"
+   }
   },
   {
    "name": "combat flyer spent: with no movement left an out-of-range click makes no approach, no cast and no loss and says it needs movement; another opponent in range on the same turn then gets one cast",

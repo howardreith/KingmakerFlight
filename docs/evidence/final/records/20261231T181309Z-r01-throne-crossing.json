@@ -76,7 +76,52 @@
   {
    "name": "passage: out refusal",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "from": "South bay",
+    "to": "North bay",
+    "middle": "Runner chandelier",
+    "fromRoom": 0.591603458,
+    "toRoom": 0.5894148,
+    "throughRoom": -0.6083973,
+    "startTop": 8.708397,
+    "endTop": 8.710586,
+    "middleTop": 8.708397,
+    "middleSupport": [
+     20.5,
+     1.4084,
+     13.125
+    ],
+    "middleLift": 0.0,
+    "origin": [
+     20.25,
+     6.9084,
+     10.75
+    ],
+    "target": [
+     20.25,
+     1.4106,
+     17.25
+    ],
+    "snap": [
+     20.25,
+     1.41059,
+     17.25
+    ],
+    "line": "",
+    "height": 5.5,
+    "allowed": false,
+    "red": false,
+    "clicks": 0,
+    "exploration": true,
+    "held": true,
+    "travel": 0.0,
+    "orders": 0,
+    "rolls": 0,
+    "settled": 0,
+    "extra": 0.0,
+    "bends": 0.0
+   }
   },
   {
    "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",

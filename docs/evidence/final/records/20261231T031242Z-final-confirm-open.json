@@ -66,22 +66,144 @@
   {
    "name": "confirm key empty: an empty AI-only interruption between the climb key's offer and its second press leaves the offer confirmable: the second press rolls once and climbs",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "heldAt": 1.5,
+    "from": 1.5,
+    "idleAtOffer": true,
+    "offer": {
+     "action": "altitude",
+     "accepted": false,
+     "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+     "altitudeBefore": 1.5,
+     "altitudeAfter": 1.5,
+     "spentSeconds": 0.0,
+     "mode": "RealTime",
+     "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.5 m"
+    },
+    "offered": true,
+    "emptyIgnored": 0,
+    "second": {
+     "action": "altitude",
+     "accepted": false,
+     "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+     "altitudeBefore": 1.5,
+     "altitudeAfter": 1.5,
+     "spentSeconds": 0.0,
+     "mode": "RealTime",
+     "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.5 m"
+    },
+    "offeredAgain": true,
+    "rolled": 0,
+    "confirmations": 0,
+    "heightAfter": 1.5,
+    "climbed": false,
+    "lastCheck": null,
+    "message": null
+   }
   },
   {
    "name": "confirm key stop: the game's Stop between the offer and the second press lapses the offer: the second press offers again, with no roll and no climb",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "heldAt": 1.5,
+    "from": 1.5,
+    "idleAtOffer": true,
+    "offer": {
+     "action": "altitude",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": 1.5,
+     "altitudeAfter": 1.5,
+     "spentSeconds": 0.0,
+     "mode": "RealTime",
+     "text": "altitude pending at 1.5 m"
+    },
+    "offered": false,
+    "emptyIgnored": 0,
+    "second": {
+     "action": "altitude",
+     "accepted": false,
+     "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+     "altitudeBefore": 1.80167878,
+     "altitudeAfter": 1.80167878,
+     "spentSeconds": 0.0,
+     "mode": "RealTime",
+     "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.8 m"
+    },
+    "offeredAgain": true,
+    "rolled": 0,
+    "confirmations": 0,
+    "heightAfter": 1.80167878,
+    "climbed": false,
+    "lastCheck": "Flight Tester: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +2 = 22 vs DC 15: success; still aloft.",
+    "message": "Flight Tester: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +2 = 22 vs DC 15: success; still aloft."
+   }
   },
   {
    "name": "confirm panel empty: an empty AI-only interruption between the panel's planned climb and its Confirm leaves it confirmable: Confirm rolls once and climbs",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "heldAt": 0.8016788,
+    "from": 0.8016788,
+    "idleAtOffer": true,
+    "planned": true,
+    "lines": [
+     "Flight: Flight Tester",
+     "Flying at 0.8 m (2.6 ft) on the Wings.",
+     "Climb to 1.8 m?",
+     "No movement cost.",
+     "Landing: No movement cost.",
+     "Climb: Fly DC 20 (vertical), +2, 15%; confirming rolls it; a failure: no climb.",
+     "[higher] Higher +1 m",
+     "[lower] Lower -1 m",
+     "[confirm] Confirm",
+     "[cancel] Cancel",
+     "[land] Land"
+    ],
+    "emptyIgnored": 0,
+    "confirm": true,
+    "rolled": 1,
+    "confirmations": 0,
+    "heightAfter": 1.80167878,
+    "climbed": true,
+    "lastCheck": "Flight Tester: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +2 = 22 vs DC 15: success; still aloft.",
+    "message": "Flight Tester: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +2 = 22 vs DC 15: success; still aloft."
+   }
   },
   {
    "name": "confirm panel stop: the game's Stop between the panel's planned climb and its Confirm lapses it: Confirm rolls nothing and climbs nothing",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "heldAt": 0.8016788,
+    "from": 0.8016788,
+    "idleAtOffer": true,
+    "planned": true,
+    "lines": [
+     "Flight: Flight Tester",
+     "Flying at 0.8 m (2.6 ft) on the Wings.",
+     "Climb to 1.8 m?",
+     "No movement cost.",
+     "Landing: No movement cost.",
+     "Climb: Fly DC 20 (vertical), +2, 15%; confirming rolls it; a failure: no climb.",
+     "[higher] Higher +1 m",
+     "[lower] Lower -1 m",
+     "[confirm] Confirm",
+     "[cancel] Cancel",
+     "[land] Land"
+    ],
+    "emptyIgnored": 0,
+    "confirm": true,
+    "rolled": 1,
+    "confirmations": 0,
+    "heightAfter": 1.80167878,
+    "climbed": true,
+    "lastCheck": "Flight Tester: vertical climb: Fly d20 20 +2 = 22 vs DC 20: success.",
+    "message": "Flight Tester: Fly check: vertical climb: Fly d20 20 +2 = 22 vs DC 20: success. changing altitude..."
+   }
   },
   {
    "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",

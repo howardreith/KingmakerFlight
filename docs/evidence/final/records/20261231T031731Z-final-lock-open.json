@@ -65,7 +65,47 @@
   {
    "name": "lock control: the game's control lock during the climb ends it where it is, with nothing on the command list to remove",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "reset": null,
+    "climb": {
+     "action": "altitude",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": 0.5,
+     "altitudeAfter": 0.5,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "altitude pending at 0.5 m"
+    },
+    "climbing": true,
+    "heightAtEvent": 0.6418526,
+    "commandsAtEvent": 0,
+    "lockRun": true,
+    "lockHeld": true,
+    "heightAfter": 0.6418526,
+    "reached": false,
+    "stoppedShort": true,
+    "verticalEnd": "1168 Flight Tester altitude stopped at 0.642 m (not ordinary play: Cutscene)",
+    "interruptsFresh": 0,
+    "freshEnd": true,
+    "unlockRun": true,
+    "released": true,
+    "next": {
+     "action": "altitude",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": 0.6418526,
+     "altitudeAfter": 0.6418526,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "altitude pending at 0.64 m"
+    },
+    "nextFrom": 0.6418526,
+    "nextAccepted": true,
+    "nextReached": true,
+    "nextHeight": 1.64185262
+   }
   },
   {
    "name": "lock release: once the game's lock is lifted, the next height command is accepted and reaches its height",

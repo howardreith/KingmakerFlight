@@ -115,7 +115,238 @@
   {
    "name": "orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "straight": {
+     "case": "turn-based straight",
+     "drawnAllowed": true,
+     "drawnLabel": "0.5 m · Cost 4.9 ft · Est. left 55.1 ft\n(move 4.9 ft = 4.9 ft)\nafter this order, turn end: Slow flight · DC 10 · 65% to stay up · failure lands here",
+     "drawnCost": 1.50000048,
+     "prompts": [],
+     "message": "Flight Tester: moving.",
+     "committed": 1,
+     "rolled": 0,
+     "clover": [
+      4.0,
+      1.0,
+      -18.1701412,
+      1.37390947,
+      -9.372278,
+      1.0
+     ],
+     "lines": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "endpoint": [
+      -18.1701412,
+      1.37390947,
+      -9.372278
+     ],
+     "groundPointer": false,
+     "arrived": true,
+     "cloverAfter": [
+      4.0,
+      0.0,
+      -18.1701412,
+      1.37390947,
+      -9.372278,
+      0.0
+     ],
+     "balanceBefore": 18.288,
+     "balanceAfter": 16.7393589,
+     "spent": 1.5486424,
+     "moved": 1.50034356,
+     "logged": 0,
+     "logLast": null,
+     "lastOrder": "Flight Tester|MoveOnly|arrived.",
+     "sameTurn": true
+    },
+    "failed": {
+     "case": "turn-based sharp turn, failed",
+     "drawnAllowed": true,
+     "drawnLabel": "0.5 m · Cost 11.6 ft · Est. left 43.3 ft\n(move 6.6 ft + 154° sharp 5 ft = 11.6 ft) · Fly check DC 15 (sharp turn 154°): Fly +2, 40% to succeed; on a failure the order is not carried out and sharp turns are blocked for the rest of this turn\nafter this order, turn end: Slow flight · DC 10 · 65% to stay up · failure lands here",
+     "drawnCost": 3.52759647,
+     "prompts": [],
+     "message": "Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.",
+     "committed": 0,
+     "rolled": 1,
+     "arrived": true,
+     "cloverAfter": [
+      4.0,
+      0.0,
+      -18.1701412,
+      1.37390947,
+      -9.372278,
+      0.0
+     ],
+     "balanceBefore": 16.7393589,
+     "balanceAfter": 16.7393589,
+     "spent": 0.0,
+     "moved": 0.0,
+     "logged": 1,
+     "logLast": "Flight Tester · sharp turn 154° · Fly 1 + 2 = 3 vs DC 15 · failed. No movement spent. Another sharp turn is unavailable until next turn.",
+     "lastOrder": "Flight Tester|MoveOnly|Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.",
+     "sameTurn": true
+    },
+    "realTime": true,
+    "selectedAfterSwitch": 2,
+    "selectTries": [
+     "Pregen_Human_Fighter_M(Clone) (Flight Tester)"
+    ],
+    "select": "player",
+    "selectedForCell": 1,
+    "flyerAloneSelected": true,
+    "refused": {
+     "case": "real time: the same turn from a moving order",
+     "first": {
+      "committed": 1,
+      "message": "Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.\nFlight Tester: moving.",
+      "lastOrder": "Flight Tester|MoveOnly|moving.",
+      "selected": 1,
+      "pointerMode": "Default",
+      "gameMode": "Default",
+      "aiCommand": false,
+      "commands": [
+       "UnitMoveTo"
+      ],
+      "trace": [
+       "f2076 Flight Tester target=0.5 route#2 execution route asked",
+       "f2076 Flight Tester target=0.5 route#2 drawn neutral",
+       "f2077 Flight Tester target=0.5 route#2 route answered #2: 2.00 m, 2 points",
+       "f2079 Flight Tester target=0.5 route#0 aim started at 2.00 m from 0.5 m",
+       "f2079 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+       "f2083 Flight Tester target=0.5 route#1 preview route asked",
+       "f2083 Flight Tester target=0.5 route#1 route answered #1: 2.00 m, 2 points",
+       "f2084 Flight Tester target=0.5 route#1 drawn refused: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn",
+       "f2135 Flight Tester target=0.5 route#0 aim started at 10.12 m from 0.5 m",
+       "f2135 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+       "f2136 Flight Tester target=0.5 route#2 execution route asked",
+       "f2137 Flight Tester target=0.5 route#2 route answered #2: 10.36 m, 2 points"
+      ],
+      "moveCommand": "UnitMoveTo"
+     },
+     "second": {
+      "headingMoved": 1.93261719,
+      "headingOff": 3.488744,
+      "drawnAllowed": false,
+      "drawnLabel": "",
+      "firstMoving": true,
+      "committed": 0,
+      "message": "Flight Tester: cannot fly there: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes.",
+      "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes.",
+      "selected": 1,
+      "pointerMode": "Default",
+      "gameMode": "Default",
+      "aiCommand": false,
+      "commands": [
+       "UnitMoveTo"
+      ],
+      "trace": [
+       "f2083 Flight Tester target=0.5 route#1 route answered #1: 2.00 m, 2 points",
+       "f2084 Flight Tester target=0.5 route#1 drawn refused: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn",
+       "f2135 Flight Tester target=0.5 route#0 aim started at 10.12 m from 0.5 m",
+       "f2135 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+       "f2136 Flight Tester target=0.5 route#2 execution route asked",
+       "f2137 Flight Tester target=0.5 route#2 route answered #2: 10.36 m, 2 points",
+       "f2162 Flight Tester target=0.5 route#0 aim started at 2.11 m from 0.5 m",
+       "f2162 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+       "f2173 Flight Tester target=0.5 route#12 execution route asked",
+       "f2174 Flight Tester target=0.5 route#12 route answered #12: 3.52 m, 2 points",
+       "f2175 Flight Tester target=0.5 route#12 drawn refused: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes",
+       "f2176 Flight Tester target=0.5 route#13 drawn neutral: finding the route..."
+      ],
+      "moveCommand": "UnitMoveTo"
+     },
+     "turnCommitted": 0,
+     "turnRolled": 0,
+     "message": "Flight Tester: cannot fly there: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes. | "
+    },
+    "roundsWhenRefused": 0,
+    "roundCompleted": true,
+    "taken": {
+     "case": "real time: the same turn after the round",
+     "first": {
+      "committed": 1,
+      "message": "Flight Tester: moving.",
+      "lastOrder": "Flight Tester|MoveOnly|moving.",
+      "selected": 1,
+      "pointerMode": "Default",
+      "gameMode": "Default",
+      "aiCommand": false,
+      "commands": [
+       "UnitMoveTo"
+      ],
+      "trace": [
+       "f2136 Flight Tester target=0.5 route#2 execution route asked",
+       "f2137 Flight Tester target=0.5 route#2 route answered #2: 10.36 m, 2 points",
+       "f2162 Flight Tester target=0.5 route#0 aim started at 2.11 m from 0.5 m",
+       "f2162 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+       "f2173 Flight Tester target=0.5 route#12 execution route asked",
+       "f2174 Flight Tester target=0.5 route#12 route answered #12: 3.52 m, 2 points",
+       "f2175 Flight Tester target=0.5 route#12 drawn refused: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes",
+       "f2176 Flight Tester target=0.5 route#13 drawn neutral: finding the route...",
+       "f2258 Flight Tester target=0.5 route#0 aim started at 10.00 m from 0.5 m",
+       "f2258 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+       "f2259 Flight Tester target=0.5 route#1 execution route asked",
+       "f2260 Flight Tester target=0.5 route#1 route answered #1: 10.00 m, 2 points"
+      ],
+      "moveCommand": "UnitMoveTo"
+     },
+     "second": {
+      "headingMoved": 2.622599,
+      "headingOff": 0.0279764552,
+      "drawnAllowed": false,
+      "drawnLabel": "",
+      "firstMoving": true,
+      "committed": 0,
+      "message": "Flight Tester: the order was replaced by a newer order; the rest of the move was not made.",
+      "lastOrder": "Flight Tester|MoveOnly|the order was replaced by a newer order; the rest of the move was not made.",
+      "selected": 1,
+      "pointerMode": "Default",
+      "gameMode": "Default",
+      "aiCommand": true,
+      "commands": [
+       "UnitAttack"
+      ],
+      "trace": [
+       "f2259 Flight Tester target=0.5 route#1 execution route asked",
+       "f2260 Flight Tester target=0.5 route#1 route answered #1: 10.00 m, 2 points",
+       "f2285 Flight Tester target=0.5 route#0 aim started at 2.11 m from 0.5 m",
+       "f2285 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+       "f2296 Flight Tester target=0.5 route#12 execution route asked",
+       "f2297 Flight Tester target=0.5 route#12 route answered #12: 3.50 m, 2 points",
+       "f2298 Flight Tester target=0.5 route#12 drawn allowed",
+       "f2299 Flight Tester target=0.5 route#13 drawn neutral: finding the route...",
+       "f2344 Flight Tester target=0.5 route#58 execution route asked",
+       "f2345 Flight Tester target=0.5 route#58 route answered #58: 9.10 m, 3 points",
+       "f2346 Flight Tester target=0.5 route#58 drawn allowed",
+       "f2347 Flight Tester target=0.5 route#59 drawn neutral: finding the route..."
+      ],
+      "moveCommand": null,
+      "clickedAgain": true
+     },
+     "turnCommitted": 0,
+     "turnRolled": 0,
+     "message": "Flight Tester: the order was replaced by a newer order; the rest of the move was not made. | "
+    },
+    "orderInput": "the lab's direct ground clicks"
+   }
   },
   {
    "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",

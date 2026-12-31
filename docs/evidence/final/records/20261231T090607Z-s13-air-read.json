@@ -111,7 +111,44 @@
   {
    "name": "save: companion landed",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "frame": 715,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 19.625,
+    "y": 2.447733,
+    "z": 17.625,
+    "view": [
+     19.625,
+     2.4477,
+     17.625
+    ],
+    "carrier": 1.03712893,
+    "support": null,
+    "scene": null,
+    "surface": null,
+    "active": "BuffWingsDraconicRed",
+    "source": "BuffWingsDraconicRed#1",
+    "mass": null,
+    "heightBits": 1065664677,
+    "owned": 1.037129,
+    "serial": 1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=285; enabled=True; appliedFrame=714; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.018; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": "Already landing; wait for it to finish.",
+    "ok": false,
+    "moving": false,
+    "groundedWalking": false
+   }
   }
  ],
  "record": null,

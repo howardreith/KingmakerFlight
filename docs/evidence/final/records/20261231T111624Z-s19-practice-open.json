@@ -67,7 +67,19 @@
   {
    "name": "practice combat: ready",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "turnUnit": "Flight Tester",
+    "pilot": false,
+    "destinations": false,
+    "boundLaunch": true,
+    "landed": false,
+    "movementBefore": 12.19,
+    "movementAfter": 11.69,
+    "standard": true,
+    "charged": 0.5,
+    "hardwareAssessed": false
+   }
   },
   {
    "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",

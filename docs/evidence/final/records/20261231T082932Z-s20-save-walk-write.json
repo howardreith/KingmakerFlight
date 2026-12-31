@@ -75,7 +75,44 @@
   {
    "name": "save: legal before request",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "frame": 781,
+    "area": "5c3935c8ab777f04f83f272425b750f9",
+    "x": -19.4817581,
+    "y": 0.0260624588,
+    "z": -3.372891,
+    "view": [
+     -19.4818,
+     0.0261,
+     -3.3729
+    ],
+    "carrier": 0.0,
+    "support": 0.0260624364,
+    "scene": "CapitalTavern_Indoor_Static",
+    "surface": "cover_2_03",
+    "active": "BuffWingsDraconicRed",
+    "source": null,
+    "mass": null,
+    "heightBits": null,
+    "owned": null,
+    "serial": -1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=61; enabled=True; appliedFrame=780; weight=1.000; fold=0.679; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": "Click to take off to 0.5 m. Free out of combat.",
+    "ok": false,
+    "moving": true,
+    "groundedWalking": true
+   }
   }
  ],
  "record": null,

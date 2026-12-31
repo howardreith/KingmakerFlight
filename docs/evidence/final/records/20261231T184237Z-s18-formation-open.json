@@ -77,22 +77,958 @@
   {
    "name": "formation off: level travel then airborne redirect and native ground slots after selection swap",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "setWings": null,
+    "setSpell": null,
+    "travel": [
+     1.94307661,
+     1.57220984,
+     2.49712634
+    ],
+    "outboundWings": 1.36999989,
+    "outboundSpell": 3.50000024,
+    "legs": 2,
+    "selected": 3,
+    "legSlots": [
+     [
+      -13.065,
+      -7.246
+     ],
+     [
+      -11.288,
+      -7.527
+     ],
+     null
+    ],
+    "edited": 2.65000057,
+    "queuedA": 1,
+    "heldA": 1,
+    "editedB": 2.65000057,
+    "queuedB": 2,
+    "pausedPending": true,
+    "pausedDrift": 0.0,
+    "pausedReplacements": 0,
+    "pausedOrders": 0,
+    "pausedSearches": 0,
+    "sentTo": [
+     [
+      -11.2820807,
+      6.71411
+     ],
+     [
+      -13.07084,
+      6.51325369
+     ],
+     [
+      -12.8699827,
+      4.724495
+     ]
+    ],
+    "expected": [
+     [
+      -11.2820807,
+      6.71411
+     ],
+     [
+      -13.07084,
+      6.51325369
+     ],
+     [
+      -12.8699827,
+      4.724495
+     ]
+    ],
+    "swapped": true,
+    "selectedAfterSwap": "Baron",
+    "sceneAtSwap": "lock=False cutscenes=[JhodTRC_Idle] mode=Default",
+    "misses": [
+     2.15921664,
+     0.436748236,
+     1.26124418
+    ],
+    "orders": 4,
+    "wings": 2.290523,
+    "spell": 2.73136,
+    "walker": 0.0,
+    "frames": 109,
+    "bytes": 5866131,
+    "trace": [
+     "f1293 Baron target=1.4 route#0 aim started at 0.51 m from 1.4 m",
+     "f1293 Baron target=1.4 route#0 drawn neutral",
+     "f1294 Baron target=1.4 route#0 aim started at 9.00 m from 1.4 m",
+     "f1294 Baron target=1.4 route#0 drawn neutral",
+     "f1304 Flight Tester target=3.5 route#0 aim started at 9.16 m from 3.5 m",
+     "f1304 Flight Tester target=3.5 route#1 execution route asked",
+     "f1304 Baron target=1.4 route#0 aim started at 8.90 m from 1.4 m",
+     "f1304 Baron target=1.4 route#1 execution route asked",
+     "f1305 Baron target=1.4 route#1 route answered #1: 8.90 m, 2 points",
+     "f1306 Flight Tester target=3.5 route#1 route answered #1: 9.16 m, 2 points",
+     "f1333 Baron target=1.4 route#0 aim started at 5.03 m from 1.4 m",
+     "f1333 Baron target=1.4 route#0 drawn neutral",
+     "f1341 Flight Tester target=3.5 route#0 aim started at 5.80 m from 3.5 m",
+     "f1341 Baron target=1.4 route#0 aim started at 6.25 m from 1.4 m",
+     "f1350 Baron target=1.4 route#0 aim started at 7.97 m from 1.4 m",
+     "f1350 Baron target=1.4 route#0 drawn neutral",
+     "f1354 Flight Tester target=3.5 route#0 aim started at 7.74 m from 3.5 m",
+     "f1354 Baron target=1.4 route#0 aim started at 8.18 m from 1.4 m",
+     "f1365 Flight Tester target=2.7 route#1 execution route asked",
+     "f1365 Baron target=2.7 route#1 execution route asked",
+     "f1366 Flight Tester target=2.7 route#2 execution route asked",
+     "f1366 Baron target=2.7 route#2 execution route asked",
+     "f1366 Baron target=2.7 route#2 route answered #2: 8.43 m, 2 points",
+     "f1366 Flight Tester target=2.7 route#2 route answered #2: 7.99 m, 2 points"
+    ],
+    "legEnds": [
+     "1367 Flight Tester not arrived, 6.19 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1367 Baron not arrived, 5.55 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1440 Baron not arrived, 2.16 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1440 Flight Tester not arrived, 0.44 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update"
+    ],
+    "commandEvents": [
+     "1306 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1306 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1307 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1307 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1367 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1367 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1367 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1367 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1439 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1439 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick"
+    ],
+    "probe": [
+     "1438 cutscene lock True lock=False cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Default at Baron(-11.98,4.28) Flight Tester(-12.90,5.63) Baron(-12.25,3.21) from DynamicMethodDefinition.Kingmaker.Game.SetCutsceneLock_Patch1 < DynamicMethodDefinition.Kingmaker.AreaLogic.Cutscenes.Commands.CommandLockControls.OnRun_Patch2 < CommandBase.Run < TrackData.StartCommand < TrackData.StartNextCommand < TrackData.Tick < CutscenePlayerData.TickScene",
+     "1439 Flight Tester InterruptAll move=UnitMoveTo#845504512 selected=Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1439 Baron InterruptAll move=UnitMoveTo#-443860480 selected=Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1439 Baron InterruptAll move=UnitMoveTo#2134869504 selected=Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1441 cutscene lock False lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene at Baron(-11.88,4.64) Flight Tester(-12.99,6.08) Baron(-12.39,3.56) from DynamicMethodDefinition.Kingmaker.Game.SetCutsceneLock_Patch1 < CommandLockControls.OnStop < CommandBase.Stop < TrackData.ForceStop < GateData.Activate < CutscenePlayerData.ActivateGate < GateData.Signal"
+    ],
+    "sceneAtEnd": "lock=False cutscenes=[JhodTRC_Idle] mode=Default",
+    "moves": [
+     "none",
+     "none",
+     "none"
+    ],
+    "selectionAsMade": true,
+    "formationMarkers": 0,
+    "runs": [
+     "1304|42f47d58-00b9-40c1-8593-4de127d9f1a5|UnitMoveTo#1707997184|-11.006,-5.749|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < FlightAim.OrderFormation < FlightAim.OrderFormation < FlightAim.PrepareMouse < FlightAim.GroundClickPrefixUnguarded < FlightAim.GroundClickPrefix",
+     "1306|96903126-b7c1-4880-9eab-fb40d062fe75|UnitMoveTo#418632192|-13.065,-7.246|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1307|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|UnitMoveTo#-870732800|-11.288,-7.527|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1365|42f47d58-00b9-40c1-8593-4de127d9f1a5|UnitMoveTo#2134869504|-12.870,4.724|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1367|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|UnitMoveTo#845504512|-13.071,6.513|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1367|96903126-b7c1-4880-9eab-fb40d062fe75|UnitMoveTo#-443860480|-11.282,6.714|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll"
+    ],
+    "dispatches": {
+     "96903126-b7c1-4880-9eab-fb40d062fe75": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.000473453925,
+      "orderSlotMiss": 0.0,
+      "heading": 4.526969,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.00013637876,
+      "lastSlotMiss": 0.00013637876
+     },
+     "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.00052059174,
+      "orderSlotMiss": 0.0,
+      "heading": 5.5856,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.0003000363,
+      "lastSlotMiss": 0.0003000363
+     },
+     "42f47d58-00b9-40c1-8593-4de127d9f1a5": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.000434097048,
+      "orderSlotMiss": null,
+      "heading": 0.9873473,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.0004952546,
+      "lastSlotMiss": 0.0004952546
+     }
+    },
+    "verticalEnd": null,
+    "passageDecision": "",
+    "heights": [
+     2.29052329,
+     2.7313602
+    ],
+    "orderClover": false
+   }
   },
   {
    "name": "formation off-held: level travel then airborne redirect and native ground slots with the selection held",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "setWings": null,
+    "setSpell": null,
+    "travel": [
+     2.49808741,
+     2.20527077,
+     3.47891474
+    ],
+    "outboundWings": 1.36999989,
+    "outboundSpell": 3.50000024,
+    "legs": 2,
+    "selected": 3,
+    "legSlots": [
+     [
+      -13.076,
+      -7.404
+     ],
+     [
+      -11.277,
+      -7.368
+     ],
+     null
+    ],
+    "edited": 2.65000057,
+    "queuedA": 1,
+    "heldA": 1,
+    "editedB": 2.65000057,
+    "queuedB": 2,
+    "pausedPending": true,
+    "pausedDrift": 0.0,
+    "pausedReplacements": 0,
+    "pausedOrders": 0,
+    "pausedSearches": 0,
+    "sentTo": [
+     [
+      -11.2768135,
+      6.63887835
+     ],
+     [
+      -13.076107,
+      6.58848524
+     ],
+     [
+      -13.0257139,
+      4.789191
+     ]
+    ],
+    "expected": [
+     [
+      -11.2768135,
+      6.63887835
+     ],
+     [
+      -13.076107,
+      6.58848524
+     ],
+     [
+      -13.0257139,
+      4.789191
+     ]
+    ],
+    "swapped": false,
+    "selectedAfterSwap": "Baron+Flight Tester+Baron",
+    "sceneAtSwap": "lock=False cutscenes=[JhodTRC_Idle] mode=Default",
+    "misses": [
+     2.217077,
+     0.495637447,
+     2.14641118
+    ],
+    "orders": 4,
+    "wings": 2.127099,
+    "spell": 2.80858088,
+    "walker": 0.0,
+    "frames": 78,
+    "bytes": 5169414,
+    "trace": [
+     "f1293 Baron target=1.4 route#0 aim started at 0.51 m from 1.4 m",
+     "f1293 Baron target=1.4 route#0 drawn neutral",
+     "f1294 Baron target=1.4 route#0 aim started at 9.00 m from 1.4 m",
+     "f1294 Baron target=1.4 route#0 drawn neutral",
+     "f1304 Flight Tester target=3.5 route#0 aim started at 9.16 m from 3.5 m",
+     "f1304 Flight Tester target=3.5 route#1 execution route asked",
+     "f1304 Baron target=1.4 route#0 aim started at 8.90 m from 1.4 m",
+     "f1304 Baron target=1.4 route#1 execution route asked",
+     "f1305 Baron target=1.4 route#1 route answered #1: 8.90 m, 2 points",
+     "f1306 Flight Tester target=3.5 route#1 route answered #1: 9.16 m, 2 points",
+     "f1333 Baron target=1.4 route#0 aim started at 5.03 m from 1.4 m",
+     "f1333 Baron target=1.4 route#0 drawn neutral",
+     "f1341 Flight Tester target=3.5 route#0 aim started at 5.80 m from 3.5 m",
+     "f1341 Baron target=1.4 route#0 aim started at 6.25 m from 1.4 m",
+     "f1350 Baron target=1.4 route#0 aim started at 7.97 m from 1.4 m",
+     "f1350 Baron target=1.4 route#0 drawn neutral",
+     "f1354 Flight Tester target=3.5 route#0 aim started at 7.74 m from 3.5 m",
+     "f1354 Baron target=1.4 route#0 aim started at 8.18 m from 1.4 m",
+     "f1365 Flight Tester target=2.7 route#1 execution route asked",
+     "f1365 Baron target=2.7 route#1 execution route asked",
+     "f1366 Flight Tester target=2.7 route#2 execution route asked",
+     "f1366 Baron target=2.7 route#2 execution route asked",
+     "f1366 Baron target=2.7 route#2 route answered #2: 8.43 m, 2 points",
+     "f1366 Flight Tester target=2.7 route#2 route answered #2: 7.99 m, 2 points",
+     "f1451 Baron target=1.4 route#0 aim started at 2.00 m from 1.4 m",
+     "f1451 Baron target=1.4 route#0 drawn neutral",
+     "f1452 Baron target=1.4 route#0 aim started at 12.03 m from 1.4 m",
+     "f1452 Baron target=1.4 route#0 drawn neutral",
+     "f1461 Flight Tester target=3.5 route#0 aim started at 13.56 m from 3.5 m",
+     "f1461 Flight Tester target=3.5 route#1 execution route asked",
+     "f1461 Baron target=1.4 route#0 aim started at 12.10 m from 1.4 m",
+     "f1461 Baron target=1.4 route#1 execution route asked",
+     "f1462 Baron target=1.4 route#1 route answered #1: 12.10 m, 2 points",
+     "f1462 Flight Tester target=3.5 route#1 route answered #1: 13.56 m, 2 points",
+     "f1490 Baron target=1.4 route#0 aim started at 2.73 m from 1.4 m",
+     "f1490 Baron target=1.4 route#0 drawn neutral",
+     "f1494 Flight Tester target=3.5 route#0 aim started at 1.90 m from 3.5 m",
+     "f1494 Baron target=1.4 route#0 aim started at 3.60 m from 1.4 m",
+     "f1503 Baron target=1.4 route#0 aim started at 5.55 m from 1.4 m",
+     "f1503 Baron target=1.4 route#0 drawn neutral",
+     "f1507 Flight Tester target=3.5 route#0 aim started at 3.79 m from 3.5 m",
+     "f1507 Baron target=1.4 route#0 aim started at 5.58 m from 1.4 m",
+     "f1518 Baron target=2.7 route#1 execution route asked",
+     "f1518 Flight Tester target=2.7 route#1 execution route asked",
+     "f1518 Baron target=2.7 route#1 route answered #1: 5.58 m, 2 points",
+     "f1519 Flight Tester target=2.7 route#1 route answered #1: 3.79 m, 2 points"
+    ],
+    "legEnds": [
+     "1367 Flight Tester not arrived, 6.19 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1367 Baron not arrived, 5.55 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1440 Baron not arrived, 2.16 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1440 Flight Tester not arrived, 0.44 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1519 Baron not arrived, 8.13 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1520 Flight Tester not arrived, 9.65 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1564 Flight Tester not arrived, 0.50 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1564 Baron not arrived, 2.22 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update"
+    ],
+    "commandEvents": [
+     "1306 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1306 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1307 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1307 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1367 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1367 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1367 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1367 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1439 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1439 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1445 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1445 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1463 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1463 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1463 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1463 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1519 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1519 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1520 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1520 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1563 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1563 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick"
+    ],
+    "probe": [
+     "1562 cutscene lock True lock=False cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Default at Baron(-11.34,4.05) Flight Tester(-12.94,5.64) Baron(-12.50,2.32) from DynamicMethodDefinition.Kingmaker.Game.SetCutsceneLock_Patch1 < DynamicMethodDefinition.Kingmaker.AreaLogic.Cutscenes.Commands.CommandLockControls.OnRun_Patch2 < CommandBase.Run < TrackData.StartCommand < TrackData.StartNextCommand < TrackData.Tick < CutscenePlayerData.TickScene",
+     "1563 Flight Tester InterruptAll move=UnitMoveTo#-870732800 selected=Baron+Flight Tester+Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1563 Baron InterruptAll move=UnitMoveTo#418632192 selected=Baron+Flight Tester+Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1563 Baron InterruptAll move=UnitMoveTo#1707997184 selected=Baron+Flight Tester+Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1565 cutscene lock False lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene at Baron(-11.33,4.42) Flight Tester(-13.01,6.10) Baron(-12.58,2.69) from DynamicMethodDefinition.Kingmaker.Game.SetCutsceneLock_Patch1 < CommandLockControls.OnStop < CommandBase.Stop < TrackData.ForceStop < GateData.Activate < CutscenePlayerData.ActivateGate < GateData.Signal"
+    ],
+    "sceneAtEnd": "lock=False cutscenes=[JhodTRC_Idle] mode=Default",
+    "moves": [
+     "none",
+     "none",
+     "none"
+    ],
+    "selectionAsMade": true,
+    "formationMarkers": 0,
+    "runs": [
+     "1461|42f47d58-00b9-40c1-8593-4de127d9f1a5|UnitMoveTo#845504512|-11.313,-5.569|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < FlightAim.OrderFormation < FlightAim.OrderFormation < FlightAim.PrepareMouse < FlightAim.GroundClickPrefixUnguarded < FlightAim.GroundClickPrefix",
+     "1463|96903126-b7c1-4880-9eab-fb40d062fe75|UnitMoveTo#-1733225472|-13.076,-7.404|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1463|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|UnitMoveTo#517579264|-11.277,-7.368|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1518|42f47d58-00b9-40c1-8593-4de127d9f1a5|UnitMoveTo#1707997184|-13.026,4.789|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1519|96903126-b7c1-4880-9eab-fb40d062fe75|UnitMoveTo#418632192|-11.277,6.639|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1520|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|UnitMoveTo#-870732800|-13.076,6.588|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll"
+    ],
+    "dispatches": {
+     "96903126-b7c1-4880-9eab-fb40d062fe75": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.000379454548,
+      "orderSlotMiss": 0.0,
+      "heading": 8.000964,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.000222989067,
+      "lastSlotMiss": 0.000222989067
+     },
+     "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.0005258554,
+      "orderSlotMiss": 0.0,
+      "heading": 7.76836967,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.0004970327,
+      "lastSlotMiss": 0.0004970327
+     },
+     "42f47d58-00b9-40c1-8593-4de127d9f1a5": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.0005533555,
+      "orderSlotMiss": null,
+      "heading": 4.15967751,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.000343852153,
+      "lastSlotMiss": 0.000343852153
+     }
+    },
+    "verticalEnd": null,
+    "passageDecision": "",
+    "heights": [
+     2.12709928,
+     2.808581
+    ],
+    "orderClover": false
+   }
   },
   {
    "name": "formation on: level travel then airborne redirect and native ground slots after selection swap",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "setWings": null,
+    "setSpell": null,
+    "travel": [
+     2.409497,
+     2.095921,
+     3.22757077
+    ],
+    "outboundWings": 1.36999989,
+    "outboundSpell": 3.50000024,
+    "legs": 2,
+    "selected": 3,
+    "legSlots": [
+     [
+      -13.076,
+      -7.396
+     ],
+     [
+      -11.277,
+      -7.377
+     ],
+     null
+    ],
+    "edited": 2.65000057,
+    "queuedA": 1,
+    "heldA": 1,
+    "editedB": 2.65000057,
+    "queuedB": 2,
+    "pausedPending": true,
+    "pausedDrift": 0.0,
+    "pausedReplacements": 0,
+    "pausedOrders": 0,
+    "pausedSearches": 0,
+    "sentTo": [
+     [
+      -11.2765245,
+      6.602958
+     ],
+     [
+      -13.076396,
+      6.62440538
+     ],
+     [
+      -13.0978432,
+      4.82453346
+     ]
+    ],
+    "expected": [
+     [
+      -11.2765245,
+      6.602958
+     ],
+     [
+      -13.076396,
+      6.62440538
+     ],
+     [
+      -13.0978432,
+      4.82453346
+     ]
+    ],
+    "swapped": true,
+    "selectedAfterSwap": "Baron",
+    "sceneAtSwap": "lock=False cutscenes=[JhodTRC_Idle] mode=Default",
+    "misses": [
+     2.49399614,
+     0.589311838,
+     2.89826131
+    ],
+    "orders": 4,
+    "wings": 2.10799885,
+    "spell": 2.81499887,
+    "walker": 0.0,
+    "frames": 81,
+    "bytes": 5401822,
+    "trace": [
+     "f1293 Baron target=1.4 route#0 aim started at 0.51 m from 1.4 m",
+     "f1293 Baron target=1.4 route#0 drawn neutral",
+     "f1294 Baron target=1.4 route#0 aim started at 9.00 m from 1.4 m",
+     "f1294 Baron target=1.4 route#0 drawn neutral",
+     "f1304 Flight Tester target=3.5 route#0 aim started at 9.16 m from 3.5 m",
+     "f1304 Flight Tester target=3.5 route#1 execution route asked",
+     "f1304 Baron target=1.4 route#0 aim started at 8.90 m from 1.4 m",
+     "f1304 Baron target=1.4 route#1 execution route asked",
+     "f1305 Baron target=1.4 route#1 route answered #1: 8.90 m, 2 points",
+     "f1306 Flight Tester target=3.5 route#1 route answered #1: 9.16 m, 2 points",
+     "f1333 Baron target=1.4 route#0 aim started at 5.03 m from 1.4 m",
+     "f1333 Baron target=1.4 route#0 drawn neutral",
+     "f1341 Flight Tester target=3.5 route#0 aim started at 5.80 m from 3.5 m",
+     "f1341 Baron target=1.4 route#0 aim started at 6.25 m from 1.4 m",
+     "f1350 Baron target=1.4 route#0 aim started at 7.97 m from 1.4 m",
+     "f1350 Baron target=1.4 route#0 drawn neutral",
+     "f1354 Flight Tester target=3.5 route#0 aim started at 7.74 m from 3.5 m",
+     "f1354 Baron target=1.4 route#0 aim started at 8.18 m from 1.4 m",
+     "f1365 Flight Tester target=2.7 route#1 execution route asked",
+     "f1365 Baron target=2.7 route#1 execution route asked",
+     "f1366 Flight Tester target=2.7 route#2 execution route asked",
+     "f1366 Baron target=2.7 route#2 execution route asked",
+     "f1366 Baron target=2.7 route#2 route answered #2: 8.43 m, 2 points",
+     "f1366 Flight Tester target=2.7 route#2 route answered #2: 7.99 m, 2 points",
+     "f1451 Baron target=1.4 route#0 aim started at 2.00 m from 1.4 m",
+     "f1451 Baron target=1.4 route#0 drawn neutral",
+     "f1452 Baron target=1.4 route#0 aim started at 12.03 m from 1.4 m",
+     "f1452 Baron target=1.4 route#0 drawn neutral",
+     "f1461 Flight Tester target=3.5 route#0 aim started at 13.56 m from 3.5 m",
+     "f1461 Flight Tester target=3.5 route#1 execution route asked",
+     "f1461 Baron target=1.4 route#0 aim started at 12.10 m from 1.4 m",
+     "f1461 Baron target=1.4 route#1 execution route asked",
+     "f1462 Baron target=1.4 route#1 route answered #1: 12.10 m, 2 points",
+     "f1462 Flight Tester target=3.5 route#1 route answered #1: 13.56 m, 2 points",
+     "f1490 Baron target=1.4 route#0 aim started at 2.73 m from 1.4 m",
+     "f1490 Baron target=1.4 route#0 drawn neutral",
+     "f1494 Flight Tester target=3.5 route#0 aim started at 1.90 m from 3.5 m",
+     "f1494 Baron target=1.4 route#0 aim started at 3.60 m from 1.4 m",
+     "f1503 Baron target=1.4 route#0 aim started at 5.55 m from 1.4 m",
+     "f1503 Baron target=1.4 route#0 drawn neutral",
+     "f1507 Flight Tester target=3.5 route#0 aim started at 3.79 m from 3.5 m",
+     "f1507 Baron target=1.4 route#0 aim started at 5.58 m from 1.4 m",
+     "f1518 Baron target=2.7 route#1 execution route asked",
+     "f1518 Flight Tester target=2.7 route#1 execution route asked",
+     "f1518 Baron target=2.7 route#1 route answered #1: 5.58 m, 2 points",
+     "f1519 Flight Tester target=2.7 route#1 route answered #1: 3.79 m, 2 points",
+     "f1576 Baron target=1.4 route#0 aim started at 2.35 m from 1.4 m",
+     "f1576 Baron target=1.4 route#0 drawn neutral",
+     "f1577 Baron target=1.4 route#0 aim started at 11.84 m from 1.4 m",
+     "f1577 Baron target=1.4 route#0 drawn neutral",
+     "f1585 Flight Tester target=3.5 route#0 aim started at 13.58 m from 3.5 m",
+     "f1585 Flight Tester target=3.5 route#1 execution route asked",
+     "f1585 Baron target=1.4 route#0 aim started at 11.95 m from 1.4 m",
+     "f1585 Baron target=1.4 route#1 execution route asked",
+     "f1586 Baron target=1.4 route#1 route answered #1: 11.95 m, 2 points",
+     "f1586 Flight Tester target=3.5 route#1 route answered #1: 13.58 m, 2 points",
+     "f1614 Baron target=1.4 route#0 aim started at 2.66 m from 1.4 m",
+     "f1614 Baron target=1.4 route#0 drawn neutral",
+     "f1620 Flight Tester target=3.5 route#0 aim started at 2.18 m from 3.5 m",
+     "f1620 Baron target=1.4 route#0 aim started at 4.05 m from 1.4 m",
+     "f1629 Baron target=1.4 route#0 aim started at 5.93 m from 1.4 m",
+     "f1629 Baron target=1.4 route#0 drawn neutral",
+     "f1633 Flight Tester target=3.5 route#0 aim started at 4.10 m from 3.5 m",
+     "f1633 Baron target=1.4 route#0 aim started at 6.01 m from 1.4 m",
+     "f1644 Baron target=2.7 route#1 execution route asked",
+     "f1644 Flight Tester target=2.7 route#1 execution route asked",
+     "f1644 Baron target=2.7 route#1 route answered #1: 6.01 m, 2 points",
+     "f1645 Flight Tester target=2.7 route#1 route answered #1: 4.10 m, 2 points"
+    ],
+    "legEnds": [
+     "1367 Flight Tester not arrived, 6.19 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1367 Baron not arrived, 5.55 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1440 Baron not arrived, 2.16 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1440 Flight Tester not arrived, 0.44 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1519 Baron not arrived, 8.13 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1520 Flight Tester not arrived, 9.65 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1564 Flight Tester not arrived, 0.50 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1564 Baron not arrived, 2.22 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1645 Baron not arrived, 7.66 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1646 Flight Tester not arrived, 9.36 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1692 Flight Tester not arrived, 0.59 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1692 Baron not arrived, 2.49 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update"
+    ],
+    "commandEvents": [
+     "1445 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1445 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1463 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1463 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1463 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1463 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1519 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1519 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1520 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1520 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1563 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1563 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1569 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1569 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1587 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1587 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1587 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1587 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1645 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1645 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1646 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1646 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1691 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1691 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick"
+    ],
+    "probe": [
+     "1690 cutscene lock True lock=False cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Default at Baron(-12.02,3.83) Flight Tester(-12.97,5.58) Baron(-12.46,1.61) from DynamicMethodDefinition.Kingmaker.Game.SetCutsceneLock_Patch1 < DynamicMethodDefinition.Kingmaker.AreaLogic.Cutscenes.Commands.CommandLockControls.OnRun_Patch2 < CommandBase.Run < TrackData.StartCommand < TrackData.StartNextCommand < TrackData.Tick < CutscenePlayerData.TickScene",
+     "1691 Flight Tester InterruptAll move=UnitMoveTo#845504512 selected=Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1691 Baron InterruptAll move=UnitMoveTo#-870732800 selected=Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1691 Baron InterruptAll move=UnitMoveTo#1707997184 selected=Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1693 cutscene lock False lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene at Baron(-11.92,4.19) Flight Tester(-13.01,6.04) Baron(-12.54,1.98) from DynamicMethodDefinition.Kingmaker.Game.SetCutsceneLock_Patch1 < CommandLockControls.OnStop < CommandBase.Stop < TrackData.ForceStop < GateData.Activate < CutscenePlayerData.ActivateGate < GateData.Signal"
+    ],
+    "sceneAtEnd": "lock=False cutscenes=[JhodTRC_Idle] mode=Default",
+    "moves": [
+     "none",
+     "none",
+     "none"
+    ],
+    "selectionAsMade": true,
+    "formationMarkers": 0,
+    "runs": [
+     "1585|42f47d58-00b9-40c1-8593-4de127d9f1a5|UnitMoveTo#418632192|-11.296,-5.577|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < FlightAim.OrderFormation < FlightAim.OrderFormation < FlightAim.PrepareMouse < FlightAim.GroundClickPrefixUnguarded < FlightAim.GroundClickPrefix",
+     "1587|96903126-b7c1-4880-9eab-fb40d062fe75|UnitMoveTo#2134869504|-13.076,-7.396|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1587|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|UnitMoveTo#-443860480|-11.277,-7.377|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1644|42f47d58-00b9-40c1-8593-4de127d9f1a5|UnitMoveTo#1707997184|-13.098,4.825|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1645|96903126-b7c1-4880-9eab-fb40d062fe75|UnitMoveTo#-870732800|-11.277,6.603|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1646|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|UnitMoveTo#845504512|-13.076,6.624|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll"
+    ],
+    "dispatches": {
+     "96903126-b7c1-4880-9eab-fb40d062fe75": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.000423253077,
+      "orderSlotMiss": 0.0,
+      "heading": 6.50391,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.000477729918,
+      "lastSlotMiss": 0.000477729918
+     },
+     "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.0006831431,
+      "orderSlotMiss": 0.0,
+      "heading": 4.67218971,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.0005664938,
+      "lastSlotMiss": 0.0005664938
+     },
+     "42f47d58-00b9-40c1-8593-4de127d9f1a5": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.000387688546,
+      "orderSlotMiss": null,
+      "heading": 3.70612717,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.000491875049,
+      "lastSlotMiss": 0.000491875049
+     }
+    },
+    "verticalEnd": null,
+    "passageDecision": "",
+    "heights": [
+     2.107999,
+     2.81499863
+    ],
+    "orderClover": false
+   }
   },
   {
    "name": "formation on-held: level travel then airborne redirect and native ground slots with the selection held",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "setWings": null,
+    "setSpell": null,
+    "travel": [
+     2.48207378,
+     2.28021836,
+     3.20479155
+    ],
+    "outboundWings": 1.36999989,
+    "outboundSpell": 3.50000024,
+    "legs": 2,
+    "selected": 3,
+    "legSlots": [
+     [
+      -13.076,
+      -7.411
+     ],
+     [
+      -11.277,
+      -7.362
+     ],
+     null
+    ],
+    "edited": 2.65000057,
+    "queuedA": 1,
+    "heldA": 1,
+    "editedB": 2.65000057,
+    "queuedB": 2,
+    "pausedPending": true,
+    "pausedDrift": 0.0,
+    "pausedReplacements": 0,
+    "pausedOrders": 0,
+    "pausedSearches": 0,
+    "sentTo": [
+     [
+      -11.2767477,
+      6.63644
+     ],
+     [
+      -13.0761728,
+      6.590924
+     ],
+     [
+      -13.0306559,
+      4.791499
+     ]
+    ],
+    "expected": [
+     [
+      -11.2767477,
+      6.63644
+     ],
+     [
+      -13.0761728,
+      6.590924
+     ],
+     [
+      -13.0306559,
+      4.791499
+     ]
+    ],
+    "swapped": false,
+    "selectedAfterSwap": "Baron+Flight Tester+Baron",
+    "sceneAtSwap": "lock=False cutscenes=[JhodTRC_Idle] mode=Default",
+    "misses": [
+     3.086424,
+     0.5216018,
+     3.51628852
+    ],
+    "orders": 4,
+    "wings": 2.02619481,
+    "spell": 2.80395865,
+    "walker": 0.0,
+    "frames": 80,
+    "bytes": 4452726,
+    "trace": [
+     "f1293 Baron target=1.4 route#0 aim started at 0.51 m from 1.4 m",
+     "f1293 Baron target=1.4 route#0 drawn neutral",
+     "f1294 Baron target=1.4 route#0 aim started at 9.00 m from 1.4 m",
+     "f1294 Baron target=1.4 route#0 drawn neutral",
+     "f1304 Flight Tester target=3.5 route#0 aim started at 9.16 m from 3.5 m",
+     "f1304 Flight Tester target=3.5 route#1 execution route asked",
+     "f1304 Baron target=1.4 route#0 aim started at 8.90 m from 1.4 m",
+     "f1304 Baron target=1.4 route#1 execution route asked",
+     "f1305 Baron target=1.4 route#1 route answered #1: 8.90 m, 2 points",
+     "f1306 Flight Tester target=3.5 route#1 route answered #1: 9.16 m, 2 points",
+     "f1333 Baron target=1.4 route#0 aim started at 5.03 m from 1.4 m",
+     "f1333 Baron target=1.4 route#0 drawn neutral",
+     "f1341 Flight Tester target=3.5 route#0 aim started at 5.80 m from 3.5 m",
+     "f1341 Baron target=1.4 route#0 aim started at 6.25 m from 1.4 m",
+     "f1350 Baron target=1.4 route#0 aim started at 7.97 m from 1.4 m",
+     "f1350 Baron target=1.4 route#0 drawn neutral",
+     "f1354 Flight Tester target=3.5 route#0 aim started at 7.74 m from 3.5 m",
+     "f1354 Baron target=1.4 route#0 aim started at 8.18 m from 1.4 m",
+     "f1365 Flight Tester target=2.7 route#1 execution route asked",
+     "f1365 Baron target=2.7 route#1 execution route asked",
+     "f1366 Flight Tester target=2.7 route#2 execution route asked",
+     "f1366 Baron target=2.7 route#2 execution route asked",
+     "f1366 Baron target=2.7 route#2 route answered #2: 8.43 m, 2 points",
+     "f1366 Flight Tester target=2.7 route#2 route answered #2: 7.99 m, 2 points",
+     "f1451 Baron target=1.4 route#0 aim started at 2.00 m from 1.4 m",
+     "f1451 Baron target=1.4 route#0 drawn neutral",
+     "f1452 Baron target=1.4 route#0 aim started at 12.03 m from 1.4 m",
+     "f1452 Baron target=1.4 route#0 drawn neutral",
+     "f1461 Flight Tester target=3.5 route#0 aim started at 13.56 m from 3.5 m",
+     "f1461 Flight Tester target=3.5 route#1 execution route asked",
+     "f1461 Baron target=1.4 route#0 aim started at 12.10 m from 1.4 m",
+     "f1461 Baron target=1.4 route#1 execution route asked",
+     "f1462 Baron target=1.4 route#1 route answered #1: 12.10 m, 2 points",
+     "f1462 Flight Tester target=3.5 route#1 route answered #1: 13.56 m, 2 points",
+     "f1490 Baron target=1.4 route#0 aim started at 2.73 m from 1.4 m",
+     "f1490 Baron target=1.4 route#0 drawn neutral",
+     "f1494 Flight Tester target=3.5 route#0 aim started at 1.90 m from 3.5 m",
+     "f1494 Baron target=1.4 route#0 aim started at 3.60 m from 1.4 m",
+     "f1503 Baron target=1.4 route#0 aim started at 5.55 m from 1.4 m",
+     "f1503 Baron target=1.4 route#0 drawn neutral",
+     "f1507 Flight Tester target=3.5 route#0 aim started at 3.79 m from 3.5 m",
+     "f1507 Baron target=1.4 route#0 aim started at 5.58 m from 1.4 m",
+     "f1518 Baron target=2.7 route#1 execution route asked",
+     "f1518 Flight Tester target=2.7 route#1 execution route asked",
+     "f1518 Baron target=2.7 route#1 route answered #1: 5.58 m, 2 points",
+     "f1519 Flight Tester target=2.7 route#1 route answered #1: 3.79 m, 2 points",
+     "f1576 Baron target=1.4 route#0 aim started at 2.35 m from 1.4 m",
+     "f1576 Baron target=1.4 route#0 drawn neutral",
+     "f1577 Baron target=1.4 route#0 aim started at 11.84 m from 1.4 m",
+     "f1577 Baron target=1.4 route#0 drawn neutral",
+     "f1585 Flight Tester target=3.5 route#0 aim started at 13.58 m from 3.5 m",
+     "f1585 Flight Tester target=3.5 route#1 execution route asked",
+     "f1585 Baron target=1.4 route#0 aim started at 11.95 m from 1.4 m",
+     "f1585 Baron target=1.4 route#1 execution route asked",
+     "f1586 Baron target=1.4 route#1 route answered #1: 11.95 m, 2 points",
+     "f1586 Flight Tester target=3.5 route#1 route answered #1: 13.58 m, 2 points",
+     "f1614 Baron target=1.4 route#0 aim started at 2.66 m from 1.4 m",
+     "f1614 Baron target=1.4 route#0 drawn neutral",
+     "f1620 Flight Tester target=3.5 route#0 aim started at 2.18 m from 3.5 m",
+     "f1620 Baron target=1.4 route#0 aim started at 4.05 m from 1.4 m",
+     "f1629 Baron target=1.4 route#0 aim started at 5.93 m from 1.4 m",
+     "f1629 Baron target=1.4 route#0 drawn neutral",
+     "f1633 Flight Tester target=3.5 route#0 aim started at 4.10 m from 3.5 m",
+     "f1633 Baron target=1.4 route#0 aim started at 6.01 m from 1.4 m",
+     "f1644 Baron target=2.7 route#1 execution route asked",
+     "f1644 Flight Tester target=2.7 route#1 execution route asked",
+     "f1644 Baron target=2.7 route#1 route answered #1: 6.01 m, 2 points",
+     "f1645 Flight Tester target=2.7 route#1 route answered #1: 4.10 m, 2 points",
+     "f1701 Baron target=1.4 route#0 aim started at 2.43 m from 1.4 m",
+     "f1701 Baron target=1.4 route#0 drawn neutral",
+     "f1702 Baron target=1.4 route#0 aim started at 11.58 m from 1.4 m",
+     "f1702 Baron target=1.4 route#0 drawn neutral",
+     "f1711 Flight Tester target=3.5 route#0 aim started at 13.51 m from 3.5 m",
+     "f1711 Flight Tester target=3.5 route#1 execution route asked",
+     "f1711 Baron target=1.4 route#0 aim started at 11.66 m from 1.4 m",
+     "f1711 Baron target=1.4 route#1 execution route asked",
+     "f1712 Baron target=1.4 route#1 route answered #1: 11.66 m, 2 points",
+     "f1712 Flight Tester target=3.5 route#1 route answered #1: 13.51 m, 2 points",
+     "f1740 Baron target=1.4 route#0 aim started at 3.15 m from 1.4 m",
+     "f1740 Baron target=1.4 route#0 drawn neutral",
+     "f1746 Flight Tester target=3.5 route#0 aim started at 2.36 m from 3.5 m",
+     "f1746 Baron target=1.4 route#0 aim started at 4.41 m from 1.4 m",
+     "f1755 Baron target=1.4 route#0 aim started at 6.35 m from 1.4 m",
+     "f1755 Baron target=1.4 route#0 drawn neutral",
+     "f1759 Flight Tester target=3.5 route#0 aim started at 4.28 m from 3.5 m",
+     "f1759 Baron target=1.4 route#0 aim started at 6.39 m from 1.4 m",
+     "f1770 Baron target=2.7 route#1 execution route asked",
+     "f1770 Flight Tester target=2.7 route#1 execution route asked",
+     "f1770 Flight Tester target=2.7 route#1 route answered #1: 4.28 m, 2 points",
+     "f1770 Baron target=2.7 route#1 route answered #1: 6.39 m, 2 points"
+    ],
+    "legEnds": [
+     "1367 Flight Tester not arrived, 6.19 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1367 Baron not arrived, 5.55 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1440 Baron not arrived, 2.16 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1440 Flight Tester not arrived, 0.44 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1519 Baron not arrived, 8.13 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1520 Flight Tester not arrived, 9.65 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1564 Flight Tester not arrived, 0.50 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1564 Baron not arrived, 2.22 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1645 Baron not arrived, 7.66 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1646 Flight Tester not arrived, 9.36 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1692 Flight Tester not arrived, 0.59 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1692 Baron not arrived, 2.49 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1771 Baron not arrived, 7.33 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1771 Flight Tester not arrived, 9.36 m from the move's target, not started, from FlightAim.RetireCourse < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1817 Flight Tester not arrived, 0.52 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update",
+     "1817 Baron not arrived, 3.09 m from the move's target, finished Interrupt, cancelled: stopped, from FlightAim.TickPendingLegs < FlightAim.Poll < FlightHost.Update"
+    ],
+    "commandEvents": [
+     "1569 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1569 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1587 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1587 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1587 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1587 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1645 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1645 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1646 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1646 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1691 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1691 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1697 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1697 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<Stop>b__20_0 < List`1.ForEach",
+     "1713 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1713 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1713 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1713 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1771 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1771 Baron run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1771 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1771 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightHost.Update",
+     "1816 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick",
+     "1816 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick"
+    ],
+    "probe": [
+     "1815 cutscene lock True lock=False cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Default at Baron(-11.42,3.18) Flight Tester(-12.95,5.62) Baron(-12.25,0.98) from DynamicMethodDefinition.Kingmaker.Game.SetCutsceneLock_Patch1 < DynamicMethodDefinition.Kingmaker.AreaLogic.Cutscenes.Commands.CommandLockControls.OnRun_Patch2 < CommandBase.Run < TrackData.StartCommand < TrackData.StartNextCommand < TrackData.Tick < CutscenePlayerData.TickScene",
+     "1816 Flight Tester InterruptAll move=UnitMoveTo#2134869504 selected=Baron+Flight Tester+Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1816 Baron InterruptAll move=UnitMoveTo#418632192 selected=Baron+Flight Tester+Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1816 Baron InterruptAll move=UnitMoveTo#1707997184 selected=Baron+Flight Tester+Baron lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch3 < <>c.<OnRun>b__7_0 < Game.Tick < Runner.Update",
+     "1818 cutscene lock False lock=True cutscenes=[JhodTRC_Idle, KressleDialogue] mode=Cutscene at Baron(-11.40,3.55) Flight Tester(-13.01,6.07) Baron(-12.33,1.35) from DynamicMethodDefinition.Kingmaker.Game.SetCutsceneLock_Patch1 < CommandLockControls.OnStop < CommandBase.Stop < TrackData.ForceStop < GateData.Activate < CutscenePlayerData.ActivateGate < GateData.Signal"
+    ],
+    "sceneAtEnd": "lock=False cutscenes=[JhodTRC_Idle] mode=Default",
+    "moves": [
+     "none",
+     "none",
+     "none"
+    ],
+    "selectionAsMade": true,
+    "formationMarkers": 0,
+    "runs": [
+     "1711|42f47d58-00b9-40c1-8593-4de127d9f1a5|UnitMoveTo#-870732800|-11.326,-5.562|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < FlightAim.OrderFormation < FlightAim.OrderFormation < FlightAim.PrepareMouse < FlightAim.GroundClickPrefixUnguarded < FlightAim.GroundClickPrefix",
+     "1713|96903126-b7c1-4880-9eab-fb40d062fe75|UnitMoveTo#-1733225472|-13.076,-7.411|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1713|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|UnitMoveTo#517579264|-11.277,-7.362|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1770|42f47d58-00b9-40c1-8593-4de127d9f1a5|UnitMoveTo#1707997184|-13.031,4.791|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < FlightAim.TickFormation < FlightAim.Poll < FlightHost.Update",
+     "1771|96903126-b7c1-4880-9eab-fb40d062fe75|UnitMoveTo#418632192|-11.277,6.636|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll",
+     "1771|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|UnitMoveTo#2134869504|-13.076,6.591|Baron+Flight Tester+Baron|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < FlightAim.RunOwn < FlightAim.SegmentCommand < FlightAim.IssueMove < FlightAim.LaunchCourse < FlightAim.TickFormation < FlightAim.Poll"
+    ],
+    "dispatches": {
+     "96903126-b7c1-4880-9eab-fb40d062fe75": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.000122252721,
+      "orderSlotMiss": 0.0,
+      "heading": 6.87957,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.0005071055,
+      "lastSlotMiss": 0.0005071055
+     },
+     "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.000409991218,
+      "orderSlotMiss": 0.0,
+      "heading": 6.44716263,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.000188723934,
+      "lastSlotMiss": 0.000188723934
+     },
+     "42f47d58-00b9-40c1-8593-4de127d9f1a5": {
+      "outbound": 1,
+      "outboundSlotMiss": 0.000352453644,
+      "orderSlotMiss": null,
+      "heading": 3.32707834,
+      "outboundWhy": null,
+      "whilePaused": 0,
+      "afterResume": 1,
+      "slotMiss": 0.000606444839,
+      "lastSlotMiss": 0.000606444839
+     }
+    },
+    "verticalEnd": null,
+    "passageDecision": "",
+    "heights": [
+     2.02619457,
+     2.80395842
+    ],
+    "orderClover": false
+   }
   },
   {
    "name": "formation off-side: level travel then airborne redirect and native ground slots after selection swap",

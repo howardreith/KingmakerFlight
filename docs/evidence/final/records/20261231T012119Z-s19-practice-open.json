@@ -75,7 +75,32 @@
   {
    "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "takeoffs": [],
+    "faultSamples": [],
+    "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+    "losses": [],
+    "grants": [
+     {
+      "tag": "A",
+      "unit": "Flight Tester",
+      "ability": "b00344e4b4134bb42a374ad8971392fd",
+      "alreadyThere": false,
+      "failed": false
+     }
+    ],
+    "allowUnsourcedFlight": false,
+    "probeFailure": null,
+    "airborneSamples": {
+     "bound": 0,
+     "lost": 0,
+     "foreign": 0,
+     "substituted": 0,
+     "unbound": 0
+    },
+    "spellBuff": null
+   }
   }
  ],
  "record": {

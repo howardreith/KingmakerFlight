@@ -85,7 +85,653 @@
   {
    "name": "indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted",
    "passed": false,
-   "notShown": "the flyer's own turn, selected by the game or the pointer, and the order a pointer click on the ground with the flyer alone selected at the press"
+   "notShown": "the flyer's own turn, selected by the game or the pointer, and the order a pointer click on the ground with the flyer alone selected at the press",
+   "data": {
+    "combat": [
+     {
+      "t": 0.0,
+      "mode": "Default",
+      "inCombat": false,
+      "paused": false,
+      "turnBasedCombat": false,
+      "waitingForUI": false,
+      "waitingForUICount": 0,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 0,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "False",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "False",
+       "<Initialized>k__BackingField": "False",
+       "<RoundNumber>k__BackingField": "0",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "0",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [],
+      "units": []
+     },
+     {
+      "t": 0.04,
+      "frame": 2152,
+      "unit": "Flight Tester",
+      "inCombat": false,
+      "commands": "UnitMoveTo"
+     },
+     {
+      "t": 0.074,
+      "frame": 2153,
+      "unit": "Flight Tester",
+      "inCombat": true,
+      "commands": ""
+     },
+     {
+      "t": 1.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 1.4480238
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 2.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 1.4480238
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 3.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 1.4480238
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 4.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 1.4480238
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     }
+    ],
+    "ownTurn": true,
+    "leftAtTurn": 12.192,
+    "climb": null,
+    "turnAfterClimb": "Baron",
+    "leftAfterClimb": -1.0,
+    "ownTurnAgain": true,
+    "leftAtTurnAgain": 12.192,
+    "heightBefore": 2.5,
+    "passageBefore": "from 2.50 to 2.50 over 5.26 m: Fly 0.00-3.92 m, 2.50->1.08; Fly 3.92-5.26 m, 1.08->1.82; lowest 1.08 at 3.47 m; 78 samples; fly 3.92 m 2.50->1.08; fly 1.35 m 1.08->1.82 (refused: higher airspace is unverified indoors. Try a low hover) | climb back 5 cm under the caps: course: fly 3.92 m 2.50->1.08; fly 1.35 m 1.08->1.45",
+    "fiveFootStep": false,
+    "label": null,
+    "quoted": null,
+    "selectBranch": "none",
+    "selectedAfterClear": 0,
+    "playerSelect": {
+     "tries": [
+      "Pregen_Human_Fighter_M(Clone) (Flight Tester)"
+     ]
+    },
+    "turnUnitAtSelect": "Baron",
+    "leftAtSelect": -1.0,
+    "sameTurnAtSelect": false,
+    "directlyControllable": false,
+    "pausedAtSelect": false,
+    "selectedAtClick": 1,
+    "flyerAloneSelected": false,
+    "flyerTurnAtClick": false,
+    "selectedName": "Baron",
+    "heldAtClick": 2.5,
+    "eventsBeforeClick": [
+     "19:45:44.327 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.226",
+     "19:45:44.363 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.257",
+     "19:45:44.397 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.286",
+     "19:45:44.432 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.315",
+     "19:45:44.471 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.344",
+     "19:45:44.511 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.375",
+     "19:45:44.547 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.409",
+     "19:45:44.583 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.433",
+     "19:45:44.620 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=1.448",
+     "19:45:58.220 altitude 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 altitude=2.5"
+    ],
+    "playerClick": {
+     "pressSelected": "Baron",
+     "pressFlyerAlone": false,
+     "pressFlyerTurn": false,
+     "pressFrame": 2938
+    },
+    "groundClick": "the game's: no flyer to aim for (not held airborne)",
+    "groundClickErrors": 0,
+    "groundClickError": null,
+    "commandsAfterClick": "UnitMoveTo",
+    "moveAfterClick": "UnitMoveTo",
+    "recheckRefusal": "a native move at 2.500 m: too high for the archway. Descend before crossing @ 1.34 m along, 2.50 m, at -1.98 -7.96 -49.62 (8 stations, 0 beside a step)",
+    "routeRefusalAfterClick": "too high for the archway. Descend before crossing @ 1.34 m along, 2.50 m, at -1.98 -7.96 -49.62",
+    "nativePassage": null,
+    "stageAfterClick": "done",
+    "committed": 0,
+    "spent": 6.096,
+    "message": null,
+    "passage": "from 2.50 to 2.50 over 5.26 m: Fly 0.00-3.92 m, 2.50->1.08; Fly 3.92-5.26 m, 1.08->1.82; lowest 1.08 at 3.47 m; 78 samples; fly 3.92 m 2.50->1.08; fly 1.35 m 1.08->1.82 (refused: higher airspace is unverified indoors. Try a low hover) | climb back 5 cm under the caps: course: fly 3.92 m 2.50->1.08; fly 1.35 m 1.08->1.45",
+    "refusalAt": "too high for the archway. Descend before crossing @ 1.34 m along, 2.50 m, at -1.98 -7.96 -49.62",
+    "caps": [
+     "0.19 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.27 -7.96 -53.56",
+     "0.38 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.29 -7.96 -53.37",
+     "0.57 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.31 -7.96 -53.18",
+     "0.76 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.33 -7.96 -52.99",
+     "0.95 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.34 -7.96 -52.81",
+     "1.14 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.36 -7.96 -52.62",
+     "1.33 1.18 air 1.20 Unverified physical 2.61 lift 0.00 at -1.38 -7.96 -52.43",
+     "1.35 1.18 fine air 1.20 Unverified physical 2.59 lift 0.00 at -1.38 -7.96 -52.40",
+     "1.38 1.18 fine air 1.20 Unverified physical 2.57 lift 0.00 at -1.39 -7.96 -52.38",
+     "1.40 1.18 fine air 1.20 Unverified physical 2.56 lift 0.00 at -1.39 -7.96 -52.36",
+     "1.42 1.18 fine air 1.20 Unverified physical 2.56 lift 0.00 at -1.39 -7.96 -52.33",
+     "1.45 1.16 fine air 1.18 Unverified physical 2.54 lift 0.02 at -1.39 -7.96 -52.31",
+     "1.47 1.15 fine air 1.17 Unverified physical 2.53 lift 0.03 at -1.40 -7.96 -52.29",
+     "1.50 1.13 fine air 1.15 Unverified physical 2.51 lift 0.05 at -1.40 -7.96 -52.26",
+     "1.52 1.12 air 1.14 Unverified physical 2.50 lift 0.06 at -1.40 -7.96 -52.24",
+     "1.54 1.11 fine air 1.13 Unverified physical 2.49 lift 0.07 at -1.40 -7.96 -52.21",
+     "1.57 1.10 fine air 1.12 Unverified physical 2.48 lift 0.08 at -1.40 -7.96 -52.19",
+     "1.59 1.09 fine air 1.11 Unverified physical 2.47 lift 0.09 at -1.40 -7.96 -52.16",
+     "1.62 1.09 fine air 1.11 Unverified physical 2.47 lift 0.09 at -1.40 -7.96 -52.14",
+     "1.64 1.08 fine air 1.10 Unverified physical 2.46 lift 0.10 at -1.40 -7.96 -52.11",
+     "1.67 1.13 fine air 1.15 Unverified physical 2.46 lift 0.05 at -1.40 -7.91 -52.09",
+     "1.69 1.17 fine air 1.19 Unverified physical 2.46 lift 0.01 at -1.40 -7.87 -52.06",
+     "1.72 1.18 air 1.20 Unverified physical 2.46 lift 0.00 at -1.40 -7.86 -52.04",
+     "1.92 1.18 air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.84",
+     "2.12 1.18 air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.64",
+     "2.14 1.18 fine air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.61",
+     "2.17 1.18 fine air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.59",
+     "2.19 1.18 fine air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -51.56",
+     "2.22 1.16 fine air 1.18 Unverified physical 2.26 lift 0.02 placement 2.26 at -1.40 -7.88 -51.54",
+     "2.24 1.15 fine air 1.17 Unverified physical 2.26 lift 0.03 placement 2.26 at -1.40 -7.90 -51.51",
+     "2.27 1.15 fine air 1.17 Unverified physical 2.26 lift 0.03 placement 2.26 at -1.40 -7.90 -51.49",
+     "2.29 1.16 fine air 1.18 Unverified physical 2.27 lift 0.02 placement 2.27 at -1.40 -7.90 -51.46",
+     "2.32 1.16 air 1.18 Unverified physical 2.28 lift 0.02 placement 2.28 at -1.40 -7.90 -51.44",
+     "2.34 1.17 fine air 1.19 Unverified physical 2.28 lift 0.01 placement 2.28 at -1.40 -7.90 -51.42",
+     "2.36 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.39",
+     "2.39 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.37",
+     "2.41 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.35",
+     "2.43 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.33",
+     "2.45 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.30",
+     "2.47 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.28",
+     "2.50 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.26",
+     "2.52 1.18 air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.24",
+     "2.72 1.18 air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.04",
+     "2.74 1.18 fine air 1.20 Unverified physical 2.29 lift 0.00 placement 2.29 at -1.40 -7.90 -51.02",
+     "2.76 1.17 fine air 1.19 Unverified physical 2.28 lift 0.01 placement 2.28 at -1.40 -7.90 -50.99",
+     "2.79 1.16 fine air 1.18 Unverified physical 2.28 lift 0.02 placement 2.28 at -1.40 -7.90 -50.97",
+     "2.81 1.16 fine air 1.18 Unverified physical 2.27 lift 0.02 placement 2.27 at -1.40 -7.90 -50.95",
+     "2.83 1.15 fine air 1.17 Unverified physical 2.27 lift 0.03 placement 2.27 at -1.40 -7.90 -50.93",
+     "2.85 1.15 fine air 1.17 Unverified physical 2.26 lift 0.03 placement 2.26 at -1.40 -7.90 -50.90",
+     "2.87 1.15 fine air 1.17 Unverified physical 2.26 lift 0.03 placement 2.26 at -1.40 -7.90 -50.88",
+     "2.90 1.17 fine air 1.19 Unverified physical 2.26 lift 0.01 placement 2.26 at -1.40 -7.87 -50.86",
+     "2.92 1.18 air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -50.84",
+     "3.12 1.18 air 1.20 Unverified physical 2.26 lift 0.00 placement 2.26 at -1.40 -7.86 -50.64",
+     "3.32 1.18 air 1.20 Unverified physical 2.34 lift 0.00 placement 2.34 at -1.40 -7.86 -50.44",
+     "3.34 1.18 fine air 1.20 Unverified physical 2.46 lift 0.00 at -1.40 -7.86 -50.41",
+     "3.37 1.18 fine air 1.20 Unverified physical 2.46 lift 0.00 at -1.40 -7.86 -50.39",
+     "3.39 1.18 fine air 1.20 Unverified physical 2.46 lift 0.00 at -1.39 -7.86 -50.37",
+     "3.42 1.18 fine air 1.20 Unverified physical 2.46 lift 0.00 at -1.39 -7.87 -50.34",
+     "3.44 1.13 fine air 1.15 Unverified physical 2.46 lift 0.05 at -1.39 -7.91 -50.32",
+     "3.47 1.08 fine air 1.10 Unverified physical 2.46 lift 0.10 at -1.39 -7.96 -50.29",
+     "3.49 1.08 fine air 1.10 Unverified physical 2.46 lift 0.10 at -1.39 -7.96 -50.27",
+     "3.51 1.09 air 1.11 Unverified physical 2.47 lift 0.09 at -1.39 -7.96 -50.24",
+     "3.54 1.10 fine air 1.12 Unverified physical 2.48 lift 0.08 at -1.38 -7.96 -50.22",
+     "3.56 1.11 fine air 1.13 Unverified physical 2.48 lift 0.07 at -1.38 -7.96 -50.20",
+     "3.59 1.12 fine air 1.14 Unverified physical 2.49 lift 0.06 at -1.38 -7.96 -50.17",
+     "3.61 1.13 fine air 1.15 Unverified physical 2.51 lift 0.05 at -1.38 -7.96 -50.15",
+     "3.64 1.14 fine air 1.16 Unverified physical 2.52 lift 0.04 at -1.38 -7.96 -50.12",
+     "3.66 1.16 fine air 1.18 Unverified physical 2.54 lift 0.02 at -1.37 -7.96 -50.10",
+     "3.68 1.18 fine air 1.20 Unverified physical 2.56 lift 0.00 at -1.37 -7.96 -50.07",
+     "3.71 1.18 air 1.20 Unverified physical 2.56 lift 0.00 at -1.37 -7.96 -50.05",
+     "3.90 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.36 -7.96 -49.86",
+     "4.10 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -1.34 -7.96 -49.66",
+     "4.29 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.33 -7.96 -49.47",
+     "4.49 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.31 -7.96 -49.28",
+     "4.68 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.30 -7.96 -49.08",
+     "4.87 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.28 -7.96 -48.89",
+     "5.07 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.27 -7.96 -48.69",
+     "5.26 2.63 air 2.65 Ceiling physical 9.00 lift 0.00 at -1.25 -7.96 -48.50"
+    ],
+    "capSamples": 78,
+    "capSamplesBesideStep": 51,
+    "rest": 5.250981,
+    "final": 2.5,
+    "nativeWalksStoppedDuring": 0,
+    "handoffEvents": [],
+    "samples": [
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ],
+     [
+      0.0,
+      2.5,
+      -48.499
+     ]
+    ],
+    "underArchMax": null
+   }
   }
  ],
  "record": {

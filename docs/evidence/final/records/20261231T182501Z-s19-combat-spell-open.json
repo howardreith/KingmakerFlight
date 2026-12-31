@@ -127,12 +127,240 @@
   {
    "name": "combat flyer boundary pursuit: an approach the move action affords near its end runs and casts once, legally at the cast",
    "passed": false,
-   "notShown": "the opponent placed so the approach needs 0.3 m less than the move action has left"
+   "notShown": "the opponent placed so the approach needs 0.3 m less than the move action has left",
+   "data": {
+    "margin": -0.3,
+    "homeReturn": 0.0,
+    "homeHeightKept": true,
+    "spendOrders": [
+     [
+      0,
+      6.1,
+      6.1,
+      6.075,
+      true,
+      null,
+      "ClickGroundHandler"
+     ],
+     [
+      45,
+      4.06,
+      4.06,
+      1.962,
+      true,
+      null,
+      "ClickGroundHandler"
+     ],
+     [
+      90,
+      0.95,
+      0.95,
+      1.025,
+      true,
+      null,
+      "ClickGroundHandler"
+     ]
+    ],
+    "moveActionLeftBeforeSpend": 12.192,
+    "moveActionLeftAfterSpend": 1.02506638,
+    "standardAfterSpend": true,
+    "placement": [
+     [
+      0,
+      false,
+      true,
+      true
+     ],
+     [
+      30,
+      false,
+      true,
+      true
+     ],
+     [
+      60,
+      false,
+      true,
+      true
+     ],
+     [
+      90,
+      false,
+      true,
+      true
+     ],
+     [
+      120,
+      false,
+      true,
+      true
+     ],
+     [
+      150,
+      false,
+      true,
+      true
+     ],
+     [
+      180,
+      false,
+      true,
+      true
+     ],
+     [
+      210,
+      false,
+      true,
+      true
+     ],
+     [
+      240,
+      false,
+      true,
+      true
+     ],
+     [
+      270,
+      false,
+      true,
+      true
+     ],
+     [
+      300,
+      false,
+      true,
+      true
+     ],
+     [
+      330,
+      false,
+      true,
+      true
+     ]
+    ],
+    "beyondRadius": 0.725066364,
+    "moveActionLeftAtPlacement": 1.02506638,
+    "placed": false,
+    "skipped": "the opponent was not placed"
+   }
   },
   {
    "name": "combat flyer boundary stop: an approach needing 0.03 m more than the move action has left is refused before any travel past the remainder, nothing cast, the standard action kept, the reason given; another opponent in range on the same turn then gets one cast",
    "passed": false,
-   "notShown": "the opponent placed so the approach needs 0.03 m more than the move action has left"
+   "notShown": "the opponent placed so the approach needs 0.03 m more than the move action has left",
+   "data": {
+    "margin": 0.03,
+    "homeReturn": 9.748228,
+    "homeHeightKept": true,
+    "spendOrders": [
+     [
+      0,
+      6.1,
+      6.1,
+      6.114,
+      true,
+      null,
+      "ClickGroundHandler"
+     ],
+     [
+      45,
+      4.11,
+      4.11,
+      1.928,
+      true,
+      null,
+      "ClickGroundHandler"
+     ],
+     [
+      90,
+      0.91,
+      0.91,
+      0.964,
+      true,
+      null,
+      "ClickGroundHandler"
+     ]
+    ],
+    "moveActionLeftBeforeSpend": 12.192,
+    "moveActionLeftAfterSpend": 0.963971257,
+    "standardAfterSpend": true,
+    "placement": [
+     [
+      0,
+      false,
+      true,
+      true
+     ],
+     [
+      30,
+      false,
+      true,
+      true
+     ],
+     [
+      60,
+      false,
+      false,
+      true
+     ],
+     [
+      90,
+      false,
+      true,
+      true
+     ],
+     [
+      120,
+      false,
+      true,
+      true
+     ],
+     [
+      150,
+      false,
+      true,
+      true
+     ],
+     [
+      180,
+      false,
+      true,
+      true
+     ],
+     [
+      210,
+      "no ground"
+     ],
+     [
+      240,
+      false,
+      true,
+      true
+     ],
+     [
+      270,
+      false,
+      true,
+      true
+     ],
+     [
+      300,
+      false,
+      true,
+      true
+     ],
+     [
+      330,
+      false,
+      true,
+      true
+     ]
+    ],
+    "beyondRadius": 0.9939712,
+    "moveActionLeftAtPlacement": 0.963971257,
+    "placed": false,
+    "skipped": "the opponent was not placed"
+   }
   },
   {
    "name": "combat flyer manual: Acid Splash chosen through the game's ability targeting on an opponent 3 m beyond range approaches to legal range and casts once, legally at the cast",
@@ -147,7 +375,12 @@
   {
    "name": "combat flyer obstructed: on an obstructed opponent in range the flyer casts as often as the walker with Flight disabled, and never without sight at the cast",
    "passed": false,
-   "notShown": "an opponent in range the pointer sees but neither the walker nor the flyer has a line of sight to, on the same geometry"
+   "notShown": "an opponent in range the pointer sees but neither the walker nor the flyer has a line of sight to, on the same geometry",
+   "data": {
+    "placement": [],
+    "placed": false,
+    "reason": "no point within range where the pointer sees the enemy and the actor has no line of sight"
+   }
   },
   {
    "name": "combat flyer spent: with no movement left an out-of-range click makes no approach, no cast and no loss and says it needs movement; another opponent in range on the same turn then gets one cast",

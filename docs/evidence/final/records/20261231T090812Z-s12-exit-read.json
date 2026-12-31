@@ -80,7 +80,17 @@
   {
    "name": "save: controlled landing",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "action": "land",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "land pending at 0.5 m"
+   }
   }
  ],
  "record": null,

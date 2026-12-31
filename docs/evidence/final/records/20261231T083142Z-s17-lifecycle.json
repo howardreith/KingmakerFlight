@@ -81,12 +81,87 @@
   {
    "name": "lifecycle fallen wing hit: a hit that knocks an airborne flyer out rolls no Fly check",
    "passed": false,
-   "notShown": "an airborne flyer in combat with the pilot on, knocked out (alive, unconscious) by the enemy's hit"
+   "notShown": "an airborne flyer in combat with the pilot on, knocked out (alive, unconscious) by the enemy's hit",
+   "data": {
+    "inCombatBefore": false,
+    "enemy": true,
+    "inCombat": false,
+    "inCombatAfterStart": false,
+    "joinSeconds": 3.0
+   }
   },
   {
    "name": "lifecycle unconscious in combat: a real hit that knocks the character out during the course's walk ends the course; no walk is ordered again",
    "passed": false,
-   "notShown": "combat under way and the course's walk under way at the decisive hit, and the character alive and unconscious within 1.5 s of it"
+   "notShown": "combat under way and the course's walk under way at the decisive hit, and the character alive and unconscious within 1.5 s of it",
+   "data": {
+    "enemy": true,
+    "inCombat": false,
+    "inCombatBefore": true,
+    "takeoff": {
+     "action": "takeoff",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": null,
+     "altitudeAfter": null,
+     "spentSeconds": 0.0,
+     "mode": "RealTime",
+     "text": "takeoff pending"
+    },
+    "inCombatAtCourse": true,
+    "stepAtEvent": null,
+    "stepAtFire": null,
+    "at": [
+     -19.3202477,
+     -2.34775
+    ],
+    "hitPointsBefore": 416,
+    "inCombatAtHit": true,
+    "hits": [
+     {
+      "frame": 3899,
+      "inCombat": true,
+      "step": null,
+      "dealt": 418,
+      "took": 334,
+      "hitPointsAfter": 82
+     },
+     {
+      "frame": 3900,
+      "inCombat": true,
+      "step": null,
+      "dealt": 106,
+      "took": 84,
+      "hitPointsAfter": -2
+     }
+    ],
+    "decisiveHit": 1,
+    "inCombatAtDecisiveHit": true,
+    "stepAtDecisiveHit": null,
+    "damageTaken": 418,
+    "knockedOut": true,
+    "conscious": false,
+    "hitPoints": -2,
+    "dead": false,
+    "movedInSettle": 0.0,
+    "movedAfter": 0.0,
+    "droppedDelta": 0,
+    "completedDelta": 0,
+    "stage": "dropped: the course was stopped",
+    "stepNow": null,
+    "walkResult": "Interrupt 7.42 m",
+    "airborne": true,
+    "legs": 0,
+    "message": null,
+    "commands": [],
+    "recovered": false,
+    "recoverySeconds": 6.0,
+    "lifeState": "Unconscious",
+    "damageAfter": 0,
+    "nonLethalAfter": 0,
+    "consciousAfter": false,
+    "canMoveAfter": false
+   }
   }
  ],
  "record": {

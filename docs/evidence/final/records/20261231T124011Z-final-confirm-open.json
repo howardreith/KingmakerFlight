@@ -87,7 +87,29 @@
   {
    "name": "confirm held land empty: a mouse press held on the panel's Land through an empty AI-only interruption lands on its release",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "heldAt": 1.5,
+    "from": 1.5,
+    "idleAtOffer": true,
+    "lines": [
+     "Flight: Flight Tester",
+     "Flying at 1.5 m (4.9 ft) on the Wings.",
+     "Choose a new height with Higher or Lower.",
+     "Landing: No movement cost.",
+     "[higher] Higher +1 m",
+     "[lower] Lower -1 m",
+     "[land] Land"
+    ],
+    "button": true,
+    "emptyIgnored": 0,
+    "interactableAtRelease": true,
+    "message": "Flight Tester: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +2 = 22 vs DC 15: success; still aloft.\nFlight: another order or combat mode began while the button was held; nothing was done. Press it again.",
+    "heightAfter": 1.5,
+    "landed": false,
+    "descended": false,
+    "heldRefusal": true
+   }
   },
   {
    "name": "confirm held land stop: a mouse press held on the panel's Land through the game's Stop does nothing on its release and says the panel changed while it was held",
@@ -97,7 +119,33 @@
   {
    "name": "confirm held lower empty: a mouse press held on Confirm for a planned step lower through an empty AI-only interruption descends on its release",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "heldAt": 1.5,
+    "from": 1.5,
+    "idleAtOffer": true,
+    "planned": true,
+    "lines": [
+     "Flight: Flight Tester",
+     "Flying at 1.5 m (4.9 ft) on the Wings.",
+     "Descend to 0.5 m?",
+     "No movement cost.",
+     "Landing: No movement cost.",
+     "[higher] Higher +1 m",
+     "[lower] Lower -1 m",
+     "[confirm] Confirm",
+     "[cancel] Cancel",
+     "[land] Land"
+    ],
+    "button": true,
+    "emptyIgnored": 0,
+    "interactableAtRelease": true,
+    "message": "Flight Tester: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +2 = 22 vs DC 15: success; still aloft.\nFlight: another order or combat mode began while the button was held; nothing was done. Press it again.",
+    "heightAfter": 1.5,
+    "landed": false,
+    "descended": false,
+    "heldRefusal": true
+   }
   },
   {
    "name": "confirm held lower stop: a mouse press held on Confirm for a planned step lower through the game's Stop does nothing on its release and says the panel changed while it was held",

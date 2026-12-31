@@ -66,12 +66,63 @@
   {
    "name": "interrupt inactive brain: with the flyer's brain off the game's own empty interrupts leave the height order running to its height",
    "passed": false,
-   "notShown": "the game's own empty interrupt observed during the climb with the flyer's brain off"
+   "notShown": "the game's own empty interrupt observed during the climb with the flyer's brain off",
+   "data": {
+    "reset": null,
+    "climb": {
+     "action": "altitude",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": 0.5,
+     "altitudeAfter": 0.5,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "altitude pending at 0.5 m"
+    },
+    "climbing": true,
+    "heightAtEvent": 0.6493774,
+    "aiCommands": 0,
+    "commandsAtEvent": [],
+    "queuedAtEvent": 0,
+    "verticalEndAtEvent": null,
+    "heightAfter": 1.5,
+    "reached": true,
+    "stoppedShort": false,
+    "moved": 0.0,
+    "verticalEnd": null,
+    "emptyFresh": 0,
+    "interruptsFresh": 0,
+    "freshEnd": false,
+    "commandsAfter": [],
+    "queuedAfter": 0
+   }
   },
   {
    "name": "interrupt realtime brain: in real-time combat the game's own empty interrupts of a brain-off flyer leave the height order running to its height",
    "passed": false,
-   "notShown": "real-time combat, the climb under way, the game's own empty interrupt observed with the flyer's brain off"
+   "notShown": "real-time combat, the climb under way, the game's own empty interrupt observed with the flyer's brain off",
+   "data": {
+    "inCombat": true,
+    "turnBased": false,
+    "reset": null,
+    "climb": {
+     "action": "altitude",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": 0.5,
+     "altitudeAfter": 0.5,
+     "spentSeconds": 0.0,
+     "mode": "RealTime",
+     "text": "altitude pending at 0.5 m"
+    },
+    "climbing": false,
+    "heightAtEvent": 0.5355997,
+    "aiCommands": 1,
+    "commandsAtEvent": [
+     "UnitAttack ai"
+    ],
+    "queuedAtEvent": 0
+   }
   },
   {
    "name": "interrupt stop: the game's Stop during the climb ends it where it is",

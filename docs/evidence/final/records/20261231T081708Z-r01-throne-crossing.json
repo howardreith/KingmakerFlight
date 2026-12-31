@@ -72,7 +72,34 @@
   {
    "name": "passage: climb",
    "passed": false,
-   "notShown": null
+   "notShown": null,
+   "data": {
+    "before": [
+     20.25,
+     1.9078,
+     10.75
+    ],
+    "target": 5.5,
+    "line": "5.50 m",
+    "sequence": "VerticalOnly",
+    "edits": 5,
+    "direction": 1,
+    "offered": true,
+    "after": [
+     20.25,
+     5.0639,
+     10.75
+    ],
+    "orders": 1,
+    "rolls": 0,
+    "reached": 3.65548015,
+    "view": [
+     20.25,
+     5.0639,
+     10.75
+    ],
+    "carrier": 3.65548
+   }
   },
   {
    "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
