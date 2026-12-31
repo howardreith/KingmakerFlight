@@ -224,7 +224,7 @@ run's other cells keep their own standing ([attempts beyond two](#attempts-beyon
 | | gamepad destinations: short Land refused, moving Land, a miss, an edit and a Stop | `s09-pad-edges-open` | pass `160546Z`; beyond their attempts ‡: the moving Land (blocked in S17) passed | pass `160745Z`; beyond their attempts ‡: the moving Land (blocked in S17) passed |
 | | gamepad: a refused Land while moving keeps the glide; a waiting order refused, then landed | `s09-pad-supersede-open` | pass `161003Z` | pass `161157Z` |
 | | a direct order reversed on the owner's walk | `s18-walk-owner-open` | cells: both reversal samples, not shown by design ‡ `183517Z` (`final-r4b`) | cells: both reversal samples, not shown by design ‡ `183700Z` (`final-r4b`) |
-| | party heights and formation slots | `s22-formation-open` | cells: on-side ‡, stop one ‡, replace one (destinations on) ‡ `161411Z`; beyond their attempts ‡: formation off, formation off-held, formation off-side, formation on, formation on-held, Take passed | cells: on-side ‡, stop one ‡, replace one (destinations on) ‡ `161805Z`; beyond their attempts ‡: formation off, formation off-held, formation off-side, formation on, Take passed |
+| | party heights and formation slots | `s22-formation-open` | cells: on-side ‡, stop one ‡, replace one (destinations on) ‡ `161411Z`; beyond their attempts ‡: Take passed | cells: on-side ‡, stop one ‡, replace one (destinations on) ‡ `161805Z`; beyond their attempts ‡: Take passed |
 | | S18 formation | `s18-formation-open` | cells: off ‡, off-held ‡, on ‡, on-held ‡, Take, rejected by the independent verifier (a member stationary between two samples; the harness's own Take check passes) ‡ `183857Z` (`final-r4b`) | cells: off ‡, off-held ‡, on ‡, on-held ‡, Take, rejected by the independent verifier (a member stationary between two samples; the harness's own Take check passes) ‡ `184237Z` (`final-r4b`) |
 | Environment | the tavern doorway and Vordakai's arch; the direct reversal in time and late | `s20-passage` | cells: the arch setup lost the flyer's turn ‡ `162539Z` | cells: the arch setup lost the flyer's turn `163228Z` |
 | | the low doorway on the flyer's turn: quoted price, Stop, redirect, an unaffordable course refused, a sill | `s16-passage-turn` | pass `163937Z` | pass `164229Z` |
@@ -405,9 +405,10 @@ the earlier FINAL block it repeats); every attempt is in the [attempt ledger](ev
 - **Party formation, destinations on** (`s22-formation-open`, both stacks, deterministic in all seven runs: `final-1` `200019Z`,
   `200400Z`, `final-3` `213420Z`, `final-k2` `004020Z`, `004407Z`, and `072357Z`, `072743Z`). On-side, stop one and replace one
   were blocked in S22 (each failed twice in that sprint per stack: in its first two runs, except replace one on Flight alone,
-  which failed in the first and the fourth), so every FINAL run of them is diagnostic. S22's other formation controls also
-  failed at least twice in S22 with no later change to their setup (off, off-held, on and off-side on both stacks; on-held on
-  Flight alone), so their FINAL passes are diagnostic too. Call of the Wild's on-held failed once in S22; its passes count.
+  which failed in the first and the fourth), so every FINAL run of them is diagnostic; the product's arrival correction
+  (`7762fdc4`, refined by `06600c7f`) did not change that. S22's other formation controls (off, off-held, on, on-held, off-side)
+  failed before that correction, which was made for these arrivals; since it, off, off-held, on and on-held passed in every run on
+  both stacks and off-side failed once, so their FINAL passes count.
   The reproducible defect, the **missing Wings outbound**:
   - *Setup.* The scenario's diagnostic sequence on its outdoor spot: a Wings flyer at 1.37 m, a Fly recipient at 3.5 m and a walker,
     all three selected. Destinations **on**. The group starts from where the previous cell (`off-side`) left it, 4 m out and 5 m to
@@ -451,13 +452,13 @@ the earlier FINAL block it repeats); every attempt is in the [attempt ledger](ev
   samples (`WalkOwnerScenario`: "not run again; both samples listed as not shown"); the rule is covered by `NativeWalkOwnershipTests`.
   The newer passage scenario does show both reversals: "direct reversal: descent inTime" and "descent late" pass in `s20-passage` on
   both stacks in `final-k2` (`20261231T000717Z`, `001352Z`) and on Call of the Wild in `final-r2` (`065813Z`), within that
-  scenario's scope (an airborne flyer reversed on the tavern doorway walk).
+  scenario's scope (an airborne flyer reversed on its held walk at Vordakai's arch, S20's `7ebc9c22`).
 - **Leaving an area with flyers** (`s16-gather-open`, both stacks): every gameplay cell, including the exit through the game's own
   transition, passes, but the verdict fails because the harness's teardown observation throws on the world map (S20's record). The
   exit (`gather carried`) is credited here, not to `s20-passage`: its measurement was changed in S20 (`1b9d401c`, each member's
-  distance and walk state read every frame), and it has not failed twice since. The ordinary gather's movement has not changed
-  since S20's first runs, where it failed twice on each stack (Flight alone `20261229T161622Z`, `163456Z`; Call of the Wild
-  `165528Z`, `175632Z`), so its FINAL passes are diagnostic. The cancelled gather is judged from `f4273f5a`, which added the
+  distance and walk state read every frame), and it has not failed twice since. The ordinary gather was exhausted before FINAL:
+  its movement is unchanged since S16, and it failed in S16 and S17 (Flight alone S16 `20261224T085040Z`, S17 `20261225T191641Z`;
+  Call of the Wild S17 `20261225T003030Z`, `035904Z`) and again in S20, so its FINAL passes are diagnostic. The cancelled gather is judged from `f4273f5a`, which added the
   walk toward the exit until its overtip shows (the click it cancels needs the icon): since then it failed once on Call of the
   Wild (`175632Z`) and never on Flight alone, so its FINAL passes count.
 - **Controller climb check** (`s18-climb-checks-open`, both stacks): the lab cannot deliver controller input, so the controller cell
@@ -519,19 +520,10 @@ known. Run IDs are times of day; sprint runs fall between 25 and 30 December, FI
 | `s19-combat-open` | Flight alone | `145529Z` | combat flyer obstructed | not shown | S19 `123008Z` (not shown), S19 `130833Z` (not shown) |
 | `s19-combat-open` | Flight alone | `145529Z` | combat walker on spent | passed | S19 `130833Z` (not shown), `225815Z` (not shown) |
 | `s19-combat-open` | Call of the Wild | `150446Z` | combat flyer obstructed | not shown | S19 `134111Z` (not shown), S19 `151636Z` (not shown) |
-| `s22-formation-open` | Flight alone | `161411Z` | formation off | passed | S22 `220609Z`, S22 `223540Z` |
-| `s22-formation-open` | Flight alone | `161411Z` | formation off-held | passed | S22 `220609Z`, S22 `223540Z` |
-| `s22-formation-open` | Flight alone | `161411Z` | formation off-side | passed | S22 `220609Z`, S22 `223540Z` |
-| `s22-formation-open` | Flight alone | `161411Z` | formation on | passed | S22 `220609Z`, S22 `223540Z` |
-| `s22-formation-open` | Flight alone | `161411Z` | formation on-held | passed | S22 `220609Z`, S22 `223540Z` |
 | `s22-formation-open` | Flight alone | `161411Z` | formation on-side | failed | S22 `220609Z`, S22 `223540Z` |
 | `s22-formation-open` | Flight alone | `161411Z` | formation replace one | failed | S22 `220609Z`, S22 `232545Z` |
 | `s22-formation-open` | Flight alone | `161411Z` | formation stop one | failed | S22 `220609Z`, S22 `223540Z` |
 | `s22-formation-open` | Flight alone | `161411Z` | formation take | passed | S22 `224915Z`, `200019Z` |
-| `s22-formation-open` | Call of the Wild | `161805Z` | formation off | passed | S22 `221234Z`, S22 `225313Z` |
-| `s22-formation-open` | Call of the Wild | `161805Z` | formation off-held | passed | S22 `221234Z`, S22 `223924Z` |
-| `s22-formation-open` | Call of the Wild | `161805Z` | formation off-side | passed | S22 `221234Z`, S22 `223924Z` |
-| `s22-formation-open` | Call of the Wild | `161805Z` | formation on | passed | S22 `221234Z`, S22 `225313Z` |
 | `s22-formation-open` | Call of the Wild | `161805Z` | formation on-side | failed | S22 `221234Z`, S22 `223924Z` |
 | `s22-formation-open` | Call of the Wild | `161805Z` | formation replace one | failed | S22 `221234Z`, S22 `223924Z` |
 | `s22-formation-open` | Call of the Wild | `161805Z` | formation stop one | failed | S22 `221234Z`, S22 `223924Z` |
@@ -541,9 +533,7 @@ known. Run IDs are times of day; sprint runs fall between 25 and 30 December, FI
 | `s21-interrupt-open` | Call of the Wild | `162344Z` | interrupt inactive brain | not shown | S21 `211542Z` (not shown), S21 `215115Z` (not shown) |
 | `s21-interrupt-open` | Call of the Wild | `162344Z` | interrupt realtime brain | not shown | S21 `215115Z` (not shown), S21 `222541Z` (not shown) |
 | `s20-passage` | Flight alone | `162539Z` | passage arch setup | failed | S20 `182646Z`, S20 `192756Z` |
-| `s16-gather-open` | Flight alone | `165544Z` | gather ordinary | passed | S20 `161622Z`, S20 `163456Z` |
 | `s16-gather-open` | Flight alone | `165544Z` | verifier: teardown did not leave the unit grounded and released | failed | S20 `161622Z`, S20 `163456Z` |
-| `s16-gather-open` | Call of the Wild | `165739Z` | gather ordinary | passed | S20 `165528Z`, S20 `175632Z` (not shown) |
 | `s16-gather-open` | Call of the Wild | `165739Z` | verifier: teardown did not leave the unit grounded and released | failed | S20 `165528Z`, S20 `173749Z` |
 | `s19-combat-spell-open` | Flight alone | `181517Z` | combat flyer boundary pursuit | not shown | S19 `131719Z` (not shown), S19 `145044Z` (not shown) |
 | `s19-combat-spell-open` | Flight alone | `181517Z` | combat flyer boundary stop | not shown | S19 `131719Z` (not shown), S19 `145044Z` (not shown) |
@@ -570,12 +560,15 @@ known. Run IDs are times of day; sprint runs fall between 25 and 30 December, FI
 | `s18-walk-owner-open` the two descent reversals (both) | S18 (`s18-p1a`, `s18-p1b`); the scenario no longer runs them (`6caa3ca1`) | as named | not shown `183517Z`, `183700Z` |
 | `s18-formation-open` off, off-held, on, on-held, and the verifier's Take (both) | S18 (the Take after `576de1cf`) | Flight alone `152852Z`, `155422Z`; Call of the Wild from `155720Z`; Take: Flight alone `025559Z`, `041707Z`, Call of the Wild `033017Z`, `042100Z` | failed `183857Z`, `184237Z` |
 | `s15-direct-open` the touchdown (Call of the Wild) | S16 and S17, or S16 and `final-1` by the verifier's wording (uncertain whether the two wordings are one check) | S16 `20261224T080739Z`, S17 `20261225T005105Z`, `final-1` `193632Z` | passed `143626Z` |
+| `s16-gather-open` the ordinary gather (both) | S16 and S17 (its movement unchanged since); it failed again in S20 | Flight alone S16 `20261224T085040Z`, S17 `20261225T191641Z` (then `20261226T074614Z`, S20 `161622Z`, `163456Z`); Call of the Wild S17 `20261225T003030Z`, `035904Z` (then `20261226T002049Z`, S20 `165528Z`, `175632Z`) | passed `165544Z`, `165739Z` |
 | `r01-throne-crossing` the refusal across the bay (both) | FINAL: its climb's fixed wait (`final-r2`, the prerequisite missed) and the refusal (`final-r2b`); the climb's correction (`abe095b9`) is not taken as a fresh allowance for the refusal | `081708Z`, `094018Z` (Flight alone); `081759Z`, `094110Z` (Call of the Wild) | failed `181309Z`, `181403Z`; the 3 s logged probe was not run. Before FINAL the cell passed in every S11 and S12 run |
 
 Counted, not beyond: the four movement-cost cells of `s02-movement-open` (they passed in every run after their setup's last
 change, `81a1822c`, in S6; `final-r2` and `final-r4` are their two failures), and Call of the Wild's arch setup in `s20-passage`
 (S20 `183449Z`, after `75803cc0`, and `final-r4` `163228Z`: its two counted failures; the cell is now exhausted, and its
 `final-k2` and `final-r2` passes, between them, stand).
+
+**Conservative exclusions** (not exhaustion by count; the record leaves the allowance open and it is not taken): the pad's moving Land (corrections followed its S17 block, but FREEZE-2 keeps it blocked after them); the real-time disable cancellation (later verdict and recording work, not recorded as a fresh allowance); the chandelier refusal (the climb's correction `abe095b9` is not taken as refreshing the refusal); Flight alone's boundary stop (`0e951f1d` changed its verdict window, taken as a verdict change); the touchdown on Call of the Wild (its two verifier wordings, uncertain whether one check; diagnostic either way).
 
 **Changes that restart a cell's count** (the records table counts only runs that include them):
 
@@ -588,7 +581,8 @@ change, `81a1822c`, in S6; `final-r2` and `final-r4` are their two failures), an
 | `s20-passage` the arch setup and walk, the descent reversals at the arch | `75803cc0`: the arch settles 90 s after loading |
 | `s20-passage` the tavern walk (`passage walk`) | `7ebc9c22`: the measured tavern doorway |
 | `s16-gather-open` the cancelled gather | `f4273f5a`: the walk toward the exit until its overtip shows |
-| `s16-gather-open` the ordinary gather | none: its movement is unchanged since S20's first runs |
+| `s16-gather-open` the ordinary gather | none: its movement is unchanged since S16 |
+| `s22-formation-open` off, off-held, on, on-held, off-side | `7762fdc4`: the product's arrival correction for these formation moves (Codex R1-F6 in S22: a move the game ended on its own within its approach radius has arrived), refined by `06600c7f` (the wider radius only for a move the game finished without failing). Since `7762fdc4` off, off-held, on and on-held passed in every run on both stacks, and off-side failed once (`232545Z`, `232942Z`), so their FINAL passes count |
 | `s16-gather-open` the exit (`gather carried`) | `1b9d401c`: each member's distance and walk state read every frame |
 | `final-confirm-open` the empty interruptions | `94dda590`: the product's correction (R1-F3) |
 | `r01-world-practice`, `s19-practice-open` the setups; `s20-save-walk-write` the companion | `cde54100`, `d132b716`: the setups wait for the takeoff to settle; the companion outside the party recorded, not judged |
