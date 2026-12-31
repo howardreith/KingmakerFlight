@@ -80,8 +80,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             var party = Game.Instance.Player.Party;
             flyer = Game.Instance.Player.MainCharacter.Value;
+            // FINAL r2c (20261231T103324Z, 103524Z): the walking save holds a party of the flyer alone (the companion stayed outside
+            // the party after the tavern visit), so its reader may find no companion.
             second = (PairTrial || MassSave) && Cold
                 ? party.Single(a => a != flyer && product.OwnedAltitude(a).HasValue)
+                : request.Scenario == "s20-save-walk-read" ? party.FirstOrDefault(a => a != flyer && a.View != null)
                 : party.First(a => a != flyer && a.View != null);
             float first = Cold && !Removal && request.Scenario != "s12-return-read" && request.Scenario != "s12-ground-read" && request.Scenario != "s13-air-return-read"
                 ? (OpenTrial ? .5f : HoverTrial ? 1.37f : 2.5f) : 0;
@@ -90,7 +93,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (S17Save && Cold) first = product.OwnedAltitude(flyer) ?? 0f;
             var initial = Snapshot(flyer, first);
             trial["first"] = initial;
-            trial["companion"] = Snapshot(second, Cold && MassSave ? 3.5f : PairTrial && Cold ? 1.5f : 0);
+            if (second != null) trial["companion"] = Snapshot(second, Cold && MassSave ? 3.5f : PairTrial && Cold ? 1.5f : 0);
             if ((PairTrial || FlyTrial) && Cold)
             {
                 var grounded = party.Single(u => u != flyer && u != second && u.View != null);
@@ -100,7 +103,7 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.WriteJson("trial-first.json", trial);
             SaveBoundary.CheckLoad(path, original);
             trial["countedHash"] = SaveBoundary.LoadedHash;
-            RequireSave("first control", (bool)initial["ok"] && (bool)trial["companion"]["ok"] &&
+            RequireSave("first control", (bool)initial["ok"] && (second == null || (bool)trial["companion"]["ok"]) &&
                 (product == null || product.AimOrdersCommitted == 0 && !product.AimCapturing &&
                     product.OwnedCount == (Cold && MassSave ? (SingleMassReader ? 1 : 2) : first == 0 ? 0 : PairTrial ? 2 : 1)), initial);
             yield return Frames(10);

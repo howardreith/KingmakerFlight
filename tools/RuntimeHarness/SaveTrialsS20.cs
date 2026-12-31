@@ -97,8 +97,8 @@ namespace KingmakerFlight.RuntimeHarness
             // As in the writer: a companion outside the loaded party is no actor of this trial; it is kept as read.
             var party = Game.Instance.Player.Party.Where(u => u != null).Select(u => u.UniqueId).ToArray();
             trial["partyAtLoad"] = new JArray(party.Cast<object>().ToArray());
-            trial["companionInParty"] = party.Contains(second.UniqueId);
-            if (!party.Contains(second.UniqueId) && trial["companion"] != null)
+            trial["companionInParty"] = second != null && party.Contains(second.UniqueId);
+            if (second != null && !party.Contains(second.UniqueId) && trial["companion"] != null)
             {
                 trial["companionAtLoad"] = trial["companion"];
                 trial.Remove("companion");
