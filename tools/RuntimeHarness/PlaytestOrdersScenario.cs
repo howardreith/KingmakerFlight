@@ -133,9 +133,10 @@ namespace KingmakerFlight.RuntimeHarness
                 && (int?)turnRight["logged"] == 1 && ((string)turnRight["logLast"] ?? "").Contains("succeeded"), turnRight);
             // FINAL R3 (R1-F6): the price. The turn's debit is within the passage price rule's 0.35 m of the price shown before the
             // click, and that price holds the 5 ft sharp-turn fee on top of the move (an omitted fee, in the quote or in the debit,
-            // fails: 1.524 m is more than the tolerance).
+            // fails: 1.524 m is more than the tolerance). FINAL R4: the rules are PriceRules, tested offline with a missing fee and a
+            // wrong debit.
             Check("orders bend price: the sharp turn's debit matches its shown price, and the price includes the 5 ft sharp-turn fee",
-                ChargedAsShown(turnRight) && ShownWithSharpFee(turnRight), turnRight);
+                SharpTurnPriced(turnRight), turnRight);
             at = GroundOf(a);
 
             // 4 · The owner's 154° failure: the die fixed at 1. Nothing moves or is spent, one log line; the same turn again
@@ -456,22 +457,9 @@ namespace KingmakerFlight.RuntimeHarness
                 && (bool?)row["groundPointer"] == false && after != null && (float)after[1] == 0f;
         }
 
-        // FINAL R3 (R1-F6): the passage price rule (PlaytestPassageTurnScenario: |spent - quoted| <= 0.35 m) on the shown price.
-        private const float PriceTolerance = .35f;
-        private const float SharpTurnFeeMetres = 5f * .3048f;
-
-        private static bool ChargedAsShown(JObject row)
-        {
-            float? spent = (float?)row["spent"], shown = (float?)row["drawnCost"];
-            return spent.HasValue && shown.HasValue && shown.Value > 0f && Math.Abs(spent.Value - shown.Value) <= PriceTolerance;
-        }
-
-        // The shown price is at least the distance moved plus the sharp-turn fee, less the tolerance.
-        private static bool ShownWithSharpFee(JObject row)
-        {
-            float? shown = (float?)row["drawnCost"], moved = (float?)row["moved"];
-            return shown.HasValue && moved.HasValue && shown.Value >= moved.Value + SharpTurnFeeMetres - PriceTolerance;
-        }
+        // FINAL R3/R4 (R1-F6): the sharp turn's price from the order's own readings (PriceRules).
+        private static bool SharpTurnPriced(JObject row) =>
+            PriceRules.SharpTurnPriced((float?)row["spent"], (float?)row["drawnCost"], (float?)row["moved"]);
 
         // Carried out by exactly one click, with no request to click again, the expected rolls and a real, paid move.
         private static bool OrderOnce(JObject row, int rolls) =>
