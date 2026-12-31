@@ -1,0 +1,1312 @@
+{
+ "run": "20261231T151753Z-s19-combat-rt-open",
+ "scenario": "s19-combat-rt-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "2436054c45ab1b7c420dd0cf0a02b5afd26dac35",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat site: an open spot of gentle ground at least 20 m from every point an active script zone of the area contains, the fight turned away from the nearest, no party member inside one",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat setup: the unit's own real-time fight with Acid Splash as its default ability, two hostile opponents, its movement and standard action, grounded with Flight active",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker off in range: a click on an opponent in range casts the default ability once with no travel first, legally at the cast",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker off approach: a click on an opponent 3 m beyond range approaches to legal range and casts once, legally at the cast, held through a two-second pause midway and cast after the resume",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker on in range: a click on an opponent in range casts the default ability once with no travel first, legally at the cast",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker on approach: a click on an opponent 3 m beyond range approaches to legal range and casts once, legally at the cast, held through a two-second pause midway and cast after the resume",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker on moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, both re-order and this actor's re-order casts once on the same turn and action",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat flyer in range: a click on an opponent in range casts the default ability once with no travel first, legally at the cast",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat flyer approach: a click on an opponent 3 m beyond range approaches to legal range at its height and casts once, legally at the cast, held through a two-second pause midway and cast after the resume",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat flyer moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, both re-order and this actor's re-order casts once on the same turn and action, the player told the target was out of range",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat no interruption: no cutscene lock and no script zone entered during any cell",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "a player's click through the game's pointer on an enemy (the handler click only where the pointer finds no unit, labelled)",
+  "mode": "real time with pause",
+  "controls": "pilot off, destination controls off (the defaults)",
+  "controlsFound": {
+   "pilot": false,
+   "destinations": false
+  },
+  "probeInstalled": true,
+  "site": {
+   "activeZones": [
+    [
+     "ScriptZone",
+     15.2,
+     -12.4,
+     6.8,
+     6.8,
+     "bounds"
+    ]
+   ],
+   "membership": {
+    "cells": 25445,
+    "contained": 36,
+    "spacing": 2.0,
+    "radius": 180.0
+   },
+   "originClearance": 25.4558449,
+   "away": [
+    -0.707,
+    0.707
+   ],
+   "misses": {
+    "ground missing": 1522,
+    "core span": 1
+   },
+   "nearestMisses": [
+    [
+     -15.7,
+     11.2,
+     10.0,
+     "ground missing",
+     1.7911377,
+     0.670214653,
+     0.5535908,
+     12,
+     60.0,
+     0
+    ],
+    [
+     -15.7,
+     6.2,
+     11.2,
+     "ground missing",
+     1.29984379,
+     0.459424019,
+     0.5334549,
+     8,
+     60.0,
+     0
+    ],
+    [
+     -15.7,
+     16.2,
+     11.2,
+     "ground missing",
+     2.39720726,
+     0.6069708,
+     0.7332182,
+     15,
+     60.0,
+     0
+    ],
+    [
+     -10.7,
+     1.2,
+     11.2,
+     "core span",
+     5.124414,
+     0.629488,
+     3.088529,
+     14,
+     60.0,
+     0
+    ],
+    [
+     -15.7,
+     1.2,
+     14.1,
+     "ground missing",
+     5.63219452,
+     0.567779541,
+     3.53978729,
+     17,
+     60.0,
+     0
+    ],
+    [
+     -15.7,
+     21.2,
+     14.1,
+     "ground missing",
+     2.400154,
+     0.5310497,
+     0.868864059,
+     10,
+     60.0,
+     0
+    ],
+    [
+     -20.7,
+     11.2,
+     15.0,
+     "ground missing",
+     2.487503,
+     0.124279022,
+     0.8460531,
+     25,
+     60.0,
+     0
+    ],
+    [
+     -20.3,
+     5.7,
+     15.5,
+     "ground missing",
+     1.36666775,
+     0.142866135,
+     0.520572662,
+     15,
+     60.0,
+     0
+    ]
+   ],
+   "search": {
+    "radius": 160.0,
+    "step": 5.0,
+    "walkable": 3209,
+    "clearOfZones": 2361,
+    "measured": 1526,
+    "qualified": 3
+   },
+   "originDiskHits": {
+    "ScriptZone#1384812": 0
+   },
+   "spot": [
+    -5.74,
+    10.67,
+    11.19
+   ],
+   "fromOpenSpot": 0.0,
+   "clearance": 25.4558449,
+   "bystandersCleared": [],
+   "disqualification": "neighbour step unmeasured or above 0.5 m",
+   "combatFootprint": true,
+   "footprint": {
+    "groundSpan": 1.34406,
+    "coreSpan": 0.2710476,
+    "neighbourStep": 0.7520628,
+    "unwalkable": 2,
+    "expected": 97,
+    "column": 60.0
+   },
+   "partyInsideZones": 0,
+   "flyerFromSpot": 0.0
+  },
+  "source": "wings",
+  "bearing": [
+   -0.707,
+   0.707
+  ],
+  "autoPaused": true,
+  "approachRadius": 10.144,
+  "setup": {
+   "inCombat": true,
+   "turnBased": false,
+   "turnUnit": null,
+   "initiative": null,
+   "hostile": true,
+   "defaultAbility": "AcidSplash",
+   "available": true,
+   "movement": null,
+   "standard": true,
+   "secondAlive": true,
+   "flightActive": true,
+   "grounded": true,
+   "opponentsInCombat": [
+    "Kobold:True",
+    "Kobold:True"
+   ]
+  },
+  "actors": {
+   "walker off": {
+    "flightActive": false,
+    "in range": {
+     "stoppedForHome": true,
+     "homeReturn": 0.0,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       8.64,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 8.644,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": false,
+     "lineSpan": 0.08848095,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -11.85,
+      17.3
+     ],
+     "placedSight": true,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": false,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 8.643999,
+     "approachRadius": 10.144,
+     "inRange": true,
+     "sight": true,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 1836,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "distanceAtAct": 8.643999,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 0.0,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 8.643999,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -5.74,
+      11.19
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "1836|UnitUseAbility#218925568|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "1911|UnitUseAbility#407137024|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "1836|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "1911|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    },
+    "approach": {
+     "stoppedForHome": true,
+     "homeReturn": 0.0,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": false,
+     "lineSpan": 0.3641243,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -15.03,
+      20.48
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": false,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144001,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 2054,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "shiftAt": 0.321009248,
+     "shiftFrame": 21,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.85579,
+     "targetShift": 0.0,
+     "movedWhilePaused": 0.0,
+     "castsWhilePaused": 0,
+     "pausedThroughout": true,
+     "distanceAtAct": 10.1309576,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 3.868755,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.1309576,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -6.53,
+      14.98
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "2054|UnitUseAbility#1610776576|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2220|UnitUseAbility#-1826092544|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "2054|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2220|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    },
+    "moving": {
+     "stoppedForHome": true,
+     "homeReturn": 3.868755,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": false,
+     "lineSpan": 0.3641243,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -15.03,
+      20.48
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": false,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144001,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 2374,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "shiftAt": 0.3129057,
+     "shiftFrame": 19,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.8630533,
+     "targetShift": 0.9999999,
+     "distanceAtAct": 10.0943861,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 4.53923464,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.0943861,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -7.49,
+      15.38
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "2374|UnitUseAbility#-1416183296|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2487|UnitUseAbility#2007543296|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "2374|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2487|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    }
+   },
+   "walker on": {
+    "flightActive": true,
+    "in range": {
+     "stoppedForHome": true,
+     "homeReturn": 4.53923464,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       8.64,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 8.644,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.08848095,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -11.85,
+      17.3
+     ],
+     "placedSight": true,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 8.643999,
+     "approachRadius": 10.144,
+     "inRange": true,
+     "sight": true,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 2663,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "distanceAtAct": 8.643999,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 0.0,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 8.643999,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -5.74,
+      11.19
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "2663|UnitUseAbility#-482490624|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2692|UnitUseAbility#1447182848|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "2663|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2692|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    },
+    "approach": {
+     "stoppedForHome": true,
+     "homeReturn": 0.0,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.3641243,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -15.03,
+      20.48
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144001,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 2834,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "shiftAt": 0.3200149,
+     "shiftFrame": 20,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.8564672,
+     "targetShift": 0.0,
+     "movedWhilePaused": 0.0,
+     "castsWhilePaused": 0,
+     "pausedThroughout": true,
+     "distanceAtAct": 10.1027355,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 3.90938067,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.1027355,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -6.54,
+      15.02
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "2834|UnitUseAbility#231600128|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2999|UnitUseAbility#146627584|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "2834|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2999|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    },
+    "moving": {
+     "stoppedForHome": true,
+     "homeReturn": 3.90938067,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.3641243,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -15.03,
+      20.48
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144001,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 3152,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "shiftAt": 0.312806457,
+     "shiftFrame": 20,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.8631687,
+     "targetShift": 1.00000048,
+     "distanceAtAct": 10.1188412,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 4.51100254,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.1188412,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -7.48,
+      15.35
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "3152|UnitUseAbility#489614080|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3265|UnitUseAbility#199200512|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "3152|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3265|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    }
+   },
+   "flyer": {
+    "takeoff": "takeoff pending",
+    "height": 0.5,
+    "flightActive": true,
+    "in range": {
+     "stoppedForHome": true,
+     "homeFlight": {
+      "asked": 4.51100254,
+      "zoneFree": true,
+      "pointerSees": "ClickGroundHandler",
+      "travelled": 4.46913147,
+      "moveActionSpent": 0.0,
+      "height": 0.5,
+      "message": null,
+      "standardAfter": true
+     },
+     "homeReturn": 0.04187091,
+     "placement": [
+      [
+       0,
+       8.64,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 8.644,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.08922291,
+     "actorAt": [
+      -5.76,
+      11.23
+     ],
+     "targetAt": [
+      -11.87,
+      17.34
+     ],
+     "placedSight": true,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": true,
+     "heightBefore": 0.5,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 8.643999,
+     "approachRadius": 10.144,
+     "inRange": true,
+     "sight": true,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 3545,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "distanceAtAct": 8.643999,
+     "sightAtAct": true,
+     "heightAtAct": 0.5,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": 0.5,
+     "maxHeight": 0.5,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 0.0,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 8.643999,
+     "sightAfter": true,
+     "heightAfter": 0.5,
+     "actorEnd": [
+      -5.76,
+      11.23
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "3545|UnitUseAbility#-210108416|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3574|UnitUseAbility#1622718464|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "3545|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3574|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 24
+    },
+    "approach": {
+     "stoppedForHome": true,
+     "homeReturn": 0.04187091,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.3683815,
+     "actorAt": [
+      -5.76,
+      11.23
+     ],
+     "targetAt": [
+      -15.05,
+      20.52
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": true,
+     "heightBefore": 0.5,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.1439991,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 3708,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "shiftAt": 0.3336415,
+     "shiftFrame": 21,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.8668051,
+     "targetShift": 0.0,
+     "movedWhilePaused": 0.0,
+     "castsWhilePaused": 0,
+     "pausedThroughout": true,
+     "distanceAtAct": 10.09465,
+     "sightAtAct": true,
+     "heightAtAct": 0.5,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": 0.5,
+     "maxHeight": 0.5,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 3.93488026,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.09465,
+     "sightAfter": true,
+     "heightAfter": 0.5,
+     "actorEnd": [
+      -6.55,
+      15.08
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "3708|UnitUseAbility#231600128|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3875|UnitUseAbility#-1928252672|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "3708|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3875|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 24
+    },
+    "moving": {
+     "stoppedForHome": true,
+     "homeFlight": {
+      "asked": 3.97597718,
+      "zoneFree": true,
+      "pointerSees": "ClickGroundHandler",
+      "travelled": 3.957707,
+      "moveActionSpent": 0.0,
+      "height": 0.5,
+      "message": null,
+      "standardAfter": true
+     },
+     "homeReturn": 0.01827053,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.365594864,
+     "actorAt": [
+      -5.74,
+      11.21
+     ],
+     "targetAt": [
+      -15.04,
+      20.5
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": true,
+     "heightBefore": 0.5,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#4b5a4ab8",
+     "targetId": "4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144002,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 4101,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6",
+     "shiftAt": 0.3410309,
+     "shiftFrame": 20,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.86036,
+     "targetShift": 1.00000048,
+     "distanceAtAct": 10.11165,
+     "sightAtAct": true,
+     "heightAtAct": 0.5,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6"
+     ],
+     "minHeight": 0.5,
+     "maxHeight": 0.5,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 4.52912,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.11165,
+     "sightAfter": true,
+     "heightAfter": 0.5,
+     "actorEnd": [
+      -7.48,
+      15.39
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "floorStopNoticesRepeated": 0,
+     "issued": [
+      "4101|UnitUseAbility#489614080|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "4213|UnitUseAbility#-2073459456|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "4101|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "4213|UnitUseAbility|AcidSplash|4b5a4ab8-2227-478f-8485-e86005377ae6|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 24
+    }
+   }
+  },
+  "interruptions": {
+   "cutsceneLocks": [],
+   "zoneEntries": []
+  }
+ }
+}

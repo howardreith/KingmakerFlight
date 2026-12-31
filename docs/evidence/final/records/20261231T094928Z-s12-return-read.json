@@ -160,8 +160,9 @@
    "groundedWalking": false
   },
   "trial.writer": "20261231T094821Z-s12-absent-write",
+  "trial.harness": "ce6f359b596550506d64f9dfdb73e03f04816bfbf5a705fff9173c6b48439f7f",
+  "trial.firstFrame": 378,
   "trial.inputSha256": "5adaca88bf80222dc631fc9dc472de93b14908de4dc28e18f3f17a918ca765d7",
-  "trial.countedHash": "3881e3a4e2588705db4f4f8be2ce1661df84c9e889de9afa26e180c8c12d7175",
   "trial.loadFrame": 378,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -237,6 +238,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "3881e3a4e2588705db4f4f8be2ce1661df84c9e889de9afa26e180c8c12d7175",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 472,

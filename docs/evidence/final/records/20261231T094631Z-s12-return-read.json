@@ -160,8 +160,9 @@
    "groundedWalking": false
   },
   "trial.writer": "20261231T094546Z-s12-absent-write",
+  "trial.harness": "ce6f359b596550506d64f9dfdb73e03f04816bfbf5a705fff9173c6b48439f7f",
+  "trial.firstFrame": 379,
   "trial.inputSha256": "730cc112ffa0e558eccd6a0b40cad4eaa49bf7ee206cb7d5d6601ec3b2039f1f",
-  "trial.countedHash": "04c6eadb0689cf6517c27ba79d4645ca632abb31c4811f9f8e2893df5e97a1fd",
   "trial.loadFrame": 379,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -237,6 +238,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "04c6eadb0689cf6517c27ba79d4645ca632abb31c4811f9f8e2893df5e97a1fd",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 472,

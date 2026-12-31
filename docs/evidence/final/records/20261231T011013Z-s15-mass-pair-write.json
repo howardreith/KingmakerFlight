@@ -523,8 +523,9 @@
  },
  "transfer": {
   "trial.writer": "",
+  "trial.harness": "d21a3da656eb8701938d443ef4ab21bb82fa2cb5ad8e69cac65ce792866fa5fa",
+  "trial.firstFrame": 372,
   "trial.inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
-  "trial.countedHash": "d7d8d4af9f0b67ba54ddaa78f3412cff047714aeb2aeca53eddc1a2e31cdb887",
   "trial.loadFrame": 372,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -628,6 +629,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "d7d8d4af9f0b67ba54ddaa78f3412cff047714aeb2aeca53eddc1a2e31cdb887",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 464,
@@ -678,13 +680,6 @@
    "ok": true,
    "moving": false,
    "groundedWalking": false
-  },
-  "trial.archive": {
-   "file": "Manual_2_FLIGHT_S15_PAIR.zks",
-   "sha256": "b9026e7919a0c242c9688b52dd3deef0effa70bce95eacbcdb3e4fb8c37cdcd8",
-   "bytes": 687102,
-   "problem": null,
-   "frame": 1378
   },
   "trial.before": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -781,62 +776,6 @@
     }
    }
   },
-  "trial.after": {
-   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-   "frame": 1378,
-   "area": "7d72372ade2f14448a3fec6d61e06bd8",
-   "x": -10.67646,
-   "y": 2.352642,
-   "z": 1.61368179,
-   "view": [
-    -10.6765,
-    2.3526,
-    1.6137
-   ],
-   "carrier": 1.50000012,
-   "support": 0.85264194,
-   "scene": "ThornRiverCamp_Static",
-   "surface": "torn_river_camp_chunk0_2_3",
-   "active": "FlyBuff",
-   "source": "FlyBuff#1",
-   "mass": {
-    "instance": 1,
-    "bound": 1,
-    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-    "caster": "80548f8e-6187-4a71-b19f-4326981063eb",
-    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
-    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
-    "level": 13,
-    "end": 510515600000,
-    "seconds": 7788.728999999999,
-    "clock": 432628310000,
-    "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Mass Fly: 129:48 left.|True",
-    "admitted": true,
-    "book": {
-     "owner": "80548f8e-6187-4a71-b19f-4326981063eb",
-     "known": 1,
-     "slots": 1,
-     "available": 0
-    }
-   },
-   "heightBits": 1069547520,
-   "owned": 1.5,
-   "serial": 3,
-   "orders": 0,
-   "checks": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "pose": "posed frames=96; enabled=True; appliedFrame=1377; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.384; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
-   "hint": null,
-   "ok": true,
-   "moving": false,
-   "groundedWalking": false
-  },
   "trial.other": {
    "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
    "frame": 1327,
@@ -931,6 +870,129 @@
      "available": 0
     }
    }
+  },
+  "trial.requestFrame": 1327,
+  "trial.callbackFrame": 1334,
+  "trial.after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1378,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -10.67646,
+   "y": 2.352642,
+   "z": 1.61368179,
+   "view": [
+    -10.6765,
+    2.3526,
+    1.6137
+   ],
+   "carrier": 1.50000012,
+   "support": 0.85264194,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "FlyBuff",
+   "source": "FlyBuff#1",
+   "mass": {
+    "instance": 1,
+    "bound": 1,
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "caster": "80548f8e-6187-4a71-b19f-4326981063eb",
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "level": 13,
+    "end": 510515600000,
+    "seconds": 7788.728999999999,
+    "clock": 432628310000,
+    "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Mass Fly: 129:48 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "80548f8e-6187-4a71-b19f-4326981063eb",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 3,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=96; enabled=True; appliedFrame=1377; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.384; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.frames": 7,
+  "trial.settled": true,
+  "trial.afterOther": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 1378,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.17646,
+   "y": 4.33388329,
+   "z": 1.61368179,
+   "view": [
+    -12.1765,
+    4.3339,
+    1.6137
+   ],
+   "carrier": 3.50000024,
+   "support": 0.8338833,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": {
+    "instance": 2,
+    "bound": 2,
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "caster": "80548f8e-6187-4a71-b19f-4326981063eb",
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "level": 13,
+    "end": 510515600000,
+    "seconds": 7788.728999999999,
+    "clock": 432628310000,
+    "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Mass Fly: 129:48 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "80548f8e-6187-4a71-b19f-4326981063eb",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1080033280,
+   "owned": 3.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=200; enabled=True; appliedFrame=1377; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S15_PAIR.zks",
+   "sha256": "b9026e7919a0c242c9688b52dd3deef0effa70bce95eacbcdb3e4fb8c37cdcd8",
+   "bytes": 687102,
+   "problem": null,
+   "frame": 1378
   },
   "trial.requests": 1,
   "trial.prepared": 1,

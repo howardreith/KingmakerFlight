@@ -201,8 +201,9 @@
    "groundedWalking": false
   },
   "trial.writer": "20261231T094713Z-s12-indoor-write",
+  "trial.harness": "ce6f359b596550506d64f9dfdb73e03f04816bfbf5a705fff9173c6b48439f7f",
+  "trial.firstFrame": 347,
   "trial.inputSha256": "621141445f71369873ed7ce1f17ce555bab58b585ae531377877ce9c8ae87151",
-  "trial.countedHash": "c49d54054396411be19771429dfd16c41ed6091e49bc07efcb1ec0b9a396825a",
   "trial.loadFrame": 347,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -264,6 +265,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "c49d54054396411be19771429dfd16c41ed6091e49bc07efcb1ec0b9a396825a",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 436,
@@ -294,16 +296,9 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.archive": {
-   "file": "Manual_2_FLIGHT_S12_RETURN.zks",
-   "sha256": "5adaca88bf80222dc631fc9dc472de93b14908de4dc28e18f3f17a918ca765d7",
-   "bytes": 778174,
-   "problem": null,
-   "frame": 535
-  },
-  "trial.before": {
+  "trial.walk": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-   "frame": 485,
+   "frame": 479,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.2503757,
    "y": 1.40839744,
@@ -329,11 +324,19 @@
    "hint": null,
    "ok": true,
    "moving": false,
-   "groundedWalking": false
+   "groundedWalking": false,
+   "target": [
+    20.25,
+    1.4084,
+    8.75
+   ],
+   "distance": 2.002285,
+   "endError": 0.00231569167,
+   "finished": true
   },
-  "trial.after": {
+  "trial.before": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-   "frame": 535,
+   "frame": 485,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.2503757,
    "y": 1.40839744,
@@ -391,9 +394,11 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.walk": {
+  "trial.requestFrame": 485,
+  "trial.callbackFrame": 491,
+  "trial.after": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-   "frame": 479,
+   "frame": 535,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.2503757,
    "y": 1.40839744,
@@ -419,15 +424,16 @@
    "hint": null,
    "ok": true,
    "moving": false,
-   "groundedWalking": false,
-   "target": [
-    20.25,
-    1.4084,
-    8.75
-   ],
-   "distance": 2.002285,
-   "endError": 0.00231569167,
-   "finished": true
+   "groundedWalking": false
+  },
+  "trial.frames": 7,
+  "trial.settled": true,
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S12_RETURN.zks",
+   "sha256": "5adaca88bf80222dc631fc9dc472de93b14908de4dc28e18f3f17a918ca765d7",
+   "bytes": 778174,
+   "problem": null,
+   "frame": 535
   },
   "trial.requests": 1,
   "trial.prepared": 1,

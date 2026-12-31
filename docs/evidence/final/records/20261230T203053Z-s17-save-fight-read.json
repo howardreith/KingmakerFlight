@@ -196,8 +196,9 @@
    "groundedWalking": false
   },
   "trial.writer": "20261230T202935Z-s17-save-fight-write",
+  "trial.harness": "e74e3f3e74689056cb9462a54ba88b37c9980672199fedb85894555602f76e59",
+  "trial.firstFrame": 378,
   "trial.inputSha256": "96f7c0f237b30e89967c21a05076542834cf7c80e74299432da83f2ef41544cb",
-  "trial.countedHash": "da99b1a1fa20d30e4da9ed178b9ca29f6f4fc39b9c3681b0fdf02de0ddccef16",
   "trial.loadFrame": 378,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -273,6 +274,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "da99b1a1fa20d30e4da9ed178b9ca29f6f4fc39b9c3681b0fdf02de0ddccef16",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 478,
@@ -309,6 +311,36 @@
    "ok": true,
    "moving": false,
    "groundedWalking": false
+  },
+  "trial.lit": {
+   "found": true,
+   "unit": "Flight Tester",
+   "ability": "AbilityWingsDraconicRed",
+   "lit": true,
+   "activeMarkShown": true,
+   "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
+   "activeMarkSprite": "AnimSequence_25",
+   "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
+   "backgroundShown": true,
+   "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
+   "pose": "posed frames=63; enabled=True; appliedFrame=499; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "selected": true
+  },
+  "trial.restored": {
+   "owned": 1.5,
+   "inCombat": false,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "legs": 0
+  },
+  "trial.land": {
+   "action": "land",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 1.5,
+   "altitudeAfter": 1.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "land pending at 1.5 m"
   },
   "trial.landed": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -347,22 +379,22 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.requests": 0,
-  "trial.prepared": 0,
-  "trial.denied": 0,
-  "trial.lit": {
+  "trial.unlit": {
    "found": true,
    "unit": "Flight Tester",
    "ability": "AbilityWingsDraconicRed",
-   "lit": true,
-   "activeMarkShown": true,
+   "lit": false,
+   "activeMarkShown": false,
    "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
-   "activeMarkSprite": "AnimSequence_25",
+   "activeMarkSprite": "AnimSequence_12",
    "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
    "backgroundShown": true,
    "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
-   "pose": "posed frames=63; enabled=True; appliedFrame=499; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "not posed",
    "selected": true
-  }
+  },
+  "trial.requests": 0,
+  "trial.prepared": 0,
+  "trial.denied": 0
  }
 }

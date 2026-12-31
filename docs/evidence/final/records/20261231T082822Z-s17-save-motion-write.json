@@ -117,8 +117,9 @@
  "record": null,
  "transfer": {
   "trial.writer": "",
+  "trial.harness": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+  "trial.firstFrame": 372,
   "trial.inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
-  "trial.countedHash": "6481872fc0500a4e520949045fc459269b90f72c86941fdbd7dfc95ce821b54a",
   "trial.loadFrame": 372,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -194,6 +195,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "6481872fc0500a4e520949045fc459269b90f72c86941fdbd7dfc95ce821b54a",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 462,
@@ -231,13 +233,123 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.archive": {
-   "file": "Manual_2_FLIGHT_S17_REST.zks",
-   "sha256": "c1fd9eaafa84936e3ee1063c086f45975f0333c2aef9ff9450d5867d7b609411",
-   "bytes": 775797,
-   "problem": null,
-   "frame": 681
+  "trial.barSetup": {
+   "placedByGame": false,
+   "placedByHarnessAt": 6
   },
+  "trial.takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "trial.probes": [
+   {
+    "state": "climbing",
+    "frame": 521,
+    "owned": 0.5744333,
+    "carrier": 0.5744334,
+    "moving": false,
+    "legs": 1,
+    "position": [
+     20.25,
+     1.9828,
+     10.75
+    ],
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "probes": 1
+   },
+   {
+    "state": "travelling",
+    "frame": 543,
+    "owned": 1.5,
+    "carrier": 1.50000012,
+    "moving": true,
+    "legs": 0,
+    "position": [
+     20.25,
+     2.9084,
+     10.75
+    ],
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "probes": 1
+   },
+   {
+    "state": "descending",
+    "frame": 553,
+    "owned": 1.36763763,
+    "carrier": 1.36763775,
+    "moving": false,
+    "legs": 1,
+    "position": [
+     20.25,
+     2.776,
+     10.75
+    ],
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "probes": 1
+   },
+   {
+    "state": "landing",
+    "frame": 570,
+    "owned": 0.4442446,
+    "carrier": 0.444244564,
+    "moving": false,
+    "legs": 1,
+    "position": [
+     20.25,
+     1.8526,
+     10.75
+    ],
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "probes": 1
+   }
+  ],
+  "trial.climb": {
+   "action": "altitude",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 0.5,
+   "altitudeAfter": 0.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "altitude pending at 0.5 m"
+  },
+  "trial.descent": {
+   "action": "altitude",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 1.5,
+   "altitudeAfter": 1.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "altitude pending at 1.5 m"
+  },
+  "trial.land": {
+   "action": "land",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 0.5,
+   "altitudeAfter": 0.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "land pending at 0.5 m"
+  },
+  "trial.takeoffAgain": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "trial.savedHeight": 0.5,
   "trial.before": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 619,
@@ -270,43 +382,6 @@
     0
    ],
    "pose": "posed frames=24; enabled=True; appliedFrame=618; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.370; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
-   "hint": "Click to land from 0.5 m. Free out of combat.",
-   "ok": true,
-   "moving": false,
-   "groundedWalking": false
-  },
-  "trial.after": {
-   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-   "frame": 681,
-   "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.25,
-   "y": 1.90839744,
-   "z": 10.75,
-   "view": [
-    20.25,
-    1.9084,
-    10.75
-   ],
-   "carrier": 0.50000006,
-   "support": 1.40839732,
-   "scene": "JamandisMansionThroneroom_Static",
-   "surface": "cover_03",
-   "active": "BuffWingsDraconicRed",
-   "source": "BuffWingsDraconicRed#1",
-   "mass": null,
-   "heightBits": 1056964608,
-   "owned": 0.5,
-   "serial": 2,
-   "orders": 0,
-   "checks": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "pose": "posed frames=86; enabled=True; appliedFrame=680; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": "Click to land from 0.5 m. Free out of combat.",
    "ok": true,
    "moving": false,
@@ -349,16 +424,53 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.savedHeight": 0.5,
-  "trial.descent": {
-   "action": "altitude",
-   "accepted": true,
-   "refusal": null,
-   "altitudeBefore": 1.5,
-   "altitudeAfter": 1.5,
-   "spentSeconds": 0.0,
-   "mode": "OutOfCombat",
-   "text": "altitude pending at 1.5 m"
+  "trial.requestFrame": 619,
+  "trial.callbackFrame": 625,
+  "trial.after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 681,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.90839744,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.9084,
+    10.75
+   ],
+   "carrier": 0.50000006,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1056964608,
+   "owned": 0.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=86; enabled=True; appliedFrame=680; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.frames": 6,
+  "trial.settled": true,
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S17_REST.zks",
+   "sha256": "c1fd9eaafa84936e3ee1063c086f45975f0333c2aef9ff9450d5867d7b609411",
+   "bytes": 775797,
+   "problem": null,
+   "frame": 681
   },
   "trial.requests": 1,
   "trial.prepared": 1,

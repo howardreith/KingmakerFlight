@@ -356,8 +356,9 @@
    }
   },
   "trial.writer": "20261231T084517Z-s15-mass-pair-write",
+  "trial.harness": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+  "trial.firstFrame": 372,
   "trial.inputSha256": "da9e719cfd479b30095bbcec7d19517d1c005540010b0d18a2fb24fcc5e2d757",
-  "trial.countedHash": "b2c268ea81a8584a01bcf0645e732666587248addc305a57cf1efd572bd88cdd",
   "trial.loadFrame": 372,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -549,6 +550,7 @@
     }
    }
   },
+  "trial.countedHash": "b2c268ea81a8584a01bcf0645e732666587248addc305a57cf1efd572bd88cdd",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 467,
@@ -605,6 +607,32 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.moves": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "from": 1.50000012,
+    "arrival": 1.50000012,
+    "metres": 2.45858216,
+    "miss": 0.0423383266,
+    "bound": 1,
+    "other": 3.50000024,
+    "land": "Flight Tester|Land|landing...",
+    "bar": "3|Fly|Click to take off to 0.5 m on the Mass Fly spell. Free out of combat. Mass Fly: 129:47 left.|False",
+    "walk": 1.78014123
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "from": 3.50000024,
+    "arrival": 3.50000024,
+    "metres": 2.49857068,
+    "miss": 0.001545645,
+    "bound": 2,
+    "other": 0.0,
+    "land": "Baron|Land|landing...",
+    "bar": "0|Fly|Click to take off to 0.5 m on the Mass Fly spell. Free out of combat. Mass Fly: 129:44 left.|False",
+    "walk": 1.773292
+   }
+  ],
   "trial.requests": 0,
   "trial.prepared": 0,
   "trial.denied": 0

@@ -107,8 +107,9 @@
  "record": null,
  "transfer": {
   "trial.writer": "",
+  "trial.harness": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+  "trial.firstFrame": 372,
   "trial.inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
-  "trial.countedHash": "831f4eaf3e2dd2b8905f045ca7fcd7a3b93620fec24e2121d5d41513ce009f3e",
   "trial.loadFrame": 372,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -184,6 +185,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "831f4eaf3e2dd2b8905f045ca7fcd7a3b93620fec24e2121d5d41513ce009f3e",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 463,
@@ -221,13 +223,29 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.archive": {
-   "file": "Manual_2_FLIGHT_S17_FIGHT.zks",
-   "sha256": "7c0505783ebeeb39ba807e15facc2f6116e8caaec87b6563920f7933f7048dac",
-   "bytes": 594806,
-   "problem": null,
-   "frame": 1247
+  "trial.barSetup": {
+   "placedByGame": false,
+   "placedByHarnessAt": 3
   },
+  "trial.takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "trial.fight": {
+   "inCombat": true,
+   "turnBased": false,
+   "saveAllowed": false,
+   "height": 1.5,
+   "foes": 1,
+   "after": 1.5
+  },
+  "trial.savedHeight": 1.5,
   "trial.before": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 1196,
@@ -260,43 +278,6 @@
     0
    ],
    "pose": "posed frames=220; enabled=True; appliedFrame=1195; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.379; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
-   "hint": "Click to land from 1.5 m. Free out of combat.",
-   "ok": true,
-   "moving": false,
-   "groundedWalking": false
-  },
-  "trial.after": {
-   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-   "frame": 1247,
-   "area": "7d72372ade2f14448a3fec6d61e06bd8",
-   "x": -12.6777029,
-   "y": 2.32747865,
-   "z": 0.6919996,
-   "view": [
-    -12.6777,
-    2.3275,
-    0.692
-   ],
-   "carrier": 1.50000012,
-   "support": 0.827473164,
-   "scene": "ThornRiverCamp_Static",
-   "surface": "torn_river_camp_chunk2_1_1",
-   "active": "BuffWingsDraconicRed",
-   "source": "BuffWingsDraconicRed#1",
-   "mass": null,
-   "heightBits": 1069547520,
-   "owned": 1.5,
-   "serial": 1,
-   "orders": 0,
-   "checks": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "pose": "posed frames=271; enabled=True; appliedFrame=1246; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.384; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": "Click to land from 1.5 m. Free out of combat.",
    "ok": true,
    "moving": false,
@@ -339,7 +320,54 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.savedHeight": 1.5,
+  "trial.requestFrame": 1196,
+  "trial.callbackFrame": 1202,
+  "trial.after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1247,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.6777029,
+   "y": 2.32747865,
+   "z": 0.6919996,
+   "view": [
+    -12.6777,
+    2.3275,
+    0.692
+   ],
+   "carrier": 1.50000012,
+   "support": 0.827473164,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk2_1_1",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=271; enabled=True; appliedFrame=1246; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.384; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.frames": 6,
+  "trial.settled": true,
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S17_FIGHT.zks",
+   "sha256": "7c0505783ebeeb39ba807e15facc2f6116e8caaec87b6563920f7933f7048dac",
+   "bytes": 594806,
+   "problem": null,
+   "frame": 1247
+  },
   "trial.requests": 1,
   "trial.prepared": 1,
   "trial.denied": 0

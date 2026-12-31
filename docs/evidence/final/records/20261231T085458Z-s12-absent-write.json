@@ -179,8 +179,9 @@
    "groundedWalking": false
   },
   "trial.writer": "20261231T085412Z-s12-indoor-write",
+  "trial.harness": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+  "trial.firstFrame": 374,
   "trial.inputSha256": "4d77e8825914d709c460f4475747fc4e4bee41ebc94dd4778bf059ef069ca244",
-  "trial.countedHash": "888b0fa1c1b8bc32acdf48cdbdf3de7622251e5615baf5d2ed5987c1d0aa0d28",
   "trial.loadFrame": 374,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -242,6 +243,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "888b0fa1c1b8bc32acdf48cdbdf3de7622251e5615baf5d2ed5987c1d0aa0d28",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 466,

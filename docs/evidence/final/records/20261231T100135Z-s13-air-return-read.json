@@ -278,8 +278,9 @@
    }
   },
   "trial.writer": "20261231T100028Z-s13-air-absent-write",
+  "trial.harness": "ce6f359b596550506d64f9dfdb73e03f04816bfbf5a705fff9173c6b48439f7f",
+  "trial.firstFrame": 371,
   "trial.inputSha256": "358a6e77ff919e725e81bbe6bdfb13a86494b37194c84a12188ec60ae12337f3",
-  "trial.countedHash": "3a647e0e3122d176dbf94920ecc9b0c24572b23d964f1e52a0c053b17d934f3b",
   "trial.loadFrame": 371,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -392,6 +393,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "3a647e0e3122d176dbf94920ecc9b0c24572b23d964f1e52a0c053b17d934f3b",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 466,
@@ -429,6 +431,8 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.stateRule": "archive-v1",
+  "trial.dRound": 4,
   "trial.inputState": {
    "rule": "archive-v1",
    "gameTime": "12:00:46.1740000",
@@ -483,6 +487,106 @@
     "available": 0
    }
   },
+  "trial.loadedAt": {
+   "gameTime": "12:00:47.2440000",
+   "effects": [
+    {
+     "caster": "6a9f1450-fc6e-4299-8ad6-fe4765a7f536",
+     "casterLevel": 5,
+     "endTime": "12:05:39.0130000",
+     "secondsLeft": 291.769,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "6a9f1450-fc6e-4299-8ad6-fe4765a7f536",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "trial.unrelatedAtLoad": {
+   "ids": {
+    "recipient": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "companion": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "wizard": "6a9f1450-fc6e-4299-8ad6-fe4765a7f536"
+   },
+   "party": [
+    "recipient",
+    "companion",
+    "wizard"
+   ],
+   "spells": {
+    "recipient": [],
+    "companion": [],
+    "wizard": [
+     "WizardSpellbook|0|0c852a2405dd9f14a8bbcfaf245ff823",
+     "WizardSpellbook|0|55f14bc84d7c85446b07a1b5dd6b2b4c",
+     "WizardSpellbook|0|16e23c7a8ae53cc42a93066d19766404",
+     "WizardSpellbook|0|95f206566c5261c42aa5b3e7e0d1e36c",
+     "WizardSpellbook|0|9af2ab69df6538f4793b2f9c3cc85603",
+     "WizardSpellbook|0|7bc8e27cba24f0e43ae64ed201ad5785",
+     "WizardSpellbook|0|5bf3315ce1ed4d94e8805706820ef64d",
+     "WizardSpellbook|0|652739779aa05504a9ad5db1db6d02ae",
+     "WizardSpellbook|0|f0f8e5b9808f44e4eadd22b138131d52",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|available",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|spent"
+    ]
+   },
+   "toolbar": {
+    "recipient": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
+     "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "companion": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "2|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "3|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "wizard": [
+     "0|MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|ok|bound|uses 0",
+     "1|MechanicActionBarSlotMemorizedSpell|9e1ad5d6f87d19e4d8883d63a6e35568|ok|bound|uses 1",
+     "2|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ]
+   },
+   "flightActions": {
+    "recipient": {
+     "actions": [
+      "6|Fly command|Fly command: Fly"
+     ],
+     "count": 1,
+     "wingsHeld": []
+    },
+    "companion": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": [
+      "b00344e4b4134bb42a374ad8971392fd|AbilityWingsDraconicRed|on"
+     ]
+    },
+    "wizard": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    }
+   }
+  },
+  "trial.effectAfterLoad": [
+   "CallOfTheWild|FlyBuff|6a9f1450-fc6e-4299-8ad6-fe4765a7f536|5|291.39|True|False|True|True|-241073280"
+  ],
+  "trial.shown": "6|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:51 left.|False",
+  "trial.takeoff": "Flight Tester|TakeOff|taking off...",
+  "trial.land": "Flight Tester|Land|landing...",
   "trial.walk": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 586,

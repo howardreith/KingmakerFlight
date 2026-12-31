@@ -82,8 +82,9 @@
  "record": null,
  "transfer": {
   "trial.writer": "",
+  "trial.harness": "ce6f359b596550506d64f9dfdb73e03f04816bfbf5a705fff9173c6b48439f7f",
+  "trial.firstFrame": 379,
   "trial.inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
-  "trial.countedHash": "257d1e1cd7e5c03453975e66663eee6c95931f6cf6a36ea7ffe3d19d8a43c7bd",
   "trial.loadFrame": 379,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -159,6 +160,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "257d1e1cd7e5c03453975e66663eee6c95931f6cf6a36ea7ffe3d19d8a43c7bd",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 470,
@@ -196,12 +198,19 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.archive": {
-   "file": "Manual_2_FLIGHT_S12.zks",
-   "sha256": "621141445f71369873ed7ce1f17ce555bab58b585ae531377877ce9c8ae87151",
-   "bytes": 786965,
-   "problem": null,
-   "frame": 605
+  "trial.barSetup": {
+   "placedByGame": false,
+   "placedByHarnessAt": 6
+  },
+  "trial.takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
   },
   "trial.before": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -235,43 +244,6 @@
     0
    ],
    "pose": "posed frames=36; enabled=True; appliedFrame=541; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
-   "hint": "Click to land from 2.5 m. Free out of combat.",
-   "ok": true,
-   "moving": false,
-   "groundedWalking": false
-  },
-  "trial.after": {
-   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-   "frame": 605,
-   "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.25,
-   "y": 3.90839767,
-   "z": 10.75,
-   "view": [
-    20.25,
-    3.9084,
-    10.75
-   ],
-   "carrier": 2.50000024,
-   "support": 1.40839732,
-   "scene": "JamandisMansionThroneroom_Static",
-   "surface": "cover_03",
-   "active": "BuffWingsDraconicRed",
-   "source": "BuffWingsDraconicRed#1",
-   "mass": null,
-   "heightBits": 1075838976,
-   "owned": 2.5,
-   "serial": 1,
-   "orders": 0,
-   "checks": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "pose": "posed frames=99; enabled=True; appliedFrame=604; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": "Click to land from 2.5 m. Free out of combat.",
    "ok": true,
    "moving": false,
@@ -313,6 +285,54 @@
    "ok": true,
    "moving": false,
    "groundedWalking": false
+  },
+  "trial.requestFrame": 542,
+  "trial.callbackFrame": 549,
+  "trial.after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 605,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=99; enabled=True; appliedFrame=604; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 2.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.frames": 7,
+  "trial.settled": true,
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S12.zks",
+   "sha256": "621141445f71369873ed7ce1f17ce555bab58b585ae531377877ce9c8ae87151",
+   "bytes": 786965,
+   "problem": null,
+   "frame": 605
   },
   "trial.requests": 1,
   "trial.prepared": 1,

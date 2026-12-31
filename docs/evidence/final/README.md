@@ -148,6 +148,8 @@ the failed runs are kept and counted in the [attempt ledger](LEDGER.md).
 | `final-r3a` | `67ed4c9b` | `8adb27a0…` | 2: `final-confirm-open` with the held-press cells, both stacks | the held empty cells fail on the round-2 product (the old result); the Stop cells pass |
 | `final-r3b` | `e1ee6e88` | `f582c0f5…` | 4: `final-confirm-open` and `final-lock-open`, both stacks | all pass |
 | `final-k3e` | `e1ee6e88` | `f582c0f5…` | 8: the three practices (world, combat, cold Fly writer and practice) on both stacks, the practice source | all pass |
+| `final-r4` | `2436054c` (the frozen product; the harness adds the sharp-turn price check) | `f582c0f5…` | 93: every journey of the coverage table but the eight in `final-r4b`, both stacks, each save chain writer → reader | 77 pass; every failure repeats a retained failure (none new); the price check and every save chain pass on both stacks |
+| `final-r4b` | `2436054c` | `f582c0f5…` | 16: the throne crossing, the Fly-boundary approaches, the owner's walk, the S18 formation, the indoor room, the controller passage, falling and the lifecycle, both stacks | falling passes on both; the indoor arch turn passes on Call of the Wild (an intermittent: it failed in every earlier FINAL run); every failure repeats a retained failure; the knock-out record repeats round 2's |
 
 **The no-result launch** `20261231T003209Z-s21-interrupt-open` (Flight alone, `final-k2`) has its own transaction in
 [RECEIPTS.md](RECEIPTS.md#the-no-result-launch-20261231t003209z-s21-interrupt-open). The game copy's `steam_api64` plugin failed to
@@ -159,28 +161,29 @@ per-stack record is not in this repository's FINAL records, the sprint's own evi
 
 ## Performance (R1-F9)
 
-From `s17-cost-open` in `final-r2b` (`abe095b9`, the round-2 product): Flight alone `20261231T092656Z`, Call of the Wild `092858Z`.
-Each window is 10 s of real time on the lab machine's software-rendered game copy, so the game's own frame time (about 47–49 ms) is
+From `s17-cost-open` in `final-r4` (`2436054c`, the frozen product, DLL `f582c0f5…`): Flight alone `20261231T171849Z`, Call of the
+Wild `172052Z`. The round-2 product's runs (`final-r2b` `092656Z`, `092858Z`) were within 0.025 ms per frame of these in every
+window. Each window is 10 s of real time on the lab machine's software-rendered game copy, so the game's own frame time (about 46–49 ms) is
 the lab's, not a player's. Flight's own cost is its systems' measured time per frame and the bytes they allocate; "heap" is the
 managed heap's change over the window, the whole game's, not Flight's.
 
 | Window | Frames (sampled) | Game frame mean / p95 (ms) | Gen-0 collections | Heap change (MB) | Flight ms per frame | Flight bytes per frame | Largest systems (ms per frame) |
 |---|---|---|---|---|---|---|---|
-| Grounded idle | 208 / 204 | 48.1 / 60.0 · 49.3 / 57.9 | 0 · 0 | 1.9 · 2.0 | 0.091 · 0.090 | 1411 · 1199 | readout 0.03, orders 0.025, action bars 0.014 |
-| Hovering idle at 2 m | 211 / 212 | 47.6 / 59.5 · 47.3 / 58.2 | 0 · 1 | 33.1 · −5.9 | 0.178 · 0.188 | 19 · 327 | readout 0.094–0.103, controller 0.041 |
-| Flying (12 m legs, destinations on) | 206 (200) / 214 (206) | 48.6 / 59.4 · 47.1 / 57.8 | 0 · 0 | 35.5 · 37.1 | 0.387 · 0.385 | 2157 · 1505 | orders 0.20, readout 0.11, controller 0.044 |
-| Idle with Flight disabled (mod switch) | 202 / 216 | 49.5 / 61.8 · 46.5 / 58.7 | 0 · 0 | 0.9 · 1.5 | 0.010 · 0.009 | 223 · 228 | controller only, 0.010 |
+| Grounded idle | 204 / 217 | 49.2 / 58.8 · 46.2 / 56.9 | 0 · 0 | 0.5 · 2.4 | 0.091 · 0.091 | 0 · 1315 | readout 0.030, orders 0.025, action bars 0.015 |
+| Hovering idle at 2 m | 206 / 207 | 48.6 / 59.6 · 48.4 / 60.0 | 1 · 1 | −0.7 · −34.6 | 0.185 · 0.185 | 435 · 1103 | readout 0.101, controller 0.042 |
+| Flying (12 m legs, destinations on) | 212 (204) / 219 (211) | 47.4 / 59.3 · 45.9 / 57.3 | 0 · 0 | 36.0 · 36.6 | 0.388 · 0.408 | 1404 · 707 | orders 0.20, readout 0.11, controller 0.043 |
+| Idle with Flight disabled (mod switch) | 204 / 211 | 49.1 / 59.5 · 47.5 / 59.5 | 0 · 0 | 0.9 · 1.4 | 0.009 · 0.009 | 201 · 272 | controller only, 0.009 |
 
 (Each cell: Flight alone · Call of the Wild.)
 
 - **Flying work.** Two orders in each window, the first flown to its 12 m end and the second under way when the window closed:
-  21.5 m and 22.3 m flown, one route request per order, no preview requests.
+  22.1 m and 22.8 m flown, one route request per order, no preview requests.
 - **Hovering idle.** No route or preview asked for again, and the readout built nothing again while its text was unchanged.
-- **The quote's own cost** (the pointer resting 3 s over a destination, quoting every frame): 63 and 64 quotes, 0.043 and 0.062 ms
+- **The quote's own cost** (the pointer resting 3 s over a destination, quoting every frame): 64 and 63 quotes, 0.049 and 0.059 ms
   each.
 - **After disabling: what was measured.** Flight inactive, nothing owned, no route or preview asked for during the 10 s window. The
   frame-cost probe times only the calls inside its markers; while disabled, the only marked call left is the host's `Tick`
-  ("controller", 0.010 ms and about 225 bytes per frame). The rest of `FlightHost.Update` runs outside that marker and was not timed:
+  ("controller", 0.009 ms and about 200–270 bytes per frame). The rest of `FlightHost.Update` runs outside that marker and was not timed:
   the save timeout check, closing the gamepad flight mode, retrying Wings rollbacks and hiding the panel.
 - **After disabling: what stays installed, not measured.** Disabling stops accepting flight and releases every flyer; it does not
   unhook Flight from the game (that happens only when the mod is unloaded, `FlightApi.Shutdown`). Remaining while disabled:
@@ -191,10 +194,15 @@ managed heap's change over the window, the whole game's, not Flight's.
   | `WingHits` (a global damage handler) | queues a wing-hit check | only for a flyer the pilot covers that Flight still holds in the air, so nothing once all are released |
   | `FlightTravel`, `FlightPilot` (turn start and end) | begin a turn's travel record; end a lockout of a landed flyer with its turn; note the acting unit's command list | travel only with the pilot on; the lockout and list notes run on every turn start or end |
   | `FlightHost`, `FlightPoseReset`, `HoverPoseHost` (per-frame components) | the host's update (above); restoring and applying hover poses | the pose components iterate the rigs and owned flyers, empty once all are released |
+  | `AreaWatcher` (`Main.cs`: scene, party-combat and turn-based-mode events; subscribed at the first enable, removed only at unload) | on combat start or a mode change, Flight's landing rules; on an area's unload, `FlightApi.OnAreaBeginUnloading` resets the turn, travel and pilot records, cancels aim, action-bar, descent and gamepad work and releases every flyer; on an area's load, the save-resume step | no Active check of its own: the unload cleanup and its diagnostics run while disabled too (with nothing owned they release nothing) |
+  | `FlyDescent`'s buff listener (`FlyDescent.Subscribe`, installed when the mod loads, removed at unload) | classifies a removed Fly buff and may start a spell's end-of-flight descent | its removal callback returns when Flight is inactive |
   | The game hooks (Harmony patches) | each hook runs on its game call | most return at once when Flight is inactive; they were not inventoried one by one here |
 
-  The disabled window saw no damage and no turn change, so these event paths did no work there; their cost when they fire is not
-  measured.
+  The disabled window saw no damage, no turn change, no combat or mode change and no area change, so these event paths did no work
+  there; their cost when they fire is not measured.
+- **Owned flyers and pending releases.** In the measured window Flight owned nobody (`disabledOwned` 0) and had no release pending:
+  the flyer had landed before the switch. A disable with a flyer still in the air returns its pending releases (logged "release(s)
+  pending") and the host keeps finishing them on later frames, outside the controller marker; that case was not measured here.
 - **Earlier flying figures withdrawn.** Every flying window before this block (S17 through `final-r2`) gave the next order on the
   frame after a click, before its route was answered, so the flyer was redirected about every 0.3 s (18–20 orders, about 6.5 m).
   Those windows measured repeated re-ordering, not flight. The harness now counts an order as flying while its commit is pending and
@@ -216,7 +224,10 @@ managed heap's change over the window, the whole game's, not Flight's.
 ## Not delivered
 
 - **Never observed:** real controller delivery, owner input on any cell, Overland Flight across a save and load, and a flyer
-  knocked out or killed in the air.
+  killed in the air.
+- **Observed, not judged:** a flyer knocked out in real-time combat stayed held in the air by Flight 4.5 s after the hit and was
+  not revived within 6 s after its damage was cleared (`s17-lifecycle` `083142Z`, `083450Z`; its cell's prerequisite failed). Flight
+  has no rule for an unconscious flyer; the account and the next probe are in the playtest page's coverage notes.
 - **Not given:** owner approval of any draft, and any release, tag or installation.
 - **The charter's party bar is not met:** formation cells fail on both stacks.
 - **Lab-only:** the S27 research and the S28 lab pilot.

@@ -1,0 +1,142 @@
+{
+ "run": "20261231T185304Z-s17-pad-passage",
+ "scenario": "s17-pad-passage",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "2436054c45ab1b7c420dd0cf0a02b5afd26dac35",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: pad passage: a controller order beside the low doorway into the back room is carried as the mouse's pictured course (one order, through the doorway, the course done, within a metre, no clearance refusal)",
+   "required check missing: pad passage:",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pad passage setup: the game's gamepad mode in the tavern, a Wings flyer at 0.5 m beside the low doorway, destination controls on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pad passage: a controller order beside the low doorway into the back room is carried as the mouse's pictured course (one order, through the doorway, the course done, within a metre, no clearance refusal)",
+   "passed": false,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "injected Rewired stick and button reads; the game's own cursor and ground hit",
+  "buttonInjection": null,
+  "id": "TV5",
+  "loaded": true,
+  "enterPoint": "CapitalTavern_Indoor_Enter",
+  "area": "CapitalTavern_Indoor",
+  "states": [
+   {
+    "t": 12.3,
+    "area": "CapitalTavern_Indoor",
+    "mode": "Default",
+    "dialog": null,
+    "paused": false
+   }
+  ],
+  "mode": "Pause",
+  "linkedBefore": true,
+  "tries": [
+   "0.8: there is not enough clearance for the flyer",
+   "1.2: there is not enough clearance for the flyer",
+   "1.6: ok"
+  ],
+  "fromDoorway": 1.6,
+  "gamepad": true,
+  "opened": true,
+  "steer": {
+   "signs": [
+    1.0,
+    1.0
+   ],
+   "cursorStart": "(800.0, 450.0)",
+   "frames": 400,
+   "closest": 0.8901242,
+   "cursorEnd": "(454.6, 587.3)"
+  },
+  "aimGround": [
+   -18.06985,
+   -1.692772e-05,
+   -11.1517658
+  ],
+  "aimToPoint": 0.8901242,
+  "aimInBackRoom": true,
+  "drawnLabel": "0.0 m · free out of combat\nFlight Tester lands before the low passage and walks through.",
+  "drawnAllowed": true,
+  "labPoint": [
+   -17.8,
+   -1.692772e-05,
+   -12.0
+  ],
+  "cursorAtConfirm": "(454.6, 587.3)",
+  "cursorGround": [
+   -18.0690346,
+   -1.692772e-05,
+   -11.1542759
+  ],
+  "cursorToPoint": 0.887484848,
+  "cursorToAim": 0.002639484,
+  "cursorInBackRoom": true,
+  "messages": [
+   "Flight Tester: following the planned course. Flight Tester lands before the low passage and walks through.",
+   "Flight Tester: walked through the passage and arrived."
+  ],
+  "pathSamples": 104,
+  "crossingLateral": 1.64815068,
+  "crossedLine": true,
+  "underLowLintel": false,
+  "lowestOverhead": -1.0,
+  "throughDoorway": false,
+  "lowestOnTheWay": 0.0,
+  "committed": 1,
+  "moves": 2,
+  "message": "Flight Tester: walked through the passage and arrived.",
+  "stage": "done",
+  "passage": "from 0.50 to 0.50 over 8.18 m: unchanged; lowest 1.10 at 2.37 m; 112 samples;  | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m",
+  "rest": 0.00825080648,
+  "restFromLabPoint": 0.8979053,
+  "restFromCursor": 0.0107704131,
+  "moved": 7.3833456,
+  "height": null
+ }
+}

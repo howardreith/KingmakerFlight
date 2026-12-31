@@ -1,0 +1,1144 @@
+{
+ "run": "20261231T175747Z-s12-slots",
+ "scenario": "s12-slots",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "2436054c45ab1b7c420dd0cf0a02b5afd26dac35",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: land A",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: create B",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: revisit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: revisit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: overwrite 1",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: revisit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: movingExit armed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: movingExit refused",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: movingExit ready",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: revisit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: movingExit recovery",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: pendingExit armed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: pendingExit refused",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: pendingExit ready",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: revisit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: pendingExit recovery",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: land B",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: overwrite 2",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: revisit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: revisit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: alternating slots",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null,
+ "transfer": {
+  "writer": "20261231T175641Z-s12-indoor-write",
+  "transfer_sha256": "96405b97fdff6224c264449c389474dfa5ca6b34513185c14969a4c8269f39c1",
+  "producerStart": "2026-12-31T17:56:48.6569452Z",
+  "saved": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 547,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=37; enabled=True; appliedFrame=546; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 2.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "savedAfter": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 611,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=101; enabled=True; appliedFrame=610; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 2.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 547,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.writer": "20261231T175641Z-s12-indoor-write",
+  "trial.harness": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+  "trial.firstFrame": 377,
+  "trial.inputSha256": "96405b97fdff6224c264449c389474dfa5ca6b34513185c14969a4c8269f39c1",
+  "trial.loadFrame": 377,
+  "trial.first": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 461,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=30; enabled=True; appliedFrame=460; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 2.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.companion": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 461,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.countedHash": "08ac1bb0dd9251ffc71fb96a71e376f210196b7e3eafaf7372aed0d0ae0ef7b3",
+  "trial.idle": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 471,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=40; enabled=True; appliedFrame=470; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 2.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.cycles": [
+   {
+    "write": 0,
+    "height": 0.0,
+    "file": {
+     "file": "Manual_2_FLIGHT_S12_PAIR.zks",
+     "sha256": "de641d38ea014cdaceb5723d5e176c7c69189c71e9a8407fc760333faa712850",
+     "bytes": 787179,
+     "problem": null,
+     "frame": 540
+    }
+   },
+   {
+    "read": "Manual_2_FLIGHT_S12_PAIR.zks",
+    "first": {
+     "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "frame": 594,
+     "area": "0a89ba823d7eab045949d98cf22dcd2c",
+     "x": 20.25,
+     "y": 1.40839732,
+     "z": 10.75,
+     "view": [
+      20.25,
+      1.4084,
+      10.75
+     ],
+     "carrier": 0.0,
+     "support": 1.40839732,
+     "scene": "JamandisMansionThroneroom_Static",
+     "surface": "cover_03",
+     "active": "BuffWingsDraconicRed",
+     "source": null,
+     "mass": null,
+     "heightBits": null,
+     "owned": null,
+     "serial": -1,
+     "orders": 0,
+     "checks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pose": "not posed",
+     "hint": "Click to take off to 0.5 m. Free out of combat.",
+     "ok": true,
+     "moving": false,
+     "groundedWalking": false
+    }
+   },
+   {
+    "read": "Manual_1_FLIGHT_TRANSFER.zks",
+    "first": {
+     "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "frame": 663,
+     "area": "0a89ba823d7eab045949d98cf22dcd2c",
+     "x": 20.25,
+     "y": 3.90839767,
+     "z": 10.75,
+     "view": [
+      20.25,
+      3.9084,
+      10.75
+     ],
+     "carrier": 2.50000024,
+     "support": 1.40839732,
+     "scene": "JamandisMansionThroneroom_Static",
+     "surface": "cover_03",
+     "active": "BuffWingsDraconicRed",
+     "source": "BuffWingsDraconicRed#2",
+     "mass": null,
+     "heightBits": 1075838976,
+     "owned": 2.5,
+     "serial": 2,
+     "orders": 0,
+     "checks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pose": "posed frames=23; enabled=True; appliedFrame=662; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+     "hint": "Click to land from 2.5 m. Free out of combat.",
+     "ok": true,
+     "moving": false,
+     "groundedWalking": false
+    }
+   },
+   {
+    "write": 1,
+    "height": 2.5,
+    "file": {
+     "file": "Manual_2_FLIGHT_S12_PAIR.zks",
+     "sha256": "f57f06402a69c4d6d61ab44f8bdcccc31230407084f67fa273195a8d7f27fb47",
+     "bytes": 781876,
+     "problem": null,
+     "frame": 744
+    }
+   },
+   {
+    "read": "Manual_2_FLIGHT_S12_PAIR.zks",
+    "first": {
+     "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "frame": 798,
+     "area": "0a89ba823d7eab045949d98cf22dcd2c",
+     "x": 20.25,
+     "y": 3.90839767,
+     "z": 10.75,
+     "view": [
+      20.25,
+      3.9084,
+      10.75
+     ],
+     "carrier": 2.50000024,
+     "support": 1.40839732,
+     "scene": "JamandisMansionThroneroom_Static",
+     "surface": "cover_03",
+     "active": "BuffWingsDraconicRed",
+     "source": "BuffWingsDraconicRed#3",
+     "mass": null,
+     "heightBits": 1075838976,
+     "owned": 2.5,
+     "serial": 3,
+     "orders": 0,
+     "checks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pose": "posed frames=23; enabled=True; appliedFrame=797; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+     "hint": "Click to land from 2.5 m. Free out of combat.",
+     "ok": true,
+     "moving": false,
+     "groundedWalking": false
+    }
+   },
+   {
+    "read": "Manual_2_FLIGHT_S12_PAIR.zks",
+    "first": {
+     "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "frame": 1023,
+     "area": "0a89ba823d7eab045949d98cf22dcd2c",
+     "x": 20.25,
+     "y": 3.90839767,
+     "z": 10.75,
+     "view": [
+      20.25,
+      3.9084,
+      10.75
+     ],
+     "carrier": 2.50000024,
+     "support": 1.40839732,
+     "scene": "JamandisMansionThroneroom_Static",
+     "surface": "cover_03",
+     "active": "BuffWingsDraconicRed",
+     "source": "BuffWingsDraconicRed#4",
+     "mass": null,
+     "heightBits": 1075838976,
+     "owned": 2.5,
+     "serial": 4,
+     "orders": 0,
+     "checks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pose": "posed frames=30; enabled=True; appliedFrame=1022; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+     "hint": "Click to land from 2.5 m. Free out of combat.",
+     "ok": true,
+     "moving": false,
+     "groundedWalking": false
+    }
+   },
+   {
+    "read": "Manual_2_FLIGHT_S12_PAIR.zks",
+    "first": {
+     "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "frame": 1243,
+     "area": "0a89ba823d7eab045949d98cf22dcd2c",
+     "x": 20.25,
+     "y": 3.90839767,
+     "z": 10.75,
+     "view": [
+      20.25,
+      3.9084,
+      10.75
+     ],
+     "carrier": 2.50000024,
+     "support": 1.40839732,
+     "scene": "JamandisMansionThroneroom_Static",
+     "surface": "cover_03",
+     "active": "BuffWingsDraconicRed",
+     "source": "BuffWingsDraconicRed#5",
+     "mass": null,
+     "heightBits": 1075838976,
+     "owned": 2.5,
+     "serial": 5,
+     "orders": 0,
+     "checks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pose": "posed frames=31; enabled=True; appliedFrame=1242; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+     "hint": "Click to land from 2.5 m. Free out of combat.",
+     "ok": true,
+     "moving": false,
+     "groundedWalking": false
+    }
+   },
+   {
+    "write": 2,
+    "height": 0.0,
+    "file": {
+     "file": "Manual_2_FLIGHT_S12_PAIR.zks",
+     "sha256": "3d16d18316b34169952c97c9945c5411648ee8a6a446a2e5f91eb33aee508a86",
+     "bytes": 787407,
+     "problem": null,
+     "frame": 1322
+    }
+   },
+   {
+    "read": "Manual_2_FLIGHT_S12_PAIR.zks",
+    "first": {
+     "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "frame": 1376,
+     "area": "0a89ba823d7eab045949d98cf22dcd2c",
+     "x": 20.25,
+     "y": 1.40839732,
+     "z": 10.75,
+     "view": [
+      20.25,
+      1.4084,
+      10.75
+     ],
+     "carrier": 0.0,
+     "support": 1.40839732,
+     "scene": "JamandisMansionThroneroom_Static",
+     "surface": "cover_03",
+     "active": "BuffWingsDraconicRed",
+     "source": null,
+     "mass": null,
+     "heightBits": null,
+     "owned": null,
+     "serial": -1,
+     "orders": 0,
+     "checks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pose": "not posed",
+     "hint": "Click to take off to 0.5 m. Free out of combat.",
+     "ok": true,
+     "moving": false,
+     "groundedWalking": false
+    }
+   },
+   {
+    "read": "Manual_1_FLIGHT_TRANSFER.zks",
+    "first": {
+     "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "frame": 1445,
+     "area": "0a89ba823d7eab045949d98cf22dcd2c",
+     "x": 20.25,
+     "y": 3.90839767,
+     "z": 10.75,
+     "view": [
+      20.25,
+      3.9084,
+      10.75
+     ],
+     "carrier": 2.50000024,
+     "support": 1.40839732,
+     "scene": "JamandisMansionThroneroom_Static",
+     "surface": "cover_03",
+     "active": "BuffWingsDraconicRed",
+     "source": "BuffWingsDraconicRed#6",
+     "mass": null,
+     "heightBits": 1075838976,
+     "owned": 2.5,
+     "serial": 6,
+     "orders": 0,
+     "checks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pose": "posed frames=23; enabled=True; appliedFrame=1444; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+     "hint": "Click to land from 2.5 m. Free out of combat.",
+     "ok": true,
+     "moving": false,
+     "groundedWalking": false
+    }
+   }
+  ],
+  "trial.before": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1269,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.40839732,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.4084,
+    10.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 1269,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.requestFrame": 1269,
+  "trial.after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1322,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.40839732,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.4084,
+    10.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.frames": 5,
+  "trial.settled": true,
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S12_PAIR.zks",
+   "sha256": "a57b91b4778cb4134b3c1baafc1de455a488131df5da2fc75a5f5f4d5ecce258",
+   "bytes": 787407,
+   "problem": null,
+   "frame": 1322
+  },
+  "trial.movingExit": {
+   "prior": "3efa91cc16515e12efcd2e1b0881a1a1fc392789c88a8f4dd2f04a6502ec9103",
+   "start": {
+    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "frame": 818,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 3.90839767,
+    "z": 10.75,
+    "view": [
+     20.25,
+     3.9084,
+     10.75
+    ],
+    "carrier": 2.50000024,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": "BuffWingsDraconicRed",
+    "source": "BuffWingsDraconicRed#3",
+    "mass": null,
+    "heightBits": 1075838976,
+    "owned": 2.5,
+    "serial": 3,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=43; enabled=True; appliedFrame=817; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": "Click to land from 2.5 m. Free out of combat.",
+    "ok": true,
+    "moving": false,
+    "groundedWalking": false
+   },
+   "enabled": true,
+   "pending": 0,
+   "carrier": 2.50000024,
+   "y": 3.90839767,
+   "moving": true,
+   "allowed": true,
+   "frame": 819,
+   "obstructions": 0,
+   "message": "Flight could not autosave. Stop and land before saving.",
+   "observed": 1,
+   "prepared": 2,
+   "after": "3efa91cc16515e12efcd2e1b0881a1a1fc392789c88a8f4dd2f04a6502ec9103",
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "endFrame": 927,
+   "remaining": 0,
+   "ground": {
+    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "frame": 927,
+    "area": "7d72372ade2f14448a3fec6d61e06bd8",
+    "x": 4.32353926,
+    "y": 1.05600965,
+    "z": -33.38632,
+    "view": [
+     4.3235,
+     1.056,
+     -33.3863
+    ],
+    "carrier": 0.0,
+    "support": 1.05600965,
+    "scene": "ThornRiverCamp_Static",
+    "surface": "torn_river_camp_chunk4_1_0",
+    "active": "BuffWingsDraconicRed",
+    "source": null,
+    "mass": null,
+    "heightBits": null,
+    "owned": null,
+    "serial": -1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "not posed",
+    "hint": "Click to take off to 0.5 m. Free out of combat.",
+    "ok": true,
+    "moving": false,
+    "groundedWalking": false
+   },
+   "reloaded": {
+    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "frame": 1043,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 3.90839767,
+    "z": 10.75,
+    "view": [
+     20.25,
+     3.9084,
+     10.75
+    ],
+    "carrier": 2.50000024,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": "BuffWingsDraconicRed",
+    "source": "BuffWingsDraconicRed#4",
+    "mass": null,
+    "heightBits": 1075838976,
+    "owned": 2.5,
+    "serial": 4,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=50; enabled=True; appliedFrame=1042; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": "Click to land from 2.5 m. Free out of combat.",
+    "ok": true,
+    "moving": false,
+    "groundedWalking": false
+   }
+  },
+  "trial.pendingExit": {
+   "prior": "4d49bbdff46aa1824f44264604fddfc4217ca9985b13b18f931ffb2e2ebe5301",
+   "start": {
+    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "frame": 1043,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 3.90839767,
+    "z": 10.75,
+    "view": [
+     20.25,
+     3.9084,
+     10.75
+    ],
+    "carrier": 2.50000024,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": "BuffWingsDraconicRed",
+    "source": "BuffWingsDraconicRed#4",
+    "mass": null,
+    "heightBits": 1075838976,
+    "owned": 2.5,
+    "serial": 4,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=50; enabled=True; appliedFrame=1042; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": "Click to land from 2.5 m. Free out of combat.",
+    "ok": true,
+    "moving": false,
+    "groundedWalking": false
+   },
+   "enabled": false,
+   "pending": 1,
+   "carrier": 0.0,
+   "y": 3.90839767,
+   "moving": false,
+   "allowed": true,
+   "frame": 1043,
+   "obstructions": 1,
+   "message": "Flight could not autosave. Stop and land before saving.",
+   "observed": 2,
+   "prepared": 2,
+   "after": "4d49bbdff46aa1824f44264604fddfc4217ca9985b13b18f931ffb2e2ebe5301",
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "endFrame": 1145,
+   "remaining": 0,
+   "ground": {
+    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "frame": 1145,
+    "area": "7d72372ade2f14448a3fec6d61e06bd8",
+    "x": 4.32353926,
+    "y": 1.05600965,
+    "z": -33.38632,
+    "view": [
+     4.3235,
+     1.056,
+     -33.3863
+    ],
+    "carrier": 0.0,
+    "support": 1.05600965,
+    "scene": "ThornRiverCamp_Static",
+    "surface": "torn_river_camp_chunk4_1_0",
+    "active": "BuffWingsDraconicRed",
+    "source": null,
+    "mass": null,
+    "heightBits": null,
+    "owned": null,
+    "serial": -1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "not posed",
+    "hint": null,
+    "ok": true,
+    "moving": false,
+    "groundedWalking": false
+   },
+   "reloaded": {
+    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "frame": 1263,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 3.90839767,
+    "z": 10.75,
+    "view": [
+     20.25,
+     3.9084,
+     10.75
+    ],
+    "carrier": 2.50000024,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": "BuffWingsDraconicRed",
+    "source": "BuffWingsDraconicRed#5",
+    "mass": null,
+    "heightBits": 1075838976,
+    "owned": 2.5,
+    "serial": 5,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=51; enabled=True; appliedFrame=1262; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": "Click to land from 2.5 m. Free out of combat.",
+    "ok": true,
+    "moving": false,
+    "groundedWalking": false
+   }
+  },
+  "trial.callbackFrame": 1273,
+  "trial.requests": 3,
+  "trial.prepared": 3,
+  "trial.denied": 0
+ }
+}

@@ -102,8 +102,9 @@
  "record": null,
  "transfer": {
   "trial.writer": "",
+  "trial.harness": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+  "trial.firstFrame": 384,
   "trial.inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
-  "trial.countedHash": "cf89ded9c352380b5b9fc59cdd40bf4ebbe8b8ac2cd6bb42ddccdb49e8360ca7",
   "trial.loadFrame": 384,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -179,43 +180,7 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.third": {
-   "unit": "ce18f0fe-8386-4f6c-a8bb-b3f5f66a4a9a",
-   "frame": 818,
-   "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 18.75,
-   "y": 1.4084,
-   "z": 9.75,
-   "view": [
-    18.75,
-    1.4084,
-    9.75
-   ],
-   "carrier": 0.0,
-   "support": 1.40839732,
-   "scene": "JamandisMansionThroneroom_Static",
-   "surface": "cover_03",
-   "active": null,
-   "source": null,
-   "mass": null,
-   "heightBits": null,
-   "owned": null,
-   "serial": -1,
-   "orders": 0,
-   "checks": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "pose": "not posed",
-   "hint": null,
-   "ok": true,
-   "moving": false,
-   "groundedWalking": false
-  },
+  "trial.countedHash": "cf89ded9c352380b5b9fc59cdd40bf4ebbe8b8ac2cd6bb42ddccdb49e8360ca7",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 474,
@@ -253,12 +218,93 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.archive": {
-   "file": "Manual_2_FLIGHT_S13_AIR.zks",
-   "sha256": "1a09ed8e980b7b52bff53e3ddb27946b4c26563ab20ea3f9f0a8745fe72bb4ec",
-   "bytes": 782480,
-   "problem": null,
-   "frame": 880
+  "trial.flyCast": {
+   "flySpell": "no other Fly; Flight's own Fly registered on MagusSpellList, WizardSpellList, ThassilonianAbjurationSpellList, ThassilonianConjurationSpellList, ThassilonianEvocationSpellList, ThassilonianNecromancySpellList, ThassilonianTransmutationSpellList, WizardTransmutationSpellList at level 3",
+   "recruit-wizard": {
+    "blueprint": "StartGameSorcererPregenUnit",
+    "name": "Baron",
+    "gender": "Male",
+    "inParty": true,
+    "view": true,
+    "armour": null
+   },
+   "unrelatedSpell": "9e1ad5d6f87d19e4d8883d63a6e35568",
+   "unrelatedName": "MageArmor",
+   "wizardLevels": [
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 1,
+     "classLevel": 1,
+     "flyChoices": [
+      "5c121d81ab314118ae6ef78c45a4fd1a"
+     ],
+     "thirdLevelRow": false,
+     "listLevel": 1,
+     "list": "WizardSpellList",
+     "offeredAtLevel3": false,
+     "level3Choices": 21,
+     "level5Choices": 29,
+     "fifthLevelRow": false,
+     "selected": true
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 2,
+     "classLevel": 2
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 3,
+     "classLevel": 3
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 4,
+     "classLevel": 4
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 5,
+     "classLevel": 5,
+     "flyChoices": [
+      "5c121d81ab314118ae6ef78c45a4fd1a"
+     ],
+     "thirdLevelRow": true,
+     "listLevel": 3,
+     "list": "WizardSpellList",
+     "offeredAtLevel3": true,
+     "level3Choices": 21,
+     "level5Choices": 29,
+     "fifthLevelRow": false,
+     "selected": true
+    }
+   ],
+   "unrelatedCast": "Success",
+   "cast": {
+    "result": "Success",
+    "effects": [
+     "Flight|KingmakerFlightFlyBuff|ce18f0fe-8386-4f6c-a8bb-b3f5f66a4a9a|5|299.164|True|False|True|True|171400064"
+    ],
+    "slotsLeft": 0
+   },
+   "wizardSlotsLeft": 0
+  },
+  "trial.wizardAt": [
+   18.75,
+   1.4084,
+   9.75
+  ],
+  "trial.takeoff": "Flight Tester|TakeOff|taking off...",
+  "trial.clip": {
+   "file": "clips/s13-demo-cast-and-takeoff.gif",
+   "frames": 59,
+   "bytes": 2046439,
+   "failure": null
   },
   "trial.before": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -292,43 +338,6 @@
     0
    ],
    "pose": "posed frames=74; enabled=True; appliedFrame=817; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
-   "hint": null,
-   "ok": true,
-   "moving": false,
-   "groundedWalking": false
-  },
-  "trial.after": {
-   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
-   "frame": 880,
-   "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.25,
-   "y": 3.90839767,
-   "z": 10.75,
-   "view": [
-    20.25,
-    3.9084,
-    10.75
-   ],
-   "carrier": 2.50000024,
-   "support": 1.40839732,
-   "scene": "JamandisMansionThroneroom_Static",
-   "surface": "cover_03",
-   "active": "KingmakerFlightFlyBuff",
-   "source": "KingmakerFlightFlyBuff#2",
-   "mass": null,
-   "heightBits": 1075838976,
-   "owned": 2.5,
-   "serial": 2,
-   "orders": 0,
-   "checks": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "pose": "posed frames=136; enabled=True; appliedFrame=879; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": null,
    "ok": true,
    "moving": false,
@@ -371,6 +380,252 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.third": {
+   "unit": "ce18f0fe-8386-4f6c-a8bb-b3f5f66a4a9a",
+   "frame": 818,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 18.75,
+   "y": 1.4084,
+   "z": 9.75,
+   "view": [
+    18.75,
+    1.4084,
+    9.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.liveAtSave": {
+   "gameTime": "12:00:43.4510000",
+   "effects": [
+    {
+     "caster": "ce18f0fe-8386-4f6c-a8bb-b3f5f66a4a9a",
+     "casterLevel": 5,
+     "endTime": "12:05:39.1300000",
+     "secondsLeft": 295.679,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "ce18f0fe-8386-4f6c-a8bb-b3f5f66a4a9a",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "trial.unrelatedAtSave": {
+   "ids": {
+    "recipient": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "companion": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "wizard": "ce18f0fe-8386-4f6c-a8bb-b3f5f66a4a9a"
+   },
+   "party": [
+    "recipient",
+    "companion",
+    "wizard"
+   ],
+   "spells": {
+    "recipient": [],
+    "companion": [],
+    "wizard": [
+     "WizardSpellbook|0|0c852a2405dd9f14a8bbcfaf245ff823",
+     "WizardSpellbook|0|55f14bc84d7c85446b07a1b5dd6b2b4c",
+     "WizardSpellbook|0|16e23c7a8ae53cc42a93066d19766404",
+     "WizardSpellbook|0|95f206566c5261c42aa5b3e7e0d1e36c",
+     "WizardSpellbook|0|9af2ab69df6538f4793b2f9c3cc85603",
+     "WizardSpellbook|0|7bc8e27cba24f0e43ae64ed201ad5785",
+     "WizardSpellbook|0|5bf3315ce1ed4d94e8805706820ef64d",
+     "WizardSpellbook|0|652739779aa05504a9ad5db1db6d02ae",
+     "WizardSpellbook|0|f0f8e5b9808f44e4eadd22b138131d52",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|available",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|spent"
+    ]
+   },
+   "toolbar": {
+    "recipient": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
+     "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|ok"
+    ],
+    "companion": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok"
+    ],
+    "wizard": [
+     "0|MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|ok|bound|uses 0",
+     "1|MechanicActionBarSlotMemorizedSpell|9e1ad5d6f87d19e4d8883d63a6e35568|ok|bound|uses 1",
+     "2|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|ok"
+    ]
+   },
+   "flightActions": {
+    "recipient": {
+     "actions": [
+      "3|Fly command|Fly command: Fly"
+     ],
+     "count": 1,
+     "wingsHeld": []
+    },
+    "companion": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": [
+      "b00344e4b4134bb42a374ad8971392fd|AbilityWingsDraconicRed|on"
+     ]
+    },
+    "wizard": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    }
+   }
+  },
+  "trial.requestFrame": 818,
+  "trial.callbackFrame": 824,
+  "trial.after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 880,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "KingmakerFlightFlyBuff",
+   "source": "KingmakerFlightFlyBuff#2",
+   "mass": null,
+   "heightBits": 1075838976,
+   "owned": 2.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=136; enabled=True; appliedFrame=879; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=2.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.frames": 6,
+  "trial.settled": true,
+  "trial.afterOther": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 880,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 2.910604,
+   "z": 17.625,
+   "view": [
+    19.625,
+    2.9106,
+    17.625
+   ],
+   "carrier": 1.50000012,
+   "support": 1.410604,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "mass": null,
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=376; enabled=True; appliedFrame=879; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.afterThird": {
+   "unit": "ce18f0fe-8386-4f6c-a8bb-b3f5f66a4a9a",
+   "frame": 880,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 18.75,
+   "y": 1.4084,
+   "z": 9.75,
+   "view": [
+    18.75,
+    1.4084,
+    9.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.archive": {
+   "file": "Manual_2_FLIGHT_S13_AIR.zks",
+   "sha256": "1a09ed8e980b7b52bff53e3ddb27946b4c26563ab20ea3f9f0a8745fe72bb4ec",
+   "bytes": 782480,
+   "problem": null,
+   "frame": 880
+  },
+  "trial.stateRule": "archive-v1",
+  "trial.dRound": 4,
   "trial.savedState": {
    "rule": "archive-v1",
    "gameTime": "12:00:43.4510000",

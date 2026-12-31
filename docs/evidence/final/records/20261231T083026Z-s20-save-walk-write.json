@@ -81,8 +81,9 @@
  "record": null,
  "transfer": {
   "trial.writer": "",
+  "trial.harness": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+  "trial.firstFrame": 372,
   "trial.inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
-  "trial.countedHash": "c5ed90a41adf1d189efd1db85488951c47394ee6e6c756da649761a41183d012",
   "trial.loadFrame": 372,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -158,6 +159,7 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.countedHash": "c5ed90a41adf1d189efd1db85488951c47394ee6e6c756da649761a41183d012",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 465,
@@ -195,6 +197,61 @@
    "moving": false,
    "groundedWalking": false
   },
+  "trial.site": {
+   "id": "TV5",
+   "loaded": true,
+   "enterPoint": "CapitalTavern_Indoor_Enter",
+   "area": "CapitalTavern_Indoor",
+   "states": [
+    {
+     "t": 12.0,
+     "area": "CapitalTavern_Indoor",
+     "mode": "Default",
+     "dialog": null,
+     "paused": false
+    }
+   ],
+   "mode": "Pause"
+  },
+  "trial.barSetup": {
+   "placedByGame": false,
+   "placedByHarnessAt": 6
+  },
+  "trial.takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "trial.walk": {
+   "start": [
+    -19.5,
+    0.0,
+    -3.3
+   ],
+   "target": [
+    -19.5,
+    0.0,
+    -8.5
+   ],
+   "height": 1.1,
+   "click": {},
+   "move": "UnitMoveTo#-597057024",
+   "player": true,
+   "landings": 1,
+   "descents": 0,
+   "decision": "Flight Tester 1.10 m over 6.02 m: Fly 0.00-6.02 m, 1.10->1.10 (there is not enough clearance for the flyer)",
+   "heldNow": "Flight Tester landing move UnitMoveTo#-597057024",
+   "sameMove": true,
+   "moving": true,
+   "owned": 0,
+   "toTarget": 5.12984276
+  },
+  "trial.savedHeight": 0.0,
   "trial.before": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 770,
@@ -268,31 +325,6 @@
    "ok": false,
    "moving": false,
    "groundedWalking": false
-  },
-  "trial.savedHeight": 0.0,
-  "trial.walk": {
-   "start": [
-    -19.5,
-    0.0,
-    -3.3
-   ],
-   "target": [
-    -19.5,
-    0.0,
-    -8.5
-   ],
-   "height": 1.1,
-   "click": {},
-   "move": "UnitMoveTo#-597057024",
-   "player": true,
-   "landings": 1,
-   "descents": 0,
-   "decision": "Flight Tester 1.10 m over 6.02 m: Fly 0.00-6.02 m, 1.10->1.10 (there is not enough clearance for the flyer)",
-   "heldNow": "Flight Tester landing move UnitMoveTo#-597057024",
-   "sameMove": true,
-   "moving": true,
-   "owned": 0,
-   "toTarget": 5.12984276
   }
  }
 }

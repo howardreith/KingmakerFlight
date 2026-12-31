@@ -196,8 +196,9 @@
    "groundedWalking": false
   },
   "trial.writer": "20261231T105517Z-s20-save-walk-write",
+  "trial.harness": "2f7c34f4c042960f491fdb4e74c5c4b04283ad32f7377768e87728926ea589e7",
+  "trial.firstFrame": 373,
   "trial.inputSha256": "ea46881f631275a1131f02ecba0387bfe7ceddf4124fe2cfb975bbb4720c4f45",
-  "trial.countedHash": "2232f6d4f8b744b90682783b9598fb3c4afaa43096416c93e6ad60d6ceb88d6c",
   "trial.loadFrame": 373,
   "trial.first": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
@@ -236,7 +237,7 @@
    "moving": false,
    "groundedWalking": false
   },
-  "trial.companionInParty": false,
+  "trial.countedHash": "2232f6d4f8b744b90682783b9598fb3c4afaa43096416c93e6ad60d6ceb88d6c",
   "trial.idle": {
    "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
    "frame": 476,
@@ -273,6 +274,92 @@
    "ok": true,
    "moving": false,
    "groundedWalking": false
+  },
+  "trial.partyAtLoad": [
+   "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946"
+  ],
+  "trial.companionInParty": false,
+  "trial.restored": {
+   "owned": null,
+   "ownedCount": 0,
+   "inCombat": false,
+   "legs": 0,
+   "moving": false,
+   "commands": [],
+   "heldNow": "",
+   "tracked": "none",
+   "orders": 0
+  },
+  "trial.still": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 538,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -19.4842434,
+   "y": 0.0260624588,
+   "z": -3.36798382,
+   "view": [
+    -19.4842,
+    0.0261,
+    -3.368
+   ],
+   "carrier": 0.0,
+   "support": 0.0260624364,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "cover_2_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.newMove": {
+   "from": [
+    -19.4842,
+    0.0261,
+    -3.368
+   ],
+   "to": [
+    -19.471,
+    0.0261,
+    -1.368
+   ],
+   "moved": 1.97728419,
+   "toTarget": 0.0231634825
+  },
+  "trial.takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "trial.land": {
+   "action": "land",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": 0.5,
+   "altitudeAfter": 0.5,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "land pending at 0.5 m"
   },
   "trial.requests": 0,
   "trial.prepared": 0,

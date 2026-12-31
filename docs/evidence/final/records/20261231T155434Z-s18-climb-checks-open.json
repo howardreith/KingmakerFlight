@@ -1,0 +1,793 @@
+{
+ "run": "20261231T155434Z-s18-climb-checks-open",
+ "scenario": "s18-climb-checks-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "2436054c45ab1b7c420dd0cf0a02b5afd26dac35",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "98bb643e05bf9599aec284808f37d78ef2487637c1ee1bb7f35564dab4ab3529",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "scenario status 'failed'"
+  ],
+  "not_shown": [
+   "climb checks controller: in real-time combat the controller's flight mode shows the planned climb's Fly check (DC 20) and its Confirm rolls it once and climbs not shown: the controller's input available, A its flight mode's character, and gamepad flight mode opened in real-time combat"
+  ],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks exploration: out of combat a climb key with the pilot on climbs at once, with no offer and no roll",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks setup: two airborne Wings flyers, the pilot on, destination controls off, Flight's die fixed, real-time combat against an acting enemy, Fly modifiers 0 to +8",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks realtime offer: the first climb key in real-time combat shows the DC 20 climb, its chance, what a failure does and how to confirm, and changes nothing (no roll, the same height, the old course still flying)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks stale offer: after walk A is replaced by walk B between the presses, the next press offers again (no roll, no climb) and walk B keeps walking",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks realtime success: a second press within 5 s rolls once (a 20) and makes one climb on game time (not at once)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks two selected: with both flyers selected the first press offers each its own climb and changes nothing; the second confirms each flyer's own offer once (two rolls) and both climb",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks panel: in real-time combat the flight panel's planned climb shows its Fly check (DC 20) and its confirmation rolls it once and climbs",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks controller: in real-time combat the controller's flight mode shows the planned climb's Fly check (DC 20) and its Confirm rolls it once and climbs",
+   "passed": false,
+   "notShown": "the controller's input available, A its flight mode's character, and gamepad flight mode opened in real-time combat"
+  },
+  {
+   "name": "climb checks realtime failure: with a 1 the climb is not made, one combat log line says so, and a further climb key is refused without a roll",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks lock to turn-based: after A failed a climb in real time, on its next turn-based turn the climb key and the aimed climb are refused with no roll, a descent is allowed, and after that turn ends the first retry (same flight) rolls once and climbs",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks second flyer: while A is locked out, B's climb key is offered and confirmed with one roll, and B climbs",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks lock to real time: after A failed a climb on its turn-based turn, in real time the climb key is refused with no roll, 8 s of pause count no round and keep the lock, and after A's round completes the first retry (same flight) rolls once and climbs",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks lock to real time aimed: during the same lock the aimed climb in real time is refused (its label names the failed steep climb), the click itself is refused, no move starts and nothing is committed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "climb checks panel after lock: a climb planned on the panel during the lockout and confirmed in the frame the lock clears is not rolled (it was shown refused); a confirmation after an allowed frame rolls it once and climbs",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "diceInstalled": true,
+  "unarmoured": {
+   "armourRemoved": "ScalemailStandard",
+   "offHandRemoved": "LightShield",
+   "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+   "flyModifierTotal": 2
+  },
+  "unarmouredB": {
+   "armourRemoved": null,
+   "offHandRemoved": null,
+   "flyModifier": "+1 (Dex +1, armor check +0, size +0, average +0)",
+   "flyModifierTotal": 1
+  },
+  "pilotSwitch": null,
+  "flyerAiHeld": true,
+  "exploration": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climb": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "altitude pending at 0.5 m"
+   },
+   "rolled": 0,
+   "before": 0.5,
+   "after": 1.5,
+   "takeoffB": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climbB": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "altitude pending at 0.5 m"
+   }
+  },
+  "combatAfter3s": true,
+  "modifierA": 2,
+  "modifierB": 1,
+  "offer": {
+   "oldWalk": "UnitMoveTo player",
+   "firstPress": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.5 m"
+   },
+   "legsBefore": 1,
+   "legsAfter": 1,
+   "movedAfterPress": 1.09621167,
+   "rolled": 0,
+   "heightAfter": 1.5,
+   "message": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try"
+  },
+  "staleOffers": {
+   "walkB": "UnitMoveTo (B)",
+   "pressAfterB": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.5 m"
+   },
+   "rolled": 0,
+   "bStillRunning": true,
+   "height": 1.5
+  },
+  "success": {
+   "keyHandled": true,
+   "realTime": true,
+   "rolled": 1,
+   "confirmations": 1,
+   "heightNextFrame": 1.51069534,
+   "heightAfter": 2.5,
+   "from": 1.5,
+   "lastCheck": "Flight Tester: vertical climb: Fly d20 20 +2 = 22 vs DC 20: success.",
+   "message": "Flight Tester: vertical climb: Fly d20 20 +2 = 22 vs DC 20: success.\nFlight Tester: flying at 2.5 m."
+  },
+  "twoSelected": {
+   "heldAt": 1.5,
+   "selected": 2,
+   "realTime": true,
+   "firstMessage": "Baron: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +1 = 21 vs DC 15: success; still aloft.\nFlight Tester: cannot change altitude: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try.\nBaron: cannot change altitude: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +1, 10% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try.",
+   "heightAfterFirstA": 1.5,
+   "heightAfterFirstB": 1.5,
+   "fromA": 1.5,
+   "fromB": 1.5,
+   "firstRolled": 0,
+   "secondRolled": 2,
+   "secondConfirmations": 2,
+   "heightA": 2.5,
+   "heightB": 2.5,
+   "message": "Baron: vertical climb: Fly d20 20 +1 = 21 vs DC 20: success.\nFlight Tester: flying at 2.5 m.\nBaron: flying at 2.5 m.",
+   "offerShownA": true,
+   "offerShownB": true
+  },
+  "panel": {
+   "heldAt": 1.5,
+   "pressHigher": true,
+   "lines": [
+    "Flight: Flight Tester",
+    "Flying at 1.5 m (4.9 ft) on the Wings.",
+    "Climb to 2.5 m?",
+    "No movement cost.",
+    "Landing: No movement cost.",
+    "Climb: Fly DC 20 (vertical), +2, 15%; confirming rolls it; a failure: no climb.",
+    "[higher] Higher +1 m",
+    "[lower] Lower -1 m",
+    "[confirm] Confirm",
+    "[cancel] Cancel",
+    "[land] Land"
+   ],
+   "confirm": true,
+   "rolled": 1,
+   "from": 1.5,
+   "heightAfter": 2.5,
+   "message": "Baron: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +1 = 21 vs DC 15: success; still aloft.",
+   "realTime": true
+  },
+  "controller": {
+   "hook": null,
+   "controllerMode": "Gamepad",
+   "heldAt": 1.5,
+   "gamepadAvailable": false,
+   "candidate": null,
+   "open": false,
+   "planned": null,
+   "lines": [],
+   "rolled": 0,
+   "from": 1.5,
+   "heightAfter": 1.5,
+   "message": "Baron: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +1 = 21 vs DC 15: success; still aloft.",
+   "realTime": true
+  },
+  "failure": {
+   "heldAt": 1.5,
+   "freshRound": true,
+   "offer": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.5 m"
+   },
+   "again": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes at 1.5 m"
+   },
+   "rolled": 1,
+   "failed": 1,
+   "heightAfter": 1.5,
+   "from": 1.5,
+   "logLines": [
+    "Flight Tester · vertical climb 1.0 m · Fly 1 + 2 = 3 vs DC 20 · failed. No movement spent. Steep climbs are unavailable until this flyer completes a round of combat time."
+   ],
+   "delivered": 1,
+   "againRolled": 0,
+   "againRefusal": "a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes",
+   "message": "Flight Tester: cannot change altitude: the Fly check for the climb failed (Fly d20 1 +2 = 3 vs DC 20: failure); it cannot be tried again until this flyer completes a round of combat time."
+  },
+  "lockToTurnBased": {
+   "wait": [
+    {
+     "t": 0.0,
+     "frame": 1920,
+     "unit": "Kobold",
+     "inCombat": true,
+     "commands": "UnitAttack started at Flight Tester"
+    },
+    {
+     "t": 0.0,
+     "mode": "Default",
+     "inCombat": true,
+     "paused": false,
+     "turnBasedCombat": true,
+     "waitingForUI": false,
+     "waitingForUICount": 0,
+     "currentTurnUnit": null,
+     "currentTurnStatus": null,
+     "round": 1,
+     "controller": {
+      "m_Enabled": "True",
+      "m_HasEnemyInCombat": "False",
+      "m_HasSurpriseRound": "False",
+      "m_IsUnitsChanged": "True",
+      "TimeScaleWhenIdle": "1",
+      "TimeScaleBetweenTurns": "3",
+      "IsManualPredictionChange": "False",
+      "MaxDelayBetweenIterativeAttacks": "1",
+      "m_NextUnitChosenThisTick": "False",
+      "<HadEnemyAtSomePoint>k__BackingField": "False",
+      "<Initialized>k__BackingField": "True",
+      "<RoundNumber>k__BackingField": "1",
+      "<TimeSinceStart>k__BackingField": "0",
+      "<TimeToNextRound>k__BackingField": "6",
+      "m_NavmeshUpdateTimer": "-56.55603"
+     },
+     "next": null,
+     "order": [
+      {
+       "name": "Flight Tester",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      },
+      {
+       "name": "Baron",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": false,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": false,
+       "visible": true,
+       "party": true,
+       "faction": "Player"
+      },
+      {
+       "name": "Kobold",
+       "surprising": false,
+       "surprised": false,
+       "acting": false,
+       "offensive": true,
+       "toNextTurn": 0.0,
+       "initiative": 0.0,
+       "enemy": true,
+       "visible": true,
+       "party": false,
+       "faction": "Mobs"
+      }
+     ],
+     "units": [
+      {
+       "name": "Flight Tester",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 1.50000012
+      },
+      {
+       "name": "Baron",
+       "commands": [],
+       "moving": false,
+       "canAct": true,
+       "height": 2.50000024
+      },
+      {
+       "name": "Kobold",
+       "commands": [
+        "UnitAttack started"
+       ],
+       "moving": false,
+       "canAct": true,
+       "height": 0.0
+      }
+     ]
+    }
+   ],
+   "ownTurn": true,
+   "clearsAtTurn": [],
+   "flightBeforeSwitch": 1,
+   "flightOnTurn": 1,
+   "key": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "a failed steep climb cannot be tried again this turn. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "TurnBased",
+    "text": "altitude refused: a failed steep climb cannot be tried again this turn. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn at 1.5 m"
+   },
+   "aimed": {
+    "preview": {
+     "active": true,
+     "target": 2.5,
+     "routeMetres": 0.0,
+     "sequence": "VerticalOnly",
+     "costMetres": 2.0,
+     "allowed": false,
+     "label": "2.5 m · refused: a failed steep climb cannot be tried again this turn. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn",
+     "ground": [
+      -11.8105316,
+      0.8270118,
+      3.29316783
+     ],
+     "routeState": "request=0 waiting=False problem=none pending=none callbacks=0 discarded=0 | no search judged"
+    },
+    "commit": {
+     "committed": 0,
+     "refused": 1,
+     "lastOrder": "Flight Tester|VerticalOnly|Flight Tester: cannot fly there: a failed steep climb cannot be tried again this turn. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn.",
+     "confirmedAgain": false,
+     "ordersBefore": 2,
+     "message": "Flight Tester: vertical climb: Fly d20 1 +2 = 3 vs DC 20: failure; the climb was not made, and cannot be tried again until this flyer completes a round of combat time.\nFlight Tester: cannot fly there: a failed steep climb cannot be tried again this turn. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn.",
+     "moveOrders": 0
+    },
+    "moveOrders": 0,
+    "driftAfter": 0.0,
+    "otherCommandFrames": 0,
+    "stillAfter": true,
+    "still": {
+     "frames": 30,
+     "drift": 0.0,
+     "moveOrders": 0,
+     "moves": []
+    },
+    "balanceChange": 0.0,
+    "heightChange": 0.0,
+    "moveStarted": false,
+    "clickRefusal": "Flight Tester|VerticalOnly|Flight Tester: cannot fly there: a failed steep climb cannot be tried again this turn. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn."
+   },
+   "descent": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "TurnBased",
+    "text": "altitude pending at 1.5 m"
+   },
+   "rolled": 0,
+   "descended": true,
+   "flight": 1,
+   "nextTurn": true,
+   "retryOffer": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "climbing 1.0 m straight up costs 6.6 ft of movement (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked for the rest of this turn. Press again within 5 s to try",
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "TurnBased",
+    "text": "altitude refused: climbing 1.0 m straight up costs 6.6 ft of movement (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked for the rest of this turn. Press again within 5 s to try at 0.5 m"
+   },
+   "retryRolled": 1,
+   "retryFrom": 0.5,
+   "retryHeight": 1.5,
+   "retryFlight": 1
+  },
+  "lockToRealTime": {
+   "heldAt": 1.5,
+   "offer": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "climbing 1.0 m straight up costs 6.6 ft of movement (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked for the rest of this turn. Press again within 5 s to try",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "TurnBased",
+    "text": "altitude refused: climbing 1.0 m straight up costs 6.6 ft of movement (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked for the rest of this turn. Press again within 5 s to try at 1.5 m"
+   },
+   "failRolled": 1,
+   "failFailed": 1,
+   "failBalanceChange": 0.0,
+   "failHeightChange": 0.0,
+   "failMoveStarted": false,
+   "selectedAtKey": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "realTime": true,
+   "aRoundAtSwitch": "1.597|43286.841|43288.438|steep climb",
+   "flightAtSwitch": 1,
+   "clearsAtKey": [
+    "2036 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946: steep climb (turn ended 2 frames ago, still turn-based, TurnBased, game 43282.206)"
+   ],
+   "key": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes at 1.5 m"
+   },
+   "aimed": {
+    "preview": {
+     "active": true,
+     "target": 2.5,
+     "routeMetres": 0.0,
+     "sequence": "VerticalOnly",
+     "costMetres": 0.0,
+     "allowed": false,
+     "label": "2.5 m · refused: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes",
+     "ground": [
+      -11.8105316,
+      0.8270118,
+      3.29316783
+     ],
+     "routeState": "request=0 waiting=False problem=none pending=none callbacks=0 discarded=0 | no search judged"
+    },
+    "commit": {
+     "committed": 0,
+     "refused": 1,
+     "lastOrder": "Flight Tester|VerticalOnly|Flight Tester: cannot fly there: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes.",
+     "confirmedAgain": false,
+     "ordersBefore": 2,
+     "message": "Flight Tester: vertical climb: Fly d20 1 +2 = 3 vs DC 20: failure; the climb was not made, and cannot be tried again this turn.\nFlight Tester: cannot fly there: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes.",
+     "moveOrders": 0
+    },
+    "moveOrders": 0,
+    "driftAfter": 0.0,
+    "otherCommandFrames": 0,
+    "stillAfter": true,
+    "still": {
+     "frames": 27,
+     "drift": 0.0,
+     "moveOrders": 0,
+     "moves": []
+    },
+    "clickRefusal": "Flight Tester|VerticalOnly|Flight Tester: cannot fly there: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes.",
+    "moveStarted": false,
+    "heightChange": 0.0
+   },
+   "aRoundBeforePause": "3.548|43286.841|43290.389|steep climb",
+   "pauseSamples": 16,
+   "pausedSamples": 16,
+   "aRoundAfterPause": "3.548|43286.841|43290.389|steep climb",
+   "afterPause": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes at 1.5 m"
+   },
+   "roundsWhilePaused": 0,
+   "rolledWhileLocked": 0,
+   "aRoundBeforeClear": "0.906|43292.857|43293.763|",
+   "roundCompleted": true,
+   "clearsAtRetry": [
+    "2036 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946: steep climb (turn ended 2 frames ago, still turn-based, TurnBased, game 43282.206)",
+    "2580 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946: steep climb (real-time round, RealTime, game 43292.857)"
+   ],
+   "gameSecondsToRound": 0.0,
+   "gameSecondsSwitchToClear": 5.325000000004366,
+   "lastLockedRound": "4.702|43286.841|43291.543|steep climb",
+   "clearGame": 43292.857,
+   "roundStartAtSwitch": 43286.841,
+   "roundStartBeforeClear": 43286.841,
+   "clockQualifies": true,
+   "pauseGenuine": true,
+   "lockedAtBConfirm": true,
+   "retryOffer": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.5 m"
+   },
+   "retryRolled": 1,
+   "retryFrom": 1.5,
+   "retryHeight": 2.5,
+   "retryFlight": 1
+  },
+  "secondFlyer": {
+   "heldAt": 1.5,
+   "offer": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +1, 10% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +1, 10% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.5 m"
+   },
+   "aAtConfirm": "4.702|43286.841|43291.543|steep climb",
+   "aAfterClimb": "0.789|43292.857|43293.646|",
+   "rolled": 1,
+   "from": 1.5,
+   "heightAfter": 2.5
+  },
+  "panelAfterLock": {
+   "heldAt": 1.5,
+   "offer": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: climbing 1.0 m straight up takes as long as 6.6 ft of flight (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +2, 15% to succeed; on a failure the climb is not made and steep climbs are blocked until this flyer completes a round of combat time. Press again within 5 s to try at 1.5 m"
+   },
+   "lockedKey": {
+    "action": "altitude",
+    "accepted": false,
+    "refusal": "a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes",
+    "altitudeBefore": 1.5,
+    "altitudeAfter": 1.5,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "altitude refused: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes at 1.5 m"
+   },
+   "locked": true,
+   "planned": true,
+   "linesWhileLocked": [
+    "Flight: Flight Tester",
+    "Flying at 1.5 m (4.9 ft) on the Wings.",
+    "Climb to 2.5 m?",
+    "No movement cost.",
+    "Landing: No movement cost.",
+    "Climb: Fly DC 20: a failed steep climb cannot be tried again until this flyer completes a round of combat time. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again when this flyer's round of combat time completes.",
+    "[higher] Higher +1 m",
+    "[lower] Lower -1 m",
+    "[confirm] Confirm",
+    "[cancel] Cancel",
+    "[land] Land"
+   ],
+   "cleared": true,
+   "firstConfirm": true,
+   "firstMessage": "Baron: hover at the end of the round (flew 0 ft of 30 ft): Fly d20 20 +1 = 21 vs DC 15: success; still aloft.\nFlight Tester: this order was not on screen yet; check it and confirm again.",
+   "rolledFirst": 0,
+   "secondConfirm": true,
+   "rolledSecond": 1,
+   "from": 1.5,
+   "height": 2.5
+  },
+  "combatLog": [
+   "Baron · hit while flying · Fly 20 + 1 = 21 vs DC 10 · succeeded. Stays aloft.",
+   "Flight Tester · vertical climb 1.0 m · Fly 20 + 2 = 22 vs DC 20 · succeeded. The climb goes ahead.",
+   "Flight Tester · slow flight at round end (flew 9.8 ft of 30 ft) · Fly 20 + 2 = 22 vs DC 10 · succeeded. Stays aloft.",
+   "Baron · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Flight Tester · vertical climb 1.0 m · Fly 20 + 2 = 22 vs DC 20 · succeeded. The climb goes ahead.",
+   "Baron · vertical climb 1.0 m · Fly 20 + 1 = 21 vs DC 20 · succeeded. The climb goes ahead.",
+   "Flight Tester · vertical climb 1.0 m · Fly 20 + 2 = 22 vs DC 20 · succeeded. The climb goes ahead.",
+   "Flight Tester · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 2 = 22 vs DC 15 · succeeded. Stays aloft.",
+   "Baron · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Flight Tester · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 2 = 22 vs DC 15 · succeeded. Stays aloft.",
+   "Baron · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Flight Tester · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 2 = 22 vs DC 15 · succeeded. Stays aloft.",
+   "Baron · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Flight Tester · vertical climb 1.0 m · Fly 1 + 2 = 3 vs DC 20 · failed. No movement spent. Steep climbs are unavailable until this flyer completes a round of combat time.",
+   "Flight Tester · a failed steep climb cannot be tried again this turn. Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn.",
+   "Flight Tester · hover at turn end (flew 0 ft of 30 ft) · Fly 20 + 2 = 22 vs DC 15 · succeeded. Stays aloft.",
+   "Baron · hover at turn end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Baron · hover at turn end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Flight Tester · vertical climb 1.0 m · Fly 20 + 2 = 22 vs DC 20 · succeeded. The climb goes ahead.",
+   "Flight Tester · vertical climb 1.0 m · Fly 1 + 2 = 3 vs DC 20 · failed. No movement spent. Steep climbs are unavailable until next turn.",
+   "Flight Tester · hit while flying · Fly 20 + 2 = 22 vs DC 10 · succeeded. Stays aloft.",
+   "Baron · vertical climb 1.0 m · Fly 20 + 1 = 21 vs DC 20 · succeeded. The climb goes ahead.",
+   "Flight Tester · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 2 = 22 vs DC 15 · succeeded. Stays aloft.",
+   "Baron · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Flight Tester · vertical climb 1.0 m · Fly 20 + 2 = 22 vs DC 20 · succeeded. The climb goes ahead.",
+   "Flight Tester · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 2 = 22 vs DC 15 · succeeded. Stays aloft.",
+   "Baron · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Flight Tester · vertical climb 1.0 m · Fly 1 + 2 = 3 vs DC 20 · failed. No movement spent. Steep climbs are unavailable until this flyer completes a round of combat time.",
+   "Flight Tester · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 2 = 22 vs DC 15 · succeeded. Stays aloft.",
+   "Baron · hover at round end (flew 0 ft of 30 ft) · Fly 20 + 1 = 21 vs DC 15 · succeeded. Stays aloft.",
+   "Flight Tester · vertical climb 1.0 m · Fly 20 + 2 = 22 vs DC 20 · succeeded. The climb goes ahead."
+  ],
+  "aiTicksSkipped": 2256,
+  "stoppingStepsFollowed": 1,
+  "lockoutClears": [
+   "2036 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946: steep climb (turn ended 2 frames ago, still turn-based, TurnBased, game 43282.206)",
+   "2580 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946: steep climb (real-time round, RealTime, game 43292.857)",
+   "2884 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946: steep climb (real-time round, RealTime, game 43304.893)"
+  ],
+  "verticalEnds": null,
+  "commandEvents": [
+   "1339 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < ClickGroundHandler.MoveSelectedUnitsToPoint",
+   "1339 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand",
+   "1357 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand < ClickGroundHandler.MoveSelectedUnitsToPoint",
+   "1357 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickGroundHandler.RunCommand",
+   "1938 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < TurnController.Prepare",
+   "2034 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < DynamicMethodDefinition.TurnBased.Controllers.TurnController.End_Patch1",
+   "2058 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < TurnController.Prepare",
+   "2060 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < DynamicMethodDefinition.TurnBased.Controllers.TurnController.End_Patch1",
+   "2188 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < TurnController.Prepare",
+   "2190 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < DynamicMethodDefinition.TurnBased.Controllers.TurnController.End_Patch1",
+   "2215 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < TurnController.Prepare",
+   "2281 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < UnitEntityData.TryCancelCommands < CombatController.HandleCombatEnd",
+   "2281 Baron interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < UnitEntityData.TryCancelCommands < CombatController.HandleCombatEnd"
+  ],
+  "forced": [
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   1,
+   20,
+   20,
+   20,
+   20,
+   1,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   20,
+   1,
+   20,
+   20,
+   20
+  ]
+ }
+}

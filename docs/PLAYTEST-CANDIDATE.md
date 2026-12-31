@@ -139,7 +139,7 @@ Rehearsed on this exact source on both stacks (`final-k3e`: Flight alone `130610
 |---|---|---|---|
 | Gallery 180–120 s | Irovetti's hall | Page Up once; a normal click on the carpet; hold Ctrl and move the mouse up and down; the mouse wheel | a rise to 0.5 m; level travel at that height; the green height guide follows the mouse and the wheel only zooms; one order per click |
 | Gallery 120–0 s | the same | click elsewhere while flying; End | the course changes once; one landing; the flyer walks on a normal click |
-| Aisle 240–120 s | the throne room | Page Up; point at the far end and click | a height preview at the flyer, then at the pointer the aerial ring and a thin green height line, neutral and with no price (in exploration the cursor asks for no route and moving costs nothing); the click checks the route and flies once |
+| Aisle 240–120 s | the throne room | Page Up (from the ground it takes off to 0.5 m; it plans nothing); then point at the far end and click | the takeoff; then at the pointer the aerial ring and a thin green height line, neutral and with no price (in exploration the cursor asks for no route and moving costs nothing); the click checks the route and flies once |
 | Aisle 120–0 s | the same | a new destination before arrival; End; a normal click | the course changes once, to the new point (nothing to price out of combat); one landing; the walk is the game's |
 
 ### Session 2 · combat (`s19-practice-open`, about 6 minutes after loading)
@@ -156,14 +156,15 @@ Rehearsed on this exact source on both stacks (`final-k3e`: Flight alone `132306
 |---|---|---|
 | 300–240 s | click a kobold at once | in range already: Acid Splash is cast with no approach |
 | next turn | Page Up first to take off (0.5 m of movement: Flight's approach rule is for a flyer in the air on its own turn; a walker is left to the game), then fly straight away from the kobolds with one ground click of about 4.5 m, so that about 1 m of the move action (6.1 m) is left; then click the nearest kobold | the kobolds may have moved, so read the distance first. Within Acid Splash's approach radius (about 10.1 m) it is cast with no approach. Beyond it, Flight compares the extra distance with what is left of the move action: more than is left, and Flight refuses it before moving, says why and keeps the standard action; less, and the approach is flown and the spell cast |
-| a later turn | Page Up step by step toward 5 m, the height `s19-height-open` checks on both stacks (each 1 m step costs 2 m of movement, so from 0.5 m it takes two turns if you keep the standard action; a refusal names what is left), then end the turn | on the kobolds' turns their melee cannot reach a flyer 5 m up; they choose other actions. Flight shows no message for the AI's refused attacks (those are recorded for the lab only) |
-| at 5 m | click a kobold within about 10 m | Acid Splash, a ranged spell, still connects |
+| a later turn | Page Up once per metre after the takeoff: 1.5, 2.5, 3.5, 4.5, then 5.5 m (each metre of climb costs 2 m of movement: three steps fit one turn's move action of 6.1 m, the other two the next turn's; a refusal names what is left), then end the turn | on the kobolds' turns their melee does not reach the flyer; they choose other actions. The lab checks this at 5 m, set directly by the harness (`s19-height-open`, both stacks), not reachable by these keys; 5.5 m was not run, and a higher flyer is only harder to reach. Flight shows no message for the AI's refused attacks (those are recorded for the lab only) |
+| at 5.5 m | click a kobold within about 10 m | Acid Splash, a ranged spell, still connects (checked at 5 m in `s19-height-open`) |
 | last minute | write down the most obvious flaw, with the timer's time | – |
 
 ### Session 3 · a cold-restored Fly (optional; `s13-air-write`, then `s13-air-practice`, about 6 minutes after loading)
 
-The writer runs on its own: it puts the main character in the air on Fly (Flight's own Fly on Flight alone, Call of the Wild's
-on its stack) at 2.5 m, with a Wings companion at 1.5 m, in Jamandi's throne room, and saves in the isolated profile. The practice
+The writer runs on its own: a grounded companion casts Fly (Flight's own Fly on Flight alone, Call of the Wild's on its stack) on
+the main character, who flies at 2.5 m, with a Wings companion at 1.5 m, in Jamandi's throne room, and it saves in the isolated
+profile. The practice
 is a fresh process that loads that save. Run the writer's preflight and launch as above with `-Scenario s13-air-write`; then the
 practice's preflight and launch with `-Scenario s13-air-practice -WriterRunId <the writer's run ID>` (the `run=` value in the
 writer's `native gate:` line). On any mismatch of the writer's archive, the gate refuses the practice before any launch.
@@ -172,10 +173,10 @@ the Wild): restored airborne on the spell, the Fly command lit, the timer run ou
 
 | Timer | Try | Expected |
 |---|---|---|
-| 300–240 s | look before touching anything | the caster 2.5 m up on Fly and the companion at 1.5 m, as saved; the Fly command lit: "Click to land from 2.5 m (the spell goes on) … Fly: 4:53 left" |
+| 300–240 s | look before touching anything | the main character, Fly's recipient, 2.5 m up on Fly and the Wings companion at 1.5 m, as saved (the spell's caster stands on the ground); the Fly command lit: "Click to land from 2.5 m (the spell goes on) … Fly: 4:53 left" |
 | 240–120 s | a normal click along the aisle | level travel at 2.5 m |
 | 120–0 s | the Fly command (or End), then a normal click | one landing, the spell still on; the walk is the game's |
-| left alone | – | Fly runs out about 7 s before the timer ends: the caster drifts down at the spell's own rate, orders refused, and lands |
+| left alone | – | Fly runs out about 7 s before the timer ends: the recipient drifts down at the spell's own rate, orders refused, and lands |
 
 These sessions do not include:
 - real controller delivery (the lab's controller cells are injected);
@@ -188,8 +189,74 @@ setup, the timers and a calm end only.
 
 ## Coverage on this candidate
 
-The round-3 product (DLL `f582c0f5…`) adds only R2-F3 (a held panel press) to the round-2 product: it ran in `final-r3b` and the
-practice rehearsals `final-k3e`. Every other row is on the round-2 product. Battery `final-r2` on `3ed9ca9b` (the round-2 product,
+The frozen product is the round-3 product: DLL `f582c0f5…` on this host, its source unchanged since `e1ee6e88`. The round-4
+commit `2436054c` changes the harness only (the sharp-turn price check). Every row below ran on that DLL: battery `final-r4` on
+`2436054c`, 31 December 2026, 93 guarded runs on both stacks; block `final-r4b` on the same commit, the eight remaining journeys
+(16 runs); and, from round 3 on the same product, `final-r3b` (the climb confirmation and the control lock) and `final-k3e` (the
+practice source). Each run released its reservation and left no leak. **Pass** is the run's scripted verdict; otherwise the
+failing cells are named. Every failure repeats a [retained failure](#retained-failures-and-open-cells) with the same cause; none
+is new. Run IDs are the time of day on 31 December (`HHMMSSZ`), from `final-r4` unless another block is named; the
+[attempt ledger](evidence/final/LEDGER.md) has every attempt.
+
+| Journey | What a player would recognize | Scenario | Flight alone | With Call of the Wild |
+|---|---|---|---|---|
+| Start and finish | take off, height keys, Ctrl aim, travel, land, walk away | `s15-direct-open` | pass `143405Z` | pass `143626Z` |
+| | the floor guard under a hover | `r01-floor-guard` | pass `143906Z` | pass `144120Z` |
+| | real-time play | `s16-realtime-open` | pass `144356Z` | pass `144636Z` |
+| | real-time play with Fly | `s16-realtime-spell-open` | pass `144937Z` | pass `145223Z` |
+| | the throne-room crossing under the chandelier | `r01-throne-crossing` | cells: the refusal under the chandelier drew no preview `181309Z` (`final-r4b`) | cells: the refusal under the chandelier drew no preview `181403Z` (`final-r4b`) |
+| Combat | turn-based approach, refusal and reasons | `s19-combat-open` | cells: obstructed target (no such geometry at the site) `145529Z` | cells: obstructed target (no such geometry at the site) `150446Z` |
+| | real-time approach and auto-use (casts) | `s19-combat-rt-open` | pass `151432Z` | pass `151753Z` |
+| | the next legal move after an approach | `s19-next-open` | pass `152139Z` | pass `152628Z` |
+| | threat with height in both directions | `s19-height-open` | pass `153153Z` | pass `153617Z` |
+| | Fly-boundary approaches | `s19-combat-spell-open` | cells: boundary pursuit, boundary stop, obstructed target (no such geometry at the site) `181517Z` (`final-r4b`) | cells: boundary pursuit, boundary stop, obstructed target (no such geometry at the site) `182501Z` (`final-r4b`) |
+| Rules (Maneuverability pilot on) | a sharp turn priced (debit against the shown price), rolled and logged once; a failed one spends nothing, is refused again with its alternatives; a straight order after it; available next turn | `s16-orders-open` | cells: a turn-based failure's lockout in real time `154105Z` | cells: a turn-based failure's lockout in real time `154322Z` |
+| | the price shown against the price charged (below) | `s16-orders-open` | 90° sharp turn shown 3.524 m, charged 3.555 m; next turn 3.556 m | shown 3.524 m, charged 3.514 m; next turn 3.560 m |
+| | a refused destination, then a valid order on the same input | `s16-orders-open` | the failed 154° turn clicked again twice: refused, nothing charged or moved (the balance 9.738 m kept); then a straight order: shown 2.000 m, charged 2.033 m, carried out | the same (9.741 m kept); charged 2.013 m |
+| | a piloted Wings turn: measured prices, a redirect, a voluntary landing while moving, a paid touchdown | `s15-turn-wings-pilot-open` | pass `154601Z` | pass `154811Z` |
+| | a wing hit | `s16-winghit-open` | pass `155041Z` | pass `155227Z` |
+| | Fly checks on steep climbs with mouse and keys | `s18-climb-checks-open` | cells: controller (no controller input in the lab) `155434Z` | cells: controller (no controller input in the lab) `155711Z` |
+| Input | gamepad mode traces | `s04-gamepad-open` | pass `160005Z` | pass `160246Z` |
+| | gamepad destinations: short Land refused, moving Land, a miss, an edit and a Stop | `s09-pad-edges-open` | pass `160546Z` | pass `160745Z` |
+| | gamepad: a refused Land while moving keeps the glide; a waiting order refused, then landed | `s09-pad-supersede-open` | pass `161003Z` | pass `161157Z` |
+| | a direct order reversed on the owner's walk | `s18-walk-owner-open` | cells: both reversal samples, not shown by design `183517Z` (`final-r4b`) | cells: both reversal samples, not shown by design `183700Z` (`final-r4b`) |
+| | party heights and formation slots | `s22-formation-open` | cells: on-side, stop one, replace one (destinations on) `161411Z` | cells: on-side, stop one, replace one (destinations on) `161805Z` |
+| | S18 formation | `s18-formation-open` | cells: off, off-held, on, on-held `183857Z` (`final-r4b`) | cells: off, off-held, on, on-held `184237Z` (`final-r4b`) |
+| Environment | the tavern doorway and Vordakai's arch; the direct reversal in time and late | `s20-passage` | cells: the arch setup lost the flyer's turn `162539Z` | cells: the arch setup lost the flyer's turn `163228Z` |
+| | the low doorway on the flyer's turn: quoted price, Stop, redirect, an unaffordable course refused, a sill | `s16-passage-turn` | pass `163937Z` | pass `164229Z` |
+| | leaving by the game's exit with flyers | `s16-gather-open` | every gameplay cell passes, the exit included; the verdict fails on the world-map teardown observation `165544Z` | every gameplay cell passes, the exit included; the verdict fails on the world-map teardown observation `165739Z` |
+| | an indoor room and arch | `s16-indoor` | cells: the arch turn `184641Z` (`final-r4b`) | pass `184900Z` (`final-r4b`) |
+| | the controller passage | `s17-pad-passage` | cells: the controller order beside the doorway `185136Z` (`final-r4b`) | cells: the controller order beside the doorway `185304Z` (`final-r4b`) |
+| | a Grease area: grounded ally inside, the flyer above it outside, inside after landing | `s02-movement-open` | the hazard cells pass; only the four stale Sprint 2 movement-cost cells fail `164542Z` | the hazard cells pass; only the four stale Sprint 2 movement-cost cells fail `164711Z` |
+| | Glitterdust and a high flyer | `s26-dust-open` | pass `164856Z` | pass `165210Z` |
+| | falling damage (lab-only) | `s23-fall-open` | pass `185450Z` (`final-r4b`) | pass `185700Z` (`final-r4b`) |
+| Continuity | Fly's descent when it ends | `s13-fly-descent-open` | pass `165953Z` | pass `170339Z` |
+| | empty AI interruptions and climbs | `s21-interrupt-open` | cells: brain off, brain off in real time `162210Z` | cells: brain off, brain off in real time `162344Z` |
+| | FINAL: a waiting climb confirmation survives an empty AI interruption, also with a held panel press; a Stop or a control lock ends it | `final-confirm-open` | pass `125149Z` (`final-r3b`) | pass `125437Z` (`final-r3b`) |
+| | FINAL: the game's cutscene control lock ends a climb; the next climb is taken | `final-lock-open` | pass `125746Z` (`final-r3b`) | pass `125900Z` (`final-r3b`) |
+| | a course's walk through a selection change, a pause, Wings turned off, combat starting and Flight disabled | `s17-lifecycle` | cells: the two knock-out cells (prerequisites not met; the knock-out is described below) `185933Z` (`final-r4b`) | cells: the two knock-out cells (prerequisites not met; the knock-out is described below) `190242Z` (`final-r4b`) |
+| | Flight disabled in a fight | `s17-disable-open` | pass `170750Z` | pass `170948Z` |
+| Saves | Flight refuses a save while climbing, travelling, descending and landing, accepts it at rest | `s17-save-motion-write` | pass `172313Z` | pass `172403Z` |
+| | a save on the grounded part of a passage walk, a fresh reader | `s20-save-walk-write` → `s20-save-walk-read` | pass `172514Z` → pass `172615Z` | pass `174121Z` → pass `174241Z` |
+| | a hovering save after a fight (the game refuses during it), a fresh reader | `s17-save-fight-write` → `s17-save-fight-read` | pass `172700Z` → pass `172818Z` | pass `174347Z` → pass `174523Z` |
+| | Mass Fly save (a harness request), a fresh reader | `s15-mass-pair-write` → `s15-mass-pair-read` | pass `172901Z` → pass `173025Z` | pass `174625Z` → pass `174810Z` |
+| | an indoor hover save, slots reread | `s12-indoor-write` → `s12-slots` | pass `173630Z` → pass `173717Z` | pass `175641Z` → pass `175747Z` |
+| | Flight removed and returned (Call of the Wild stays installed on its stack) | `s12-indoor-write` → `s12-absent-write` → `s12-return-read` | pass `173906Z` → pass `173954Z` → pass `174039Z` | pass `180005Z` → pass `180113Z` → pass `180219Z` |
+| | Fly learned (each stack's own Fly), saved, cold-read | `s13-learn-write` → `s13-learn-read` | pass `173113Z` → pass `173205Z` | pass `174920Z` → pass `175034Z` |
+| | Fly in the air saved, cold-read, the spell ends, the companion lands | `s13-air-write` → `s13-air-read` | pass `173254Z` → pass `173357Z` | pass `175141Z` → pass `175303Z` |
+| | Flight removed and returned with Call of the Wild's Fly in the air | `s13-air-write` → `s13-air-absent-write` → `s13-air-return-read` | – (provider only) | pass `180322Z` → pass `180444Z` → pass `180550Z` |
+| | an exit hover save, cold-read, landed | `s12-exit-write` → `s12-exit-read` | pass `173452Z` → pass `173544Z` | pass `175420Z` → pass `175533Z` |
+| Spells (Spell flight on) | Mass Fly on ordinary members | `s24-mass-ordinary-open` | pass `171211Z` | pass `171346Z` |
+| | Overland Flight | `s25-overland-open` | pass `171540Z` | pass `171704Z` |
+| Practice | the combat practice's setup and calm end | `s19-practice-open` | pass `132306Z` (`final-k3e`) | pass `132948Z` (`final-k3e`) |
+| | the world practice's setup, timers and calm end | `r01-world-practice` | pass `130610Z` (`final-k3e`) | pass `131426Z` (`final-k3e`) |
+| | the cold-restored Fly practice: restored airborne on the stack's Fly, the Fly command lit, the timer and a calm end | `s13-air-write` → `s13-air-practice` | pass `133647Z` (`final-k3e`) → pass `133752Z` (`final-k3e`) | pass `134334Z` (`final-k3e`) → pass `134457Z` (`final-k3e`) |
+| Performance | Flight's own cost: grounded, hovering, flying, disabled | `s17-cost-open` | pass `171849Z` | pass `172052Z` |
+
+### History: the round-2 product
+
+These rows ran on the round-2 product (DLL `8adb27a0…`). The round-3 change (R2-F3, in `FlightPanel` and `FlightAim`) makes
+them history for each cell, not evidence for the frozen product; the retained failures below cite them. Battery `final-r2` on `3ed9ca9b` (the round-2 product,
 DLL `8adb27a0…` on this host), 31 December 2026, 112 guarded runs with the
 reservation released and no leak, then the follow-up blocks `final-r2b` to `final-r2e` (the same product DLL; harness corrections
 only, each named in [evidence/final](evidence/final/README.md#round-2-harness-corrections-found-by-final-r2)) for the rows marked †. **Pass** is the run's scripted verdict; otherwise the failing cells are named, and the
@@ -231,7 +298,7 @@ only, each named in [evidence/final](evidence/final/README.md#round-2-harness-co
 | | empty AI interruptions and climbs | `s21-interrupt-open` | cells: the two brain-off cells `071605Z` | the same `071739Z` |
 | | FINAL: a waiting climb confirmation survives an empty AI interruption; a Stop or a control lock ends it | `final-confirm-open` | pass `041835Z` | pass `042045Z` |
 | | FINAL: the game's cutscene control lock ends a climb; the next climb is taken | `final-lock-open` | pass `042313Z` | pass `042427Z` |
-| | a course's walk through a selection change, a pause, Wings turned off, combat starting and Flight disabled | `s17-lifecycle` | every cell but the two knock-out cells (unshown) `083142Z` | the same `083450Z` |
+| | a course's walk through a selection change, a pause, Wings turned off, combat starting and Flight disabled | `s17-lifecycle` | every cell but the two knock-out cells (prerequisites not met; the knock-out itself is described below) `083142Z` | the same `083450Z` |
 | | Flight disabled in a fight | `s17-disable-open` | pass `071934Z` | pass `072135Z` |
 | Saves | Flight refuses a save while climbing, travelling, descending and landing (the earlier slot kept), accepts it at rest | `s17-save-motion-write` | pass `082732Z` | pass `082822Z` |
 | | a save on the grounded part of a passage walk, then a fresh reader † | `s20-save-walk-write` → `-read` | pass `105331Z` → pass `105432Z` (`final-r2d`); the writer's first runs failed on the companion rule, then the reader on its companion pick (corrected) | pass `105517Z` → pass `105639Z` (`final-r2d`), the same history |
@@ -250,7 +317,7 @@ only, each named in [evidence/final](evidence/final/README.md#round-2-harness-co
 | | the cold-restored Fly practice: restored airborne on the stack's Fly, the Fly command lit, the timer and a calm end † | `s13-air-write` → `s13-air-practice` | pass `133647Z` → pass `133752Z` (`final-k3e`); also `121507Z` → `121610Z` | pass `134334Z` → pass `134457Z`; also `122152Z` → `122313Z` |
 | Performance | Flight's own cost: grounded idle, hovering idle, flying, and idle with Flight disabled † | `s17-cost-open` | pass `092656Z` | pass `092858Z` |
 
-**The sharp-turn price.** In `s16-orders-open` (destination controls and the pilot on, the flyer's own turn, injected pointer and floor point resolved by the game's ground click, Flight's die forced to 20 for a success and to 1 for the failure) the label shown before the click read "Cost 11.6 ft … (move 6.6 ft + 90° sharp 5 ft = 11.6 ft) · Fly check DC 15 (sharp turn 90°): Fly +2, 40% to succeed", that is 3.524 m; the turn's movement then fell by the amounts in the table, within 0.04 m of the shown price, with one roll and one combat-log line. The failed turn (shown 3.528 m, die 1) charged nothing and moved nothing; the same turn clicked again was refused without a roll and with its alternatives ("Fly on within 45° of your heading, change height in place or land"); the straight order that followed was carried out at its shown price. The gamepad's recovered preview (`s09-pad-edges-open`, "miss, edit, retain") ends in a cancel with no order, so it is not counted as a retry.
+**The sharp-turn price.** In `s16-orders-open` (destination controls and the pilot on, the flyer's own turn, injected pointer and floor point resolved by the game's ground click, Flight's die forced to 20 for a success and to 1 for the failure) the label shown before the click read "Cost 11.6 ft … (move 6.6 ft + 90° sharp 5 ft = 11.6 ft) · Fly check DC 15 (sharp turn 90°): Fly +2, 40% to succeed", that is 3.524 m (2.000 m of movement and the 5 ft fee, 1.524 m); the turn's movement then fell by the amounts in the table, within 0.04 m of the shown price, with one roll and one combat-log line. Since round 4 the run checks this itself ("orders bend price": the debit within 0.35 m of the shown price, the passage price rule, and the shown price at least the distance moved plus the 5 ft fee, less 0.35 m) and records the order's balance before and after. On the frozen product (`final-r4`) it passed on both stacks: Flight alone `154105Z`, the balance 13.292 → 9.738 m (3.555 m charged for 2.001 m moved), and next turn 16.268 → 12.711 m (3.556 m); Call of the Wild `154322Z`, 13.255 → 9.741 m (3.514 m) and 16.271 → 12.711 m (3.560 m). The failed turn and both retries left the balance unchanged (9.738 m, 9.741 m); the straight order after them, shown 2.000 m, charged 2.033 m and 2.013 m. The failed turn (shown 3.528 m, die 1) charged nothing and moved nothing; the same turn clicked again was refused without a roll and with its alternatives ("Fly on within 45° of your heading, change height in place or land"); the straight order that followed was carried out at its shown price. The gamepad's recovered preview (`s09-pad-edges-open`, "miss, edit, retain") ends in a cancel with no order, so it is not counted as a retry.
 
 `s02-movement-open`'s four movement-cost cells date from Sprint 2, when a takeoff, climb or landing in combat was charged at once; a
 takeoff is now pending until it settles, so they read nothing (product report 0, engine debit 0) and the climb after it is refused
@@ -267,21 +334,34 @@ not Flight's.
 
 Never run on the candidate: real controller delivery, a scripted cutscene in a campaign (the lock cells drive the game's own
 lock command), Feather Fall, the owner's own hands on any of it, and every row of the S27 research and the S28 lab pilot outside
-their own drafts. Two continuity cases are unobserved, each with its impediment and the smallest next probe:
+their own drafts. Two continuity cases remain open, each with its impediment and the smallest next probe:
 - **Overland Flight across a save and a load.** No writer/reader trial exists for it (`s25-overland-open` is single-process). The
   risk: a save at rest on Overland Flight could load grounded or without the spell's flight. The next probe: an `s25-overland`
   writer → reader pair modelled on `s15-mass-pair` (cast, hover at rest, save; a fresh reader checks the restored source and height
   or the grounded fallback, then a takeoff).
-- **A flyer knocked out or killed in the air.** `s17-lifecycle`'s two knock-out cells never reach their precondition (four runs in
-  S17 and both in `final-r2`): in the wing-hit cell combat does not start after the enemy is placed (`inCombat` false), and in the
-  course cell the decisive hit lands with no step of the course's walk under way. The risk: an unconscious flyer might stay held,
-  skip its landing or be charged a check. The next probe: a hovering flyer out of combat, a single scripted damage event through
-  the game's rule (forced dice) taking it below 0 hit points, observing the release, the landing, the grounded body and the next
-  save's acceptance; a materially different setup from the exhausted cells.
+- **A flyer knocked out in the air: observed once per stack, not judged.** In `s17-lifecycle`'s "unconscious in combat" cell
+  (`final-r2` `083142Z` Flight alone, `083450Z` Call of the Wild; on the frozen product `final-r4b` `185933Z` and `190242Z`, the
+  same record) the cell's prerequisite failed (no step of the course's walk was
+  under way at the hit), so its verdict is not shown; but what happened is recorded, the same on both stacks:
+  - a Wings flyer that had taken off in real-time combat took two real hits from its enemy in consecutive frames; the second left
+    it at −2 hit points, unconscious and alive (not dead);
+  - 4.5 s after the hit (a 1.5 s settle, then a 3 s watch) Flight still held it in the air (`OwnedAltitude` set), its course had
+    been dropped ("dropped: the course was stopped", the walk interrupted), it had no command and no leg, and no message was shown;
+    its height at the hit was not measured;
+  - the lab then cleared its damage; 6 s later it was still unconscious and unable to move (life state Unconscious), so the game had
+    not revived it in that time. Nothing here shows what happens later.
+  - The risk: Flight has no rule for an unconscious flyer (only the wing-hit check is skipped for one), so an unconscious character
+    can stay held in the air. What should happen (a landing, a fall) is a rule for the owner to decide.
+  - The wing-hit cell's knock-out never ran: combat did not start after its enemy was placed (`inCombat` false). Out of combat a
+    hit leaves a character at 1 hit point at least (both out-of-combat controls stayed at 1), so a knock-out needs combat.
+  - The next probe: in real-time and in turn-based combat, a hovering flyer and a grounded companion beside it each brought below 0
+    hit points by a scripted hit through the game's rule, recording Flight's ownership, height and landing, and the game's revival,
+    for the flyer and the grounded comparison, until the fight ends; a setup materially different from the exhausted cells.
 
 ## Retained failures and open cells
 
-Every failure on the round-2 product either repeats a failure recorded for the same cell before (in FINAL or in its sprint), is
+On the frozen product (`final-r4`, `final-r4b`) every failing cell repeats one listed here, with the same cause; its run IDs are
+in the coverage table. Every failure on the round-2 product either repeats a failure recorded for the same cell before (in FINAL or in its sprint), is
 in a cell first run in FINAL (marked new), or was a harness fault corrected in this round. Some of the repeated failures are
 intermittent: they also passed in other runs (Take, the arch fight turn loss, the spend's margin), and each is named as such. Each first failure is kept, no tolerance was loosened and no run was repeated to turn a cell
 green (a harness correction gives a cell a new setup, never a third attempt of the old one). Run IDs are the date-time prefix of each guarded run (`final-r2` first, then
@@ -347,7 +427,9 @@ the earlier FINAL block it repeats); every attempt is in the [attempt ledger](ev
   never ran. Mouse and keys pass.
 - **Controller passage** (`s17-pad-passage`, both stacks, `final-1` and `final-r2` `073940Z`, `074106Z`): identical to S17 Review
   14's runs; blocked since S17.
-- **Arch turn indoors** (`s16-indoor`, both stacks): the arch turn is not shown.
+- **Arch turn indoors** (`s16-indoor`, both stacks): the arch turn is not shown. On the frozen product it failed again on Flight
+  alone (`final-r4b` `184641Z`) and passed once with Call of the Wild (`184900Z`), its first pass in every recorded S17 and FINAL
+  run; an intermittent, not a fix (the frozen product's change is the held panel press only), and the cell stays open.
 - **Brain-off interruptions** (`s21-interrupt-open`, both stacks): the two cells with the flyer's AI off are not shown; the brain-on
   cells pass, and the two FINAL corrections have their own cells (`final-confirm-open`, `final-lock-open`).
 - **Missing touchdown** (`s15-direct-open` with Call of the Wild, `final-1` only): the historic intermittent of S16 and S17; it
