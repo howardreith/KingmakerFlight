@@ -1,0 +1,33 @@
+<!-- agent-review:v1 enrollment=kingmaker-flight-claude-flight-final-20261230212033-4e06 key=r02-dispositions-b701fb8aaf part=1/1 sha256=b701fb8aaf3559009f6a79e63521c90b0a02d9adead85a196e9adb43eadc4ab6 -->
+### Claude — finding dispositions — round 2
+
+Candidate after corrections: `7f4bd918d7eade1d7f50d8b2cced4b2f9d2d2593`
+
+- **R1-F1** — `fixed` — commits: `7f4bd918d7`
+  README Builds: fallback 9b5cb3c (tag v0.1.6, 65371d46); earlier S28 prototype 94a37907 (91763a42, final-1..3; git log 94a37907..2c05d55b: eleven S28 commits, only product change Core/AerialShadow.cs used by the lab-only pilot); S28 tip/merge parent 2c05d55b = 157a2b87 source (85e27e43 per S28 receipts); round-1 e63cf9a9 = merge c0950a9e; round-2 and round-3 rows; final-1 row qualified. CONTROLS 'release merge 9b5cb3c, tag v0.1.6'. Selection still withheld.
+- **R1-F3** — `fixed` — commits: `67ed4c9b99`, `e1ee6e88b4`
+  FlightPanel.HoldsOrderPress + FlightAim.FlightWorkOnList. Held-pointer cells (not direct invocation): final-r3a old product fails held land/lower empty on both stacks (20261231T124011Z, 124300Z: 'another order or combat mode began while the button was held'), Stop cells pass; final-r3b passes all (125149Z, 125437Z: lower 1.5->0.5, land landed, emptyIgnored 1; Stop refused), final-lock-open passes (125746Z, 125900Z). Prediction-list and genuine-interruption paths unchanged; the predicate is not executed.
+- **R1-F6** — `fixed` — commits: `7f4bd918d7`
+  PLAYTEST coverage rows and 'The sharp-turn price': s16-orders 080115Z/080333Z orders records (now exported): 90 deg sharp turn shown 3.524 m charged 3.514/3.528 m and 3.487/3.540 m, one roll, one log line; failed 154 deg turn (die 1) charged and moved nothing; clicked again refused without roll with alternatives; straight order shown 2.000 m charged 1.975/2.023 m and carried out - a refused destination followed by a valid order on the same mouse path. Forced dice and injected pointer stated. The pad's recovered preview is excluded (cancelled, no order). Chandelier refusal and real-time lockout stay open.
+- **R1-F7** — `fixed` — commits: `7f4bd918d7`
+  records/*.json carry a 'transfer' section for every save trial: writer ID, transfer_sha256, saved/savedAfter/other/third snapshots, and the trial's inputSha256, countedHash, loaded state, archive references, first/companion, walk/afterWalk/airMove/landed. Example s13-learn FA: writer 085843Z archive 13c49fd9 = reader 085937Z input and transfer hash. PLAYTEST 'How a cold restore is bound' distinguishes the Mass Fly harness request and the game's combat prohibition. Overland across save/load and knock-out in air: impediment (no trial; lifecycle precondition never reached: combat not started, no walk step at the hit), risk and the smallest next probe each.
+- **R1-F8** — `fixed` — commits: `7f4bd918d7`
+  PLAYTEST Saves and CONTROLS step 4: refusal whenever a held flyer is not safely settled, with FlightPersistence's stationary conditions (unfinished order, unsafe landing, uncertain support/ownership, missing or expired source, pending release/placement); only motion refusals tested; grounded-walk saves only with nobody held in the air. Coverage rows: stack-correct Fly (Flight's on FA, Call of the Wild's on its stack); Flight removed with Call of the Wild retained (both chains). Verdict: 0.1.6 fallback on a disposable profile per its release notes; no build for a valued campaign.
+- **R1-F9** — `fixed` — commits: `7f4bd918d7`
+  README Performance: the disabled timing scoped to the marked call (host Tick); FlightHost.Update's timeout check, gamepad close, Wings rollback retry and panel hide named as untimed; table of what stays installed (FallObserver records damage to held or 5 s-released flyers with no disabled guard; WingHits only for held pilot-covered flyers; FlightTravel/FlightPilot turn handlers; pose components; game hooks) and that the window saw no damage or turn change, so event-driven cost is unmeasured.
+- **R1-F10** — `fixed` — commits: `7f4bd918d7`
+  PLAYTEST formation reproduction: passing neighbours described as different-start (off-side from on-held's end, Wings outbound 14.24/14.27 m with 3 points vs on-side 8.12/8.13 m with 5 points; only on-side records the landing over the dip; on/on-held 14.26-14.30 m); destinations setting and start not separated; next probe runs on-side and off-side from the same fixed slots with floor and clearance checks kept.
+- **R1-F12** — `fixed` — commits: `7f4bd918d7`
+  PLAYTEST guarded sequence at e1ee6e88: gate log ..\flight-practice-logs\gate-e1ee6e8.txt outside the checkout, git status checked after checkout and after the gate, preflight per session and stack (and the cold Fly writer and practice with -WriterRunId); identities table says which lines the preflight prints (Source/Package) and which run-summary fields report the rest. Run verbatim without launch: clean before/after, six preflights WhatIf PASS (RECEIPTS 'The practice recipe's no-launch part').
+- **R1-F13** — `fixed` — commits: `7f4bd918d7`
+  Session 1 Aisle: ring and green line with no price in exploration (FlightAim label suppression), the course changes once. Session 2: take off first (the approach rule is airborne-only), fly ~4.5 m away leaving ~1 m of the 6.1 m move action, read the distance, then the three conditional outcomes against the 10.1 m radius and the remaining move action; climb to 5 m (s19-height's demonstrated height) over two turns at 2 m per metre; AI behaviour vs player messages kept distinct.
+
+**Validation (developer-reported):**
+
+| Command | Required | Result | Duration | Scope and limits |
+|---|---|---|---|---|
+| python agent_review.py verify --enrollment <final> --gate test (scripts/Test.ps1) | yes | pass | 296 s | Offline gate on 7f4bd918: 961 / 7 / 123 (test#ee23aed1c6). The same gate passed on each block's exact commit (961 / 7 / 123): 67ed4c9b, e1ee6e88, and in the recipe dry run at e1ee6e88. |
+| final-r3a (67ed4c9b) and final-r3b (e1ee6e88): final-confirm-open with the held-press cells, final-lock-open; Flight alone and -WithMods CallOfTheWild | yes | pass | about 25 min | r3a is the old-result block and fails as predicted (held empty cells); r3b passes every cell on both stacks. The press is in-process Unity pointer events, not hardware mouse input. |
+| final-k3d (959b8d0f) and final-k3e (e1ee6e88): practice rehearsals including the cold-restored Fly practice, both stacks | no | pass | about 1 h 20 min | Certifies setup, timers, restored state and a calm end; no hands on the controls. |
+
+_Model-generated developer response (Claude), posted by the agent-review controller through the owner's GitHub account; not a human review._
