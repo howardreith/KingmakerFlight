@@ -8,6 +8,8 @@ using Kingmaker.UI.SettingsUI;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace KingmakerFlight.RuntimeHarness
 {
@@ -26,6 +28,10 @@ namespace KingmakerFlight.RuntimeHarness
     /// the frame of the interruption: the panel shows its risk again on every frame, so only that frame can tell): Confirm rolls once
     /// and climbs;</item>
     /// <item>panel control: the same plan, then the game's Stop and Confirm in one frame; Confirm rolls nothing and climbs nothing.</item>
+    /// <item>held (FINAL R2-F3): a real mouse press on the panel's Land, or on Confirm for a planned step lower (neither has a key
+    /// offer or a shown climb risk), held through the interruption and released with its click (Unity pointer events on the
+    /// button itself, so the held-press comparison runs): across the empty interruption the release acts; across the game's Stop
+    /// it does nothing and says the panel changed while the button was held.</item>
     /// </list>
     /// Each cell first waits out the 5 s offer window (k: the old result 20261231T031242Z showed a leftover offer confirmed by the
     /// next cell's first press).
@@ -108,6 +114,13 @@ namespace KingmakerFlight.RuntimeHarness
                 record[cell] = row;
                 yield return ConfirmCell(a, cell, row);
             }
+            // FINAL R2-F3: the held cells, the Stop controls first (nothing changes), then the step lower and the landing.
+            foreach (string cell in new[] { "heldLowerStop", "heldLandStop", "heldLowerEmpty", "heldLandEmpty" })
+            {
+                var row = new JObject();
+                record[cell] = row;
+                yield return HeldPanelCell(a, cell, row);
+            }
 
             JObject R(string n) => (JObject)record[n];
             bool Idle(JObject r) => (bool?)r["idleAtOffer"] == true;
@@ -126,7 +139,69 @@ namespace KingmakerFlight.RuntimeHarness
                 Idle(R("panelEmpty")) && (bool)R("panelEmpty")["planned"] && (int)R("panelEmpty")["emptyIgnored"] == 1 && (int)R("panelEmpty")["rolled"] == 1 && (bool)R("panelEmpty")["climbed"], R("panelEmpty"));
             Check("confirm panel stop: the game's Stop in the frame of the panel's Confirm lapses its planned climb: Confirm rolls nothing and climbs nothing",
                 Idle(R("panelStop")) && (bool)R("panelStop")["planned"] && (int)R("panelStop")["rolled"] == 0 && !(bool)R("panelStop")["climbed"], R("panelStop"));
+            bool Held(JObject r) => Idle(r) && (bool?)r["button"] == true;
+            bool Kept(JObject r) => r["heightAfter"].Type != JTokenType.Null && Math.Abs((float)r["heightAfter"] - (float)r["from"]) < .05f;
+            Check("confirm held land empty: a mouse press held on the panel's Land through an empty AI-only interruption lands on its release",
+                Held(R("heldLandEmpty")) && (int)R("heldLandEmpty")["emptyIgnored"] == 1 && (bool)R("heldLandEmpty")["landed"] && !(bool)R("heldLandEmpty")["heldRefusal"], R("heldLandEmpty"));
+            Check("confirm held land stop: a mouse press held on the panel's Land through the game's Stop does nothing on its release and says the panel changed while it was held",
+                Held(R("heldLandStop")) && !(bool)R("heldLandStop")["landed"] && Kept(R("heldLandStop")) && (bool)R("heldLandStop")["heldRefusal"], R("heldLandStop"));
+            Check("confirm held lower empty: a mouse press held on Confirm for a planned step lower through an empty AI-only interruption descends on its release",
+                Held(R("heldLowerEmpty")) && (bool)R("heldLowerEmpty")["planned"] && (int)R("heldLowerEmpty")["emptyIgnored"] == 1 && (bool)R("heldLowerEmpty")["descended"] && !(bool)R("heldLowerEmpty")["heldRefusal"], R("heldLowerEmpty"));
+            Check("confirm held lower stop: a mouse press held on Confirm for a planned step lower through the game's Stop does nothing on its release and says the panel changed while it was held",
+                Held(R("heldLowerStop")) && (bool)R("heldLowerStop")["planned"] && !(bool)R("heldLowerStop")["descended"] && Kept(R("heldLowerStop")) && (bool)R("heldLowerStop")["heldRefusal"], R("heldLowerStop"));
             evidence.WriteJson("confirm-final", record);
+        }
+
+        // FINAL R2-F3: one held press on the panel's own button (pointer down, the interruption, pointer up and click in one frame).
+        private IEnumerator HeldPanelCell(UnitEntityData a, string cell, JObject row)
+        {
+            bool stop = cell.EndsWith("Stop", StringComparison.Ordinal);
+            bool land = cell.StartsWith("heldLand", StringComparison.Ordinal);
+            Select(a);
+            yield return SecondsRealtime(5.5f);
+            yield return HoldAt(a, 1.6f, row);
+            yield return Seconds(.6f);
+            float h0 = product.OwnedAltitude(a) ?? -1f;
+            row["from"] = h0;
+            row["idleAtOffer"] = product.OwnedAltitude(a).HasValue && a.View != null && !a.View.MovementAgent.IsReallyMoving
+                && product.AimLegCount == 0 && !product.AimActive && Game.Instance.Player.IsInCombat && !TurnBasedReady();
+            product.DiagnosticPanel = true;
+            yield return Seconds(.7f);
+            if (!land)
+            {
+                row["planned"] = product.PanelPress("lower");
+                yield return Seconds(.5f);
+            }
+            row["lines"] = new JArray(product.PanelLines.Cast<object>().ToArray());
+            string name = "Button." + (land ? "land" : "confirm");
+            Button button = UnityEngine.Object.FindObjectsOfType<Button>().FirstOrDefault(x => x.name == name && x.gameObject.activeInHierarchy && x.interactable);
+            row["button"] = button != null;
+            if (button != null)
+            {
+                var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+                ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                yield return Frames(5);
+                int empty0 = product.EmptyInterruptsIgnored;
+                if (stop)
+                {
+                    Select(a);
+                    Game.Instance.UI.SelectionManager.Stop();
+                }
+                else a.Commands.InterruptAll(cmd => cmd.AiAction != null);
+                yield return Frames(3);
+                row["emptyIgnored"] = product.EmptyInterruptsIgnored - empty0;
+                row["interactableAtRelease"] = button.interactable;
+                ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerUpHandler);
+                ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+                row["message"] = product.PlayerMessage;
+                yield return Seconds(2.5f);
+            }
+            row["heightAfter"] = product.OwnedAltitude(a);
+            row["landed"] = !product.OwnedAltitude(a).HasValue && LandedState(a);
+            row["descended"] = (product.OwnedAltitude(a) ?? 99f) < h0 - .5f;
+            row["heldRefusal"] = ((string)row["message"] ?? "").Contains("while the button was held");
+            product.DiagnosticPanel = false;
+            yield return Frames(2);
         }
 
         private IEnumerator ConfirmCell(UnitEntityData a, string cell, JObject row)

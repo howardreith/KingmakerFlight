@@ -6879,6 +6879,8 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'confirm setup:' = 1; 'confirm key empty:' = 1; 'confirm key stop:' = 1; 'confirm key lock:' = 1; 'confirm panel empty:' = 1; 'confirm panel stop:' = 1
+        # FINAL R2-F3: a real mouse press held on Land or on Confirm for a step lower, through an empty interruption and through a Stop.
+        'confirm held land empty:' = 1; 'confirm held land stop:' = 1; 'confirm held lower empty:' = 1; 'confirm held lower stop:' = 1
     }
     # Sprint 28 (J1, harness-confined): a lab pilot's one height step from the shadow plan, with its own-AI controls.
     's28-pilot-open' = [ordered]@{
