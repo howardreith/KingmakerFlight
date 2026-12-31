@@ -57,5 +57,124 @@
    "notShown": null
   }
  ],
- "record": null
+ "record": null,
+ "transfer": {
+  "writer": "20261231T103220Z-s20-save-walk-write",
+  "transfer_sha256": "4faf24ba985228972decf941b21600d6c34baeb3cf2fbd2e41041ffaf86657ee",
+  "producerStart": "2026-12-31T10:32:26.2357625Z",
+  "saved": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 784,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -19.4831257,
+   "y": 0.0260624588,
+   "z": -3.37024164,
+   "view": [
+    -19.4831,
+    0.0261,
+    -3.3702
+   ],
+   "carrier": 0.0,
+   "support": 0.0260624364,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "cover_2_03",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=61; enabled=True; appliedFrame=783; weight=1.000; fold=0.670; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": false,
+   "moving": true,
+   "groundedWalking": true
+  },
+  "savedAfter": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 846,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -19.4426632,
+   "y": 0.0237282813,
+   "z": -8.318518,
+   "view": [
+    -19.4427,
+    0.0237,
+    -8.3185
+   ],
+   "carrier": 0.0,
+   "support": -1.69956056e-05,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "polySurface2744",
+   "active": "BuffWingsDraconicRed",
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": "Click to take off to 0.5 m. Free out of combat.",
+   "ok": false,
+   "moving": true,
+   "groundedWalking": true
+  },
+  "other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 784,
+   "area": "5c3935c8ab777f04f83f272425b750f9",
+   "x": -11.3650007,
+   "y": 0.06,
+   "z": 11.0520077,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": -1.69255181e-05,
+   "scene": "CapitalTavern_Indoor_Static",
+   "surface": "polySurface2743",
+   "active": null,
+   "source": null,
+   "mass": null,
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": false,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.writer": "20261231T103220Z-s20-save-walk-write",
+  "trial.inputSha256": "4faf24ba985228972decf941b21600d6c34baeb3cf2fbd2e41041ffaf86657ee",
+  "trial.loadFrame": 378
+ }
 }

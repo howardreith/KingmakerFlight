@@ -104,5 +104,509 @@
    "notShown": null
   }
  ],
- "record": null
+ "record": null,
+ "transfer": {
+  "writer": "20261231T084517Z-s15-mass-pair-write",
+  "transfer_sha256": "da9e719cfd479b30095bbcec7d19517d1c005540010b0d18a2fb24fcc5e2d757",
+  "producerStart": "2026-12-31T08:45:24.3782473Z",
+  "saved": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1334,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -10.67646,
+   "y": 2.352642,
+   "z": 1.61368179,
+   "view": [
+    -10.6765,
+    2.3526,
+    1.6137
+   ],
+   "carrier": 1.50000012,
+   "support": 0.85264194,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "FlyBuff",
+   "source": "FlyBuff#1",
+   "mass": {
+    "instance": 1,
+    "bound": 1,
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "level": 13,
+    "end": 510516870000,
+    "seconds": 7790.767,
+    "clock": 432609200000,
+    "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Mass Fly: 129:50 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 3,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=44; enabled=True; appliedFrame=1333; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false,
+   "archive": {
+    "rule": "archive-v1",
+    "gameTime": "12:01:00.9200000",
+    "units": [
+     {
+      "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "found": true,
+      "flyHeight": 0,
+      "position": {
+       "x": -10.67646,
+       "y": 0.85264194,
+       "z": 1.61368179
+      },
+      "previous": {
+       "x": -10.67646,
+       "y": 0.85264194,
+       "z": 1.61368179
+      }
+     }
+    ],
+    "effects": [
+     {
+      "reference": "3201",
+      "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+      "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+      "casterLevel": 13,
+      "endTime": "14:10:51.6870000",
+      "active": true,
+      "suppressed": false,
+      "fromSpell": true
+     }
+    ],
+    "spellbook": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   }
+  },
+  "savedAfter": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1385,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -10.67646,
+   "y": 2.352642,
+   "z": 1.61368179,
+   "view": [
+    -10.6765,
+    2.3526,
+    1.6137
+   ],
+   "carrier": 1.50000012,
+   "support": 0.85264194,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "FlyBuff",
+   "source": "FlyBuff#1",
+   "mass": {
+    "instance": 1,
+    "bound": 1,
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "level": 13,
+    "end": 510516870000,
+    "seconds": 7789.027,
+    "clock": 432626600000,
+    "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Mass Fly: 129:49 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 3,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=95; enabled=True; appliedFrame=1384; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.373; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 1334,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.17646,
+   "y": 4.33388329,
+   "z": 1.61368179,
+   "view": [
+    -12.1765,
+    4.3339,
+    1.6137
+   ],
+   "carrier": 3.50000024,
+   "support": 0.8338833,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": {
+    "instance": 2,
+    "bound": 2,
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "level": 13,
+    "end": 510516870000,
+    "seconds": 7790.767,
+    "clock": 432609200000,
+    "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Mass Fly: 129:50 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1080033280,
+   "owned": 3.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=151; enabled=True; appliedFrame=1333; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false,
+   "archive": {
+    "rule": "archive-v1",
+    "gameTime": "12:01:00.9200000",
+    "units": [
+     {
+      "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "found": true,
+      "flyHeight": 0,
+      "position": {
+       "x": -12.17646,
+       "y": 0.8338833,
+       "z": 1.61368179
+      },
+      "previous": {
+       "x": -12.17646,
+       "y": 0.8338833,
+       "z": 1.61368179
+      }
+     }
+    ],
+    "effects": [
+     {
+      "reference": "581",
+      "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+      "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+      "casterLevel": 13,
+      "endTime": "14:10:51.6870000",
+      "active": true,
+      "suppressed": false,
+      "fromSpell": true
+     }
+    ],
+    "spellbook": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   }
+  },
+  "trial.writer": "20261231T084517Z-s15-mass-pair-write",
+  "trial.inputSha256": "da9e719cfd479b30095bbcec7d19517d1c005540010b0d18a2fb24fcc5e2d757",
+  "trial.countedHash": "b2c268ea81a8584a01bcf0645e732666587248addc305a57cf1efd572bd88cdd",
+  "trial.loadFrame": 372,
+  "trial.first": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 457,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -10.67646,
+   "y": 2.352642,
+   "z": 1.61368179,
+   "view": [
+    -10.6765,
+    2.3526,
+    1.6137
+   ],
+   "carrier": 1.50000012,
+   "support": 0.85264194,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "FlyBuff",
+   "source": "FlyBuff#1",
+   "mass": {
+    "instance": 1,
+    "bound": 1,
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "level": 13,
+    "end": 510516870000,
+    "seconds": 7790.101,
+    "clock": 432615860000,
+    "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Mass Fly: 129:50 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=31; enabled=True; appliedFrame=456; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.389; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false,
+   "archive": {
+    "rule": "archive-v1",
+    "gameTime": "12:01:00.9200000",
+    "units": [
+     {
+      "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "found": true,
+      "flyHeight": 0,
+      "position": {
+       "x": -10.67646,
+       "y": 0.85264194,
+       "z": 1.61368179
+      },
+      "previous": {
+       "x": -10.67646,
+       "y": 0.85264194,
+       "z": 1.61368179
+      }
+     }
+    ],
+    "effects": [
+     {
+      "reference": "3201",
+      "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+      "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+      "casterLevel": 13,
+      "endTime": "14:10:51.6870000",
+      "active": true,
+      "suppressed": false,
+      "fromSpell": true
+     }
+    ],
+    "spellbook": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   }
+  },
+  "trial.companion": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 457,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.17646,
+   "y": 4.33388329,
+   "z": 1.61368179,
+   "view": [
+    -12.1765,
+    4.3339,
+    1.6137
+   ],
+   "carrier": 3.50000024,
+   "support": 0.8338833,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "mass": {
+    "instance": 2,
+    "bound": 2,
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "level": 13,
+    "end": 510516870000,
+    "seconds": 7790.101,
+    "clock": 432615860000,
+    "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Mass Fly: 129:50 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1080033280,
+   "owned": 3.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=31; enabled=True; appliedFrame=456; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false,
+   "archive": {
+    "rule": "archive-v1",
+    "gameTime": "12:01:00.9200000",
+    "units": [
+     {
+      "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "found": true,
+      "flyHeight": 0,
+      "position": {
+       "x": -12.17646,
+       "y": 0.8338833,
+       "z": 1.61368179
+      },
+      "previous": {
+       "x": -12.17646,
+       "y": 0.8338833,
+       "z": 1.61368179
+      }
+     }
+    ],
+    "effects": [
+     {
+      "reference": "581",
+      "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+      "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+      "casterLevel": 13,
+      "endTime": "14:10:51.6870000",
+      "active": true,
+      "suppressed": false,
+      "fromSpell": true
+     }
+    ],
+    "spellbook": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   }
+  },
+  "trial.idle": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 467,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -10.67646,
+   "y": 2.352642,
+   "z": 1.61368179,
+   "view": [
+    -10.6765,
+    2.3526,
+    1.6137
+   ],
+   "carrier": 1.50000012,
+   "support": 0.85264194,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "FlyBuff",
+   "source": "FlyBuff#1",
+   "mass": {
+    "instance": 1,
+    "bound": 1,
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "caster": "982689ee-087c-4590-9951-a9b3bfb942a0",
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "level": 13,
+    "end": 510516870000,
+    "seconds": 7789.715999999999,
+    "clock": 432619710000,
+    "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Mass Fly: 129:49 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "982689ee-087c-4590-9951-a9b3bfb942a0",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=41; enabled=True; appliedFrame=466; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.388; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "trial.requests": 0,
+  "trial.prepared": 0,
+  "trial.denied": 0
+ }
 }

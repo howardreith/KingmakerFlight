@@ -58,5 +58,85 @@
    "notShown": null
   }
  ],
- "record": null
+ "record": {
+  "input": "injected Rewired stick and button reads; the game's own cursor and ground hit",
+  "buttonInjection": null,
+  "id": "TV5",
+  "loaded": true,
+  "enterPoint": "CapitalTavern_Indoor_Enter",
+  "area": "CapitalTavern_Indoor",
+  "states": [
+   {
+    "t": 11.6,
+    "area": "CapitalTavern_Indoor",
+    "mode": "Default",
+    "dialog": null,
+    "paused": false
+   }
+  ],
+  "mode": "Pause",
+  "linkedBefore": true,
+  "tries": [
+   "0.8: there is not enough clearance for the flyer",
+   "1.2: there is not enough clearance for the flyer",
+   "1.6: ok"
+  ],
+  "fromDoorway": 1.6,
+  "gamepad": true,
+  "opened": true,
+  "steer": {
+   "signs": [
+    1.0,
+    1.0
+   ],
+   "cursorStart": "(800.0, 450.0)",
+   "frames": 400,
+   "closest": 0.891486347,
+   "cursorEnd": "(454.7, 587.4)"
+  },
+  "aimGround": [
+   -18.07222,
+   -1.692772e-05,
+   -11.1510925
+  ],
+  "aimToPoint": 0.891486347,
+  "aimInBackRoom": true,
+  "drawnLabel": "0.0 m · free out of combat\nFlight Tester lands before the low passage and walks through.",
+  "drawnAllowed": true,
+  "labPoint": [
+   -17.8,
+   -1.692772e-05,
+   -12.0
+  ],
+  "cursorAtConfirm": "(454.7, 587.4)",
+  "cursorGround": [
+   -18.0707588,
+   -1.692772e-05,
+   -11.15566
+  ],
+  "cursorToPoint": 0.8866912,
+  "cursorToAim": 0.00479514664,
+  "cursorInBackRoom": true,
+  "messages": [
+   "Flight Tester: following the planned course. Flight Tester lands before the low passage and walks through.",
+   "Flight Tester: walked through the passage and arrived."
+  ],
+  "pathSamples": 103,
+  "crossingLateral": 1.639753,
+  "crossedLine": true,
+  "underLowLintel": false,
+  "lowestOverhead": -1.0,
+  "throughDoorway": false,
+  "lowestOnTheWay": 0.0,
+  "committed": 1,
+  "moves": 2,
+  "message": "Flight Tester: walked through the passage and arrived.",
+  "stage": "done",
+  "passage": "from 0.50 to 0.50 over 8.18 m: unchanged; lowest 1.10 at 2.37 m; 112 samples;  | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 7.79 m",
+  "rest": 0.0154658165,
+  "restFromLabPoint": 0.9060719,
+  "restFromCursor": 0.020048866,
+  "moved": 7.3751936,
+  "height": null
+ }
 }

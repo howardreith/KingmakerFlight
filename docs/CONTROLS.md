@@ -9,7 +9,7 @@ humanoid holds a hover stance (see `HOVER-POSE.md`).
 
 ## Which build this page describes
 
-- **Installed release and source on main: 0.1.6** (tag-free release merge `9b5cb3c`). Everything below is 0.1.6 unless it is
+- **Installed release and source on main: 0.1.6** (release merge `9b5cb3c`, tag `v0.1.6`). Everything below is 0.1.6 unless it is
   marked *unreleased candidate*.
 - **The unreleased candidate** (branch `claude/flight-final`, stacked on the draft pull requests #48 to #57, none merged or
   released; version still 0.1.6). It adds, with no new setting and the same defaults (all three experimental options off):
@@ -353,11 +353,13 @@ out of the scene), the mod retries every frame until it completes.
    real-time order's speed back to the game and clears queued wing-hit landings and the lockout a failed maneuver carries
    across a switch of combat mode. A maneuver that failed in the current turn stays failed for that turn: disabling and
    enabling again does not give it a new roll.
-4. Save only at rest. Flight refuses a save while a flyer **it holds in the air** is climbing, travelling, descending or
-   landing, and says why ("Stop on clear ground and land before saving"); during a fight the game itself does not allow
-   saving. The refused save writes nothing and the earlier slot stays. A character walking on the ground is the game's,
-   not Flight's: a ground walk (including the walk through a low passage after its landing) saves as an ordinary grounded
-   character. A save made at rest, hovering, loads at the saved height over the same floor only when its flight source is
+4. Save only at rest, on clear ground. Flight refuses a save whenever a flyer **it holds** is not safely settled, and says
+   why ("Stop on clear ground and land before saving"): climbing, travelling, descending or landing, an unfinished order, a
+   landing that could not complete where it is, uncertain support or ownership, a missing or expired flight source, or a
+   pending release or placement, so a stationary flyer can be refused too. During a fight the game itself does not allow
+   saving. The refused save writes nothing and the earlier slot stays. With nobody held in the air, a character walking on
+   the ground is the game's: a ground walk (including the walk through a low passage after its landing) saves as an ordinary
+   grounded character; if another member is still held in the air, that flyer decides. A save made at rest, hovering, loads at the saved height over the same floor only when its flight source is
    still there and valid and the placement checks pass on load; otherwise the character loads grounded, as the game placed
    it (lab cells `s17-save-*`: after a passage ending between steps, a teleport to another floor and a real-time fight).
 5. Never remove Flight from a campaign whose characters learned the standalone Fly spell ([FLY-SPELL](FLY-SPELL.md)).

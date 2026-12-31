@@ -89,5 +89,318 @@
    "notShown": "combat under way and the course's walk under way at the decisive hit, and the character alive and unconscious within 1.5 s of it"
   }
  ],
- "record": null
+ "record": {
+  "input": "injected pointer and floor point, resolved game ground click",
+  "destinations": true,
+  "id": "TV5",
+  "loaded": true,
+  "enterPoint": "CapitalTavern_Indoor_Enter",
+  "area": "CapitalTavern_Indoor",
+  "states": [
+   {
+    "t": 12.0,
+    "area": "CapitalTavern_Indoor",
+    "mode": "Default",
+    "dialog": null,
+    "paused": false
+   }
+  ],
+  "mode": "Pause",
+  "fromDoorway": 1.6,
+  "selection": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "stepAtEvent": "walking",
+   "stepAtFire": "walking",
+   "at": [
+    -18.1420174,
+    -4.387591
+   ],
+   "movedInSettle": 4.317985,
+   "movedAfter": 3.17027831,
+   "droppedDelta": 0,
+   "completedDelta": 1,
+   "stage": "done",
+   "stepNow": null,
+   "walkResult": "Interrupt 0.54 m",
+   "airborne": false,
+   "legs": 0,
+   "message": "Flight Tester: walked through the passage and arrived.",
+   "commands": []
+  },
+  "pause": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "stepAtEvent": "walking",
+   "stepAtFire": "walking",
+   "at": [
+    -18.0205631,
+    -4.462635
+   ],
+   "movedWhilePaused": 0.0,
+   "movedInSettle": 4.388396,
+   "movedAfter": 3.04522371,
+   "droppedDelta": 0,
+   "completedDelta": 1,
+   "stage": "done",
+   "stepNow": null,
+   "walkResult": "Interrupt 0.57 m",
+   "airborne": false,
+   "legs": 0,
+   "message": "Flight Tester: walked through the passage and arrived.",
+   "commands": []
+  },
+  "wingsOff": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "stepAtEvent": "landing",
+   "stepAtFire": "landing",
+   "at": [
+    -19.133625,
+    -4.026866
+   ],
+   "movedInSettle": 2.84589076,
+   "movedAfter": 5.25810146,
+   "droppedDelta": 0,
+   "completedDelta": 1,
+   "stage": "done",
+   "stepNow": null,
+   "walkResult": "Interrupt 0.53 m",
+   "airborne": false,
+   "legs": 0,
+   "message": "Flight Tester: walked through the passage and arrived.",
+   "commands": []
+  },
+  "combat": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "stepAtEvent": "walking",
+   "stepAtFire": "walking",
+   "at": [
+    -18.0630245,
+    -4.445524
+   ],
+   "enemy": true,
+   "inCombat": true,
+   "movedInSettle": 0.0668863654,
+   "movedAfter": 0.0,
+   "droppedDelta": 1,
+   "completedDelta": 0,
+   "stage": "dropped: the combat mode changed before the course was finished",
+   "stepNow": null,
+   "walkResult": "Interrupt 0.53 m",
+   "airborne": false,
+   "legs": 0,
+   "message": "Flight Tester: the combat mode changed before the course was finished.",
+   "commands": []
+  },
+  "disable": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "takeoff pending"
+   },
+   "stepAtEvent": "walking",
+   "stepAtFire": "walking",
+   "at": [
+    -18.1262836,
+    -4.375514
+   ],
+   "activeWhenDisabled": false,
+   "movedInSettle": 0.07065861,
+   "movedAfter": 0.0,
+   "droppedDelta": 0,
+   "completedDelta": 0,
+   "stage": "walking",
+   "stepNow": null,
+   "walkResult": "Interrupt 0.53 m",
+   "airborne": false,
+   "legs": 0,
+   "message": null,
+   "commands": [],
+   "activeAfter": true
+  },
+  "unconscious": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "stepAtEvent": "walking",
+   "stepAtFire": "walking",
+   "at": [
+    -18.2147713,
+    -4.344888
+   ],
+   "knockedOut": false,
+   "conscious": true,
+   "canMove": true,
+   "hitPoints": 1,
+   "dead": false,
+   "movedInSettle": 0.180585086,
+   "movedAfter": 0.0,
+   "droppedDelta": 1,
+   "completedDelta": 0,
+   "stage": "dropped: the course was stopped",
+   "stepNow": null,
+   "walkResult": "Interrupt 7.44 m",
+   "airborne": false,
+   "legs": 0,
+   "message": null,
+   "commands": [],
+   "recovered": true
+  },
+  "unconsciousOutOfCombat": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "stepAtEvent": "walking",
+   "stepAtFire": "walking",
+   "at": [
+    -18.2147713,
+    -4.344888
+   ],
+   "knockedOut": false,
+   "conscious": true,
+   "canMove": true,
+   "hitPoints": 1,
+   "dead": false,
+   "movedInSettle": 0.180585086,
+   "movedAfter": 0.0,
+   "droppedDelta": 1,
+   "completedDelta": 0,
+   "stage": "dropped: the course was stopped",
+   "stepNow": null,
+   "walkResult": "Interrupt 7.44 m",
+   "airborne": false,
+   "legs": 0,
+   "message": null,
+   "commands": [],
+   "recovered": true
+  },
+  "unconsciousInCombat": {
+   "enemy": true,
+   "inCombat": false,
+   "inCombatBefore": true,
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "takeoff pending"
+   },
+   "inCombatAtCourse": true,
+   "stepAtEvent": null,
+   "stepAtFire": null,
+   "at": [
+    -19.3322926,
+    -2.32160282
+   ],
+   "hitPointsBefore": 416,
+   "inCombatAtHit": true,
+   "hits": [
+    {
+     "frame": 3889,
+     "inCombat": true,
+     "step": null,
+     "dealt": 418,
+     "took": 334,
+     "hitPointsAfter": 82
+    },
+    {
+     "frame": 3890,
+     "inCombat": true,
+     "step": null,
+     "dealt": 106,
+     "took": 84,
+     "hitPointsAfter": -2
+    }
+   ],
+   "decisiveHit": 1,
+   "inCombatAtDecisiveHit": true,
+   "stepAtDecisiveHit": null,
+   "damageTaken": 418,
+   "knockedOut": true,
+   "conscious": false,
+   "hitPoints": -2,
+   "dead": false,
+   "movedInSettle": 0.0,
+   "movedAfter": 0.0,
+   "droppedDelta": 0,
+   "completedDelta": 0,
+   "stage": "dropped: the course was stopped",
+   "stepNow": null,
+   "walkResult": "Interrupt 7.44 m",
+   "airborne": true,
+   "legs": 0,
+   "message": null,
+   "commands": [],
+   "recovered": false,
+   "recoverySeconds": 6.0,
+   "lifeState": "Unconscious",
+   "damageAfter": 0,
+   "nonLethalAfter": 0,
+   "consciousAfter": false,
+   "canMoveAfter": false
+  },
+  "fallenWingHit": {
+   "inCombatBefore": false,
+   "enemy": true,
+   "inCombat": false,
+   "inCombatAfterStart": false,
+   "joinSeconds": 3.0
+  }
+ }
 }

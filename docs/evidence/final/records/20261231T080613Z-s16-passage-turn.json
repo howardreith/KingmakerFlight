@@ -89,5 +89,920 @@
    "notShown": null
   }
  ],
- "record": null
+ "record": {
+  "input": "injected pointer and floor point, resolved game ground click",
+  "pilot": true,
+  "destinations": true,
+  "id": "TV5",
+  "loaded": true,
+  "enterPoint": "CapitalTavern_Indoor_Enter",
+  "area": "CapitalTavern_Indoor",
+  "states": [
+   {
+    "t": 11.3,
+    "area": "CapitalTavern_Indoor",
+    "mode": "Default",
+    "dialog": null,
+    "paused": false
+   }
+  ],
+  "mode": "Pause",
+  "diceInstalled": true,
+  "pilotSwitch": null,
+  "pictured": {
+   "tries": [
+    "0.8: there is not enough clearance for the flyer",
+    "1.2: there is not enough clearance for the flyer",
+    "1.6: ok"
+   ],
+   "fromDoorway": 1.6,
+   "height": null,
+   "drawnLabel": "",
+   "quoted": 0.0,
+   "drawnAllowed": false,
+   "messages": [
+    "Flight Tester: following the planned course. Flight Tester lands before the low passage and walks through.",
+    "Flight Tester: walked through the passage and arrived."
+   ],
+   "walkEnd": {
+    "result": "Interrupt",
+    "target": "(-17.78, 0.00, -11.82)",
+    "toTarget": 0.434493423,
+    "approachRadius": 0.3,
+    "forcedPathEnd": "(-17.78, 0.00, -11.82), 0 m from the target",
+    "agent": "(-17.34, 0.00, -11.79)",
+    "nearestUnit": "Citizen at 2.66 m, 2.23 m from the target",
+    "commands": [],
+    "turnLeftMetres": null,
+    "commandEvents": [
+     "1017 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch < Effects.Dispatch",
+     "1017 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch",
+     "1052 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < FlightHost.Update",
+     "1052 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < FlightHost.Update"
+    ],
+    "control": {
+     "command": "UnitMoveTo player",
+     "result": "Interrupt",
+     "toTarget": 0.5530688,
+     "commandEvents": [
+      "1017 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch < Effects.Dispatch",
+      "1017 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch",
+      "1052 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < FlightHost.Update",
+      "1052 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < FlightHost.Update"
+     ]
+    }
+   },
+   "committed": 1,
+   "message": null,
+   "stage": "done",
+   "passage": "from 0.50 to 0.50 over 8.85 m: unchanged; lowest 1.10 at 2.36 m; 87 samples;  | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m",
+   "walkResult": "Interrupt 0.43 m",
+   "rest": 0.6002766,
+   "moved": 8.24756,
+   "spent": 0.0
+  },
+  "takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "settleBeforeSpawn": {
+   "surpriseAgesBefore": [
+    43259.75
+   ],
+   "surprisePartsBefore": [
+    59
+   ],
+   "inCombatBeforeWait": false,
+   "surpriseWait": 7.0,
+   "surpriseAgesAfter": [
+    43267.19
+   ],
+   "surprisePartsAfter": [
+    7
+   ],
+   "inCombatAfterWait": false
+  },
+  "beforeCombat": [
+   {
+    "t": 0.0,
+    "commands": [],
+    "legs": 0,
+    "stage": "done",
+    "moving": false,
+    "takeoffPending": false,
+    "height": 0.5
+   }
+  ],
+  "surpriseAgesBefore": [
+   43267.19
+  ],
+  "surprisePartsBefore": [
+   7
+  ],
+  "inCombatBeforeWait": false,
+  "surpriseWait": 0.0,
+  "surpriseAgesAfter": [
+   43267.19
+  ],
+  "surprisePartsAfter": [
+   7
+  ],
+  "inCombatAfterWait": false,
+  "offensiveActions": [],
+  "combat": [
+   {
+    "t": 0.0,
+    "mode": "Default",
+    "inCombat": false,
+    "paused": false,
+    "turnBasedCombat": false,
+    "waitingForUI": false,
+    "waitingForUICount": 0,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 0,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "False",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "False",
+     "<Initialized>k__BackingField": "False",
+     "<RoundNumber>k__BackingField": "0",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "0",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [],
+    "units": []
+   },
+   {
+    "t": 1.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Elina",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": false,
+      "faction": "Neutrals"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.50000006
+     },
+     {
+      "name": "Elina",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 2.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Elina",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": false,
+      "faction": "Neutrals"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.50000006
+     },
+     {
+      "name": "Elina",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 3.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Elina",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": false,
+      "faction": "Neutrals"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.50000006
+     },
+     {
+      "name": "Elina",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 4.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Elina",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": false,
+      "faction": "Neutrals"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.50000006
+     },
+     {
+      "name": "Elina",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   }
+  ],
+  "attackRefusals": 0,
+  "attackRefusalLog": [],
+  "offensiveActionsToTurn": [],
+  "door": {
+   "drawnLabel": "0.0 m · Cost 23.1 ft · Est. left 16.9 ft\nFlight Tester lands before the low passage and walks through.",
+   "quoted": 7.049259,
+   "drawnAllowed": true,
+   "messages": [
+    "Flight Tester: following the planned course. Flight Tester lands before the low passage and walks through.",
+    "Flight Tester: walked through the passage and arrived."
+   ],
+   "walkEnd": {
+    "result": "Success",
+    "target": "(-19.50, 0.00, -8.50)",
+    "toTarget": 0.0,
+    "approachRadius": 0.3,
+    "forcedPathEnd": "(-19.50, 0.00, -8.50), 0 m from the target",
+    "agent": "(-19.50, 0.00, -8.50)",
+    "nearestUnit": "Citizen at 3.18 m, 3.18 m from the target",
+    "commands": [],
+    "turnLeftMetres": 5.17275047,
+    "commandEvents": [
+     "1687 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+     "1725 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch < Effects.Dispatch",
+     "1725 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch",
+     "1757 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < FlightHost.Update",
+     "1757 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < FlightHost.Update",
+     "1758 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+     "1786 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < FlightHost.Update",
+     "1786 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < FlightHost.Update"
+    ]
+   },
+   "committed": 1,
+   "message": "Flight Tester: walked through the passage and arrived.",
+   "stage": "done",
+   "passage": "from 0.50 to 0.50 over 6.55 m: unchanged; lowest 1.10 at 3.23 m; 103 samples;  | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m",
+   "walkResult": "Success 0.00 m",
+   "rest": 0.0,
+   "moved": 6.0,
+   "height": null,
+   "spent": 7.01925
+  },
+  "retake": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "TurnBased",
+   "text": "takeoff pending"
+  },
+  "stop": {
+   "drawnLabel": "0.0 m · Cost 23.1 ft · Est. left 15.2 ft\nFlight Tester lands before the low passage and walks through.",
+   "quoted": 7.049259,
+   "drawnAllowed": true,
+   "stoppedAt": [
+    -19.13966,
+    -7.346915
+   ],
+   "droppedBefore": 0,
+   "messages": [
+    "Flight Tester: the flight was stopped before the course was finished (the order was stopped; the rest of the move was not made)."
+   ],
+   "walkEnd": {},
+   "afterStop": 0.0,
+   "coursesDroppedByStop": 1,
+   "committed": 1,
+   "message": "Flight Tester: the flight was stopped before the course was finished (the order was stopped; the rest of the move was not made).",
+   "stage": "dropped: the flight was stopped before the course was finished (the order was stopped; the rest of the move was not made)",
+   "passage": "from 0.50 to 0.50 over 5.34 m: unchanged; lowest 1.11 at 3.11 m; 69 samples;  | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m",
+   "walkResult": "Success 0.00 m",
+   "rest": 4.860291,
+   "moved": 1.20807719,
+   "height": 0.5,
+   "spent": 1.20807648
+  },
+  "redirect": {
+   "drawnLabel": "0.0 m · Cost 19.2 ft · Est. left 20.8 ft\nFlight Tester lands before the low passage and walks through.",
+   "quoted": 5.84118176,
+   "drawnAllowed": true,
+   "stepAtRedirect": "flying",
+   "airborneAtRedirect": true,
+   "committedBeforeRedirect": 1,
+   "messageAtRedirect": "Check the movement cost and click again to fly.",
+   "notReplaceable": null,
+   "groundClick": "Flight's",
+   "traceAtRedirect": [
+    "f2134 Flight Tester target=0.5 route#1 drawn refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
+    "f2357 Flight Tester target=0.5 route#0 aim started at 4.86 m from 0.5 m",
+    "f2357 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f2362 Flight Tester target=0.5 route#1 preview route asked",
+    "f2362 Flight Tester target=0.5 route#1 route answered #1: 5.34 m, 3 points",
+    "f2363 Flight Tester target=0.5 route#1 drawn allowed",
+    "f2377 Flight Tester target=0.5 route#2 execution route asked",
+    "f2377 Flight Tester target=0.5 route#2 drawn neutral",
+    "f2378 Flight Tester target=0.5 route#2 route answered #2: 5.34 m, 3 points",
+    "f2387 Flight Tester target=0.5 route#0 aim started at 1.96 m from 0.5 m",
+    "f2387 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+    "f2389 Flight Tester target=0.5 route#2 execution route asked",
+    "f2390 Flight Tester target=0.5 route#2 route answered #2: 2.16 m, 2 points",
+    "f2391 Flight Tester target=0.5 route#2 drawn allowed"
+   ],
+   "confirmedAgain": true,
+   "messages": [
+    "Check the movement cost and click again to fly.",
+    "Flight Tester: Fly check: flight order (sharp turn 161°): Fly d20 20 -3 = 17 vs DC 15: success. moving.",
+    "Flight Tester: flight order (sharp turn 161°): Fly d20 20 -3 = 17 vs DC 15: success.\nFlight Tester: arrived."
+   ],
+   "walkEnd": {},
+   "committed": 2,
+   "message": "Flight Tester: flight order (sharp turn 161°): Fly d20 20 -3 = 17 vs DC 15: success.\nFlight Tester: arrived.",
+   "stage": "dropped: a newer order replaced the rest of the course",
+   "passage": "from 0.50 to 0.50 over 5.34 m: unchanged; lowest 1.11 at 3.11 m; 69 samples;  | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m",
+   "walkResult": "Success 0.00 m",
+   "rest": 0.0,
+   "moved": 1.49999988,
+   "height": 0.5,
+   "spent": 4.50702238
+  },
+  "unaffordable": {
+   "ownTurn": true,
+   "remaining": 1.49999952,
+   "drawnLabel": "0.5 m · refused: not enough movement left: 58.1 ft needed, 4.9 ft left",
+   "quoted": 17.7112846,
+   "drawnAllowed": false,
+   "messages": [
+    "Flight Tester: cannot fly there: not enough movement left: 58.1 ft needed, 4.9 ft left."
+   ],
+   "walkEnd": {},
+   "committed": 0,
+   "message": "Flight Tester: cannot fly there: not enough movement left: 58.1 ft needed, 4.9 ft left.",
+   "stage": "dropped: a newer order replaced the rest of the course",
+   "passage": "from 0.50 to 0.50 over 5.34 m: unchanged; lowest 1.11 at 3.11 m; 69 samples;  | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.56 m 0.50->0.50; land at 2.56 m; walk 3.99 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 2.79 m 0.50->0.50; land at 2.79 m; walk 3.76 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m | land and walk: course: fly 1.56 m 0.50->0.50; land at 1.56 m; walk 3.78 m",
+   "walkResult": "Success 0.00 m",
+   "rest": 17.6860867,
+   "moved": 0.0,
+   "height": 0.5,
+   "spent": 0.0
+  },
+  "sill": {
+   "combatEnded": true,
+   "setupClimb": [
+    "altitude pending at 0.5 m",
+    "already at the indoor limit (1.18 m)"
+   ],
+   "heightBeforeCombat": 1.18,
+   "limitText": "already at the indoor limit (1.18 m)",
+   "surpriseAgesBefore": [
+    43308.53
+   ],
+   "surprisePartsBefore": [
+    48
+   ],
+   "inCombatBeforeWait": false,
+   "surpriseWait": 0.0,
+   "surpriseAgesAfter": [
+    43308.53
+   ],
+   "surprisePartsAfter": [
+    48
+   ],
+   "inCombatAfterWait": false,
+   "ownTurn": true,
+   "pilotAtTurn": true,
+   "heightAtTurn": 1.18,
+   "movementAtTurn": 12.192,
+   "sourceAtTurn": "BuffWingsDraconicRed",
+   "bindingAtTurn": {
+    "token": true,
+    "bound": "BuffWingsDraconicRed",
+    "ownerIsFlyer": true,
+    "active": true,
+    "available": "BuffWingsDraconicRed"
+   },
+   "ready": true,
+   "climb": [],
+   "cap": 1.18,
+   "pilot": true,
+   "rise": 0.07827963,
+   "found": true,
+   "end": "(-17.66, 0.00, -4.38)",
+   "drawnLabel": "1.10 m · indoor limit\n1.1 m · Cost 15.4 ft · Est. left 24.6 ft\nFlight Tester descends here to 1.10 m to pass the low passage.",
+   "quoteCost": {
+    "quotes": 22,
+    "ms": 21.772100000000023,
+    "msPerQuote": 0.9896409090909102
+   },
+   "previewSweep": {
+    "stations": 69,
+    "besideStep": 45
+   },
+   "routeCost": "route=4.60m ; fine stations=69|besideStep=45|ms=0.506|refused=higher airspace is unverified indoors. Try a low hover|caps=68|quoteMs=2.253|quoteAllowed=True|course=True ; comb stations=24|besideStep=0|ms=0.179|refused=higher airspace is unverified indoors. Try a low hover|caps=163|quoteMs=3.080|quoteAllowed=True|course=True",
+   "atOrder": {
+    "source": "BuffWingsDraconicRed",
+    "sources": [
+     "BuffWingsDraconicRed"
+    ],
+    "pilot": true,
+    "height": 1.18,
+    "ownTurn": true,
+    "movement": 12.192,
+    "binding": {
+     "token": true,
+     "bound": "BuffWingsDraconicRed",
+     "ownerIsFlyer": true,
+     "active": true,
+     "available": "BuffWingsDraconicRed"
+    }
+   },
+   "clickMessage": "Flight Tester: following the planned course. Flight Tester descends here to 1.10 m to pass the low passage.",
+   "committed": 1,
+   "message": "Flight Tester: arrived.",
+   "recheck": {
+    "refusals": 0,
+    "last": null,
+    "nativeDescents": 0,
+    "nativeLandings": 0
+   },
+   "passage": "from 1.18 to 1.10 over 4.60 m: DescendInPlace 0.00-0.00 m, 1.18->1.10; Fly 0.00-4.60 m, 1.10->1.10; lowest 1.10 at 3.60 m; 68 samples; course: descend here to 1.10; fly 4.60 m 1.10->1.10",
+   "refusalAt": "higher airspace is unverified indoors. Try a low hover @ 0.55 m along, 1.172 m (+0.005), lift 0.027, cap 1.153, at -18.71 0.000 -8.29 (the unverified band, first met there, reported last)",
+   "caps": [
+    "0.20 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.80 0.00 -8.63",
+    "0.40 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.75 0.00 -8.43",
+    "0.43 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.74 0.00 -8.41",
+    "0.45 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.74 0.00 -8.38",
+    "0.48 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.73 0.00 -8.36",
+    "0.50 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.72 0.00 -8.34",
+    "0.53 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.72 0.00 -8.31",
+    "0.55 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.71 0.00 -8.29",
+    "0.58 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.70 0.00 -8.26",
+    "0.60 1.15 air 1.17 Unverified physical 9.00 lift 0.03 at -18.70 0.01 -8.24",
+    "0.62 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.69 0.02 -8.22",
+    "0.64 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.69 0.04 -8.20",
+    "0.67 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.68 0.04 -8.18",
+    "0.69 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.67 0.04 -8.15",
+    "0.71 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.67 0.04 -8.13",
+    "0.73 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.66 0.04 -8.11",
+    "0.76 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.66 0.04 -8.09",
+    "0.78 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -18.65 0.04 -8.07",
+    "0.80 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.65 0.04 -8.05",
+    "1.00 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.59 0.04 -7.85",
+    "1.20 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.54 0.04 -7.66",
+    "1.40 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.49 0.04 -7.47",
+    "1.60 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.44 0.03 -7.27",
+    "1.63 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.43 0.03 -7.25",
+    "1.65 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.43 0.02 -7.23",
+    "1.68 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.42 0.01 -7.20",
+    "1.70 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -18.41 0.00 -7.18",
+    "1.73 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.41 0.00 -7.15",
+    "1.75 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -18.40 0.00 -7.13",
+    "1.78 1.17 fine air 1.19 Unverified physical 9.00 lift 0.01 at -18.39 0.00 -7.10",
+    "1.80 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.39 0.00 -7.08",
+    "2.00 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.33 0.00 -6.89",
+    "2.20 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.28 0.00 -6.69",
+    "2.40 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.23 0.00 -6.50",
+    "2.60 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.18 0.00 -6.31",
+    "2.80 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.13 0.00 -6.11",
+    "3.00 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.08 0.00 -5.92",
+    "3.20 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -18.02 0.00 -5.73",
+    "3.40 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.97 0.00 -5.54",
+    "3.42 1.16 fine air 1.18 Unverified physical 9.00 lift 0.02 at -17.97 0.00 -5.51",
+    "3.44 1.15 fine air 1.17 Unverified physical 9.00 lift 0.03 at -17.96 0.00 -5.49",
+    "3.47 1.14 fine air 1.16 Unverified physical 9.00 lift 0.04 at -17.96 0.00 -5.47",
+    "3.49 1.13 fine air 1.15 Unverified physical 9.00 lift 0.05 at -17.95 0.00 -5.45",
+    "3.51 1.12 fine air 1.14 Unverified physical 9.00 lift 0.06 at -17.94 0.00 -5.43",
+    "3.53 1.12 fine air 1.14 Unverified physical 9.00 lift 0.06 at -17.94 0.00 -5.41",
+    "3.56 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -17.93 0.00 -5.38",
+    "3.58 1.11 fine air 1.13 Unverified physical 9.00 lift 0.07 at -17.93 0.00 -5.36",
+    "3.60 1.10 air 1.12 Unverified physical 9.00 lift 0.08 at -17.92 0.00 -5.34",
+    "3.62 1.13 fine air 1.15 Unverified physical 9.00 lift 0.05 at -17.91 0.03 -5.32",
+    "3.64 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.91 0.08 -5.30",
+    "3.67 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.90 0.08 -5.28",
+    "3.69 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.90 0.08 -5.26",
+    "3.71 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.89 0.08 -5.23",
+    "3.73 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.89 0.08 -5.21",
+    "3.76 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.88 0.08 -5.19",
+    "3.78 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.87 0.08 -5.17",
+    "3.80 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.87 0.08 -5.15",
+    "4.00 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.82 0.08 -4.96",
+    "4.20 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.77 0.08 -4.76",
+    "4.40 1.18 air 1.20 Unverified physical 9.00 lift 0.00 at -17.71 0.08 -4.57",
+    "4.43 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.71 0.08 -4.54",
+    "4.45 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.70 0.08 -4.52",
+    "4.48 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.69 0.08 -4.50",
+    "4.50 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.69 0.08 -4.47",
+    "4.53 1.18 fine air 1.20 Unverified physical 9.00 lift 0.00 at -17.68 0.07 -4.45",
+    "4.55 1.12 fine air 1.14 Unverified physical 9.00 lift 0.06 at -17.67 0.02 -4.42",
+    "4.58 1.10 fine air 1.12 Unverified physical 9.00 lift 0.08 at -17.67 0.00 -4.40",
+    "4.60 1.11 air 1.13 Unverified physical 9.00 lift 0.07 at -17.66 0.00 -4.38"
+   ],
+   "capSamples": 68,
+   "capSamplesBesideStep": 45,
+   "rest": 0.0,
+   "height": 1.1,
+   "landed": false,
+   "underLimit": 0.07999992
+  },
+  "landStop": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "drawnLabel": "",
+   "quoted": 0.0,
+   "drawnAllowed": false,
+   "stepAtStop": "landing",
+   "stoppedAt": [
+    -19.16241,
+    -4.0169034
+   ],
+   "droppedBefore": 2,
+   "messages": [
+    "Flight Tester: the course was stopped."
+   ],
+   "walkEnd": {},
+   "afterStop": 0.0,
+   "coursesDroppedByStop": 1,
+   "committed": 1,
+   "message": "Flight Tester: the course was stopped.",
+   "stage": "dropped: the course was stopped",
+   "passage": "from 0.50 to 0.50 over 8.85 m: unchanged; lowest 1.10 at 2.36 m; 87 samples; course: descend here to 1.10; fly 4.60 m 1.10->1.10 | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m | land and walk: course: fly 0.39 m 0.50->0.50; land at 0.39 m; walk 8.47 m",
+   "walkResult": "Success 0.00 m",
+   "rest": 8.098518,
+   "moved": 0.357237667,
+   "height": null,
+   "spent": 0.0
+  },
+  "heldSecond": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "firstHeld": {
+    "landings": 1,
+    "descents": 0,
+    "decision": "Flight Tester 0.50 m over 8.85 m: Fly 0.00-8.85 m, 0.50->0.50 (there is not enough clearance for the flyer)",
+    "height": 0.496385783,
+    "firstMove": "UnitMoveTo#2240512"
+   },
+   "atStop": {
+    "heldNow": "Flight Tester landing move UnitMoveTo#2240512",
+    "move": "UnitMoveTo#2240512",
+    "firstRunning": true,
+    "landingHeld": true,
+    "airborne": true,
+    "frame": 3798
+   },
+   "afterStop": {
+    "airborne": false,
+    "rest": 8.276414,
+    "message": "Flight Tester: there is not enough clearance for the flyer.",
+    "firstMoveFinished": true,
+    "firstMoveResult": "Interrupt"
+   },
+   "secondMove": "UnitMoveTo#-1287124480",
+   "secondDistinct": true,
+   "progressBySecond": 7.74817,
+   "second": {
+    "rest": 0.550415933,
+    "airborne": false,
+    "landings": 0,
+    "descents": 0,
+    "decision": "Flight Tester 0.50 m over 8.85 m: Fly 0.00-8.85 m, 0.50->0.50 (there is not enough clearance for the flyer)",
+    "message": null
+   }
+  }
+ }
 }

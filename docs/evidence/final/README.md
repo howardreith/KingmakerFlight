@@ -46,10 +46,12 @@ files with no conflict resolution.
 
 | Build | Source | Product DLL | What it contains |
 |---|---|---|---|
-| Fallback | `9b5cb3c` | `65371d46…` | release 0.1.6 |
-| Pre-integration tip | `94a37907` | `91763a42…` | S19–S28 as reviewed in their drafts, S21 without its round-3 corrections |
-| Round-1 candidate | `e63cf9a9` (reviewed as `63d54615`) | `b1dd9255…` | the tip plus S21's round-3 corrections |
-| Round-2 candidate | `58304fbc`; its successors change only the harness and documents | `8adb27a0…` | the round-1 candidate plus R1-F3 (`94dda590`) and R1-F4 (`58304fbc`) |
+| Fallback | `9b5cb3c` (tag `v0.1.6`) | `65371d46…` | release 0.1.6, accepted by the owner |
+| Earlier S28 prototype | `94a37907` | `91763a42…` | an earlier S28 head, tested by `final-1` to `final-3`; eleven S28 commits lie between it and the S28 tip (`git log 94a37907..2c05d55b`), and their only product change is `Core/AerialShadow.cs` (the shadow plan used by S28's lab-only enemy pilot), plus harness and verifier corrections |
+| S28 tip, the merge parent | `2c05d55b` (the same product source as the parked `157a2b87`) | `85e27e43…` (S28's own receipts) | S19–S28 as parked, S21 without its round-3 corrections |
+| Round-1 candidate | `e63cf9a9`: merge `c0950a9e` of `2c05d55b` and S21's `24bbb265`, plus documents (reviewed as `63d54615`) | `b1dd9255…` | the S28 tip plus S21's round-3 corrections |
+| Round-2 candidate | `58304fbc` (reviewed as `959b8d0f`) | `8adb27a0…` | the round-1 candidate plus R1-F3 (`94dda590`) and R1-F4 (`58304fbc`) |
+| Round-3 candidate | `e1ee6e88`; its successors change only documents | `f582c0f5…` | the round-2 candidate plus R2-F3 |
 
 ## Round 1 corrections (product)
 
@@ -79,6 +81,23 @@ Every block ran both stacks through the guarded gate, with the reservation relea
 | `final-r1d` | `58304fbc` | + R1-F3 and R1-F4 | every cell passes; the lock's interruptions are handled as genuine (`emptyIgnored` 0) (`20261231T040444Z`, `040653Z`) | every cell passes (`20261231T040921Z`, `041034Z`) |
 
 After `final-r1c`, the key lock cell requires the lock's interruptions not to be ignored (`3ed9ca9b`), which `final-r1c`'s build fails and `final-r1d`'s passes. Run IDs are in the [attempt ledger](LEDGER.md) and records in [records](records).
+
+## Round 2 correction (product)
+
+- **R2-F3, a held panel press.** R1-F3 covered a key climb offer and the risk the panel shows. A mouse press held on the panel's
+  Land, or on Confirm for a step lower, has neither, yet its release compares the order terms, which include the command epoch.
+  An empty AI-only interruption of the idle flyer's list was therefore still handled as genuine and voided the held press
+  ("another order or combat mode began while the button was held; nothing was done").
+  - The fix (`e1ee6e88`): `FlightPanel.HoldsOrderPress` counts a press held on Land or Confirm (or ending this frame) as Flight
+    work on the shown character's list. A Stop, a replacing command or a control lock still changes the terms and voids it.
+  - The cells (`67ed4c9b`, added to `final-confirm-open`): a real press through Unity pointer events on the panel's own button
+    (down, the interruption five frames later, then up and click in one frame), so the held-press comparison runs, unlike the
+    direct invocation of R1-F3's panel cells.
+
+| Block | Source | Product | held land / lower, empty interruption | held land / lower, Stop |
+|---|---|---|---|---|
+| `final-r3a` | `67ed4c9b` | round-2 product (`8adb27a0…`) | both fail on both stacks: the release did nothing and said the panel changed while held (`20261231T124011Z`, `124300Z`) | both pass: nothing done, the same message |
+| `final-r3b` | `e1ee6e88` | + R2-F3 (`f582c0f5…`) | both pass on both stacks: Lower descends to 0.5 m, Land lands; the interruption ignored as empty (`20261231T125149Z`, `125437Z`) | both pass: nothing done, the same message; `final-lock-open` also passes (`125746Z`, `125900Z`) |
 
 ## Round 1 corrections (harness and verifier)
 
@@ -115,7 +134,7 @@ the failed runs are kept and counted in the [attempt ledger](LEDGER.md).
 
 | Block | Source | Product DLL | Runs | Result |
 |---|---|---|---|---|
-| `final-1` | `94a37907` | `91763a42…` | 46 scheduled; the Call of the Wild save reader was skipped (its writer spec mistyped) | every failure retained or known; `s22-formation` Take failed once |
+| `final-1` | `94a37907` (the earlier prototype: a comparison with it holds for cells the S28 pilot's shadow plan does not reach) | `91763a42…` | 46 scheduled; the Call of the Wild save reader was skipped (its writer spec mistyped) | every failure retained or known; `s22-formation` Take failed once |
 | `final-2` | `94a37907` | `91763a42…` | the Call of the Wild save writer and reader | pass → pass |
 | `final-3` | `94a37907` | `91763a42…` | `s22-formation-open` Flight alone, second attempt | Take passes; the known S22 three fail. Take is an intermittent, first failure kept |
 | `final-k2` | `e63cf9a9` | `b1dd9255…` | 56 scheduled plus one relaunch | every failure retained or known |
@@ -125,6 +144,10 @@ the failed runs are kept and counted in the [attempt ledger](LEDGER.md).
 | `final-r2c` | `cde54100` | `8adb27a0…` | 6: the world practice on both stacks, two walking-save pairs | the world practice passes on both stacks; both walking-save writers pass; both readers stopped in the harness (no companion in the saved party) |
 | `final-r2d` | `a2b77088` | `8adb27a0…` | 8: two walking-save pairs, both practices on both stacks | the walking-save pairs pass on both stacks; the world practice passes; the combat practice's setup failed on both (its landing during the takeoff's last leg) |
 | `final-r2e` | `d132b716` | `8adb27a0…` | 4: both practices on both stacks | all four pass; the practice source and the identities in [PLAYTEST-CANDIDATE.md](../../PLAYTEST-CANDIDATE.md#private-practice-on-the-disposable-fixture) |
+| `final-k3d` | `959b8d0f` | `8adb27a0…` | 4: the cold-restored Fly practice (writer and practice) on both stacks | all pass |
+| `final-r3a` | `67ed4c9b` | `8adb27a0…` | 2: `final-confirm-open` with the held-press cells, both stacks | the held empty cells fail on the round-2 product (the old result); the Stop cells pass |
+| `final-r3b` | `e1ee6e88` | `f582c0f5…` | 4: `final-confirm-open` and `final-lock-open`, both stacks | all pass |
+| `final-k3e` | `e1ee6e88` | `f582c0f5…` | 8: the three practices (world, combat, cold Fly writer and practice) on both stacks, the practice source | all pass |
 
 **The no-result launch** `20261231T003209Z-s21-interrupt-open` (Flight alone, `final-k2`) has its own transaction in
 [RECEIPTS.md](RECEIPTS.md#the-no-result-launch-20261231t003209z-s21-interrupt-open). The game copy's `steam_api64` plugin failed to
@@ -155,8 +178,23 @@ managed heap's change over the window, the whole game's, not Flight's.
 - **Hovering idle.** No route or preview asked for again, and the readout built nothing again while its text was unchanged.
 - **The quote's own cost** (the pointer resting 3 s over a destination, quoting every frame): 63 and 64 quotes, 0.043 and 0.062 ms
   each.
-- **After disabling.** Flight inactive, nothing owned, no route or preview asked for. One system still runs: the host's per-frame
-  controller tick (`FlightHost.Update`), kept alive while disabled so releases can finish: 0.010 ms and about 225 bytes per frame. Enabled again afterwards, Flight was active.
+- **After disabling: what was measured.** Flight inactive, nothing owned, no route or preview asked for during the 10 s window. The
+  frame-cost probe times only the calls inside its markers; while disabled, the only marked call left is the host's `Tick`
+  ("controller", 0.010 ms and about 225 bytes per frame). The rest of `FlightHost.Update` runs outside that marker and was not timed:
+  the save timeout check, closing the gamepad flight mode, retrying Wings rollbacks and hiding the panel.
+- **After disabling: what stays installed, not measured.** Disabling stops accepting flight and releases every flyer; it does not
+  unhook Flight from the game (that happens only when the mod is unloaded, `FlightApi.Shutdown`). Remaining while disabled:
+
+  | Kept | What it can still do | Its guard while disabled |
+  |---|---|---|
+  | `FallObserver` (a global damage handler) | records damage to a flyer held in the air, or released within the last 5 s | none of its own: a flyer released by the disable is still observed for 5 s |
+  | `WingHits` (a global damage handler) | queues a wing-hit check | only for a flyer the pilot covers that Flight still holds in the air, so nothing once all are released |
+  | `FlightTravel`, `FlightPilot` (turn start and end) | begin a turn's travel record; end a lockout of a landed flyer with its turn; note the acting unit's command list | travel only with the pilot on; the lockout and list notes run on every turn start or end |
+  | `FlightHost`, `FlightPoseReset`, `HoverPoseHost` (per-frame components) | the host's update (above); restoring and applying hover poses | the pose components iterate the rigs and owned flyers, empty once all are released |
+  | The game hooks (Harmony patches) | each hook runs on its game call | most return at once when Flight is inactive; they were not inventoried one by one here |
+
+  The disabled window saw no damage and no turn change, so these event paths did no work there; their cost when they fire is not
+  measured.
 - **Earlier flying figures withdrawn.** Every flying window before this block (S17 through `final-r2`) gave the next order on the
   frame after a click, before its route was answered, so the flyer was redirected about every 0.3 s (18–20 orders, about 6.5 m).
   Those windows measured repeated re-ordering, not flight. The harness now counts an order as flying while its commit is pending and

@@ -626,6 +626,112 @@ Provider in `20261231T113759Z-r01-world-practice`: CallOfTheWild, 1.14.4c-2.1; a
 
 Provider in `20261231T115322Z-s19-practice-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
 
+## final-k3d
+
+Gate (`959b8d0`): RESULT total=961 passed=961 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=123 passed=123 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 959b8d0fa9f43807d7ab2ee8c414df19085dbea7 743984e6aa3f820ab68e5389ebb3f5b34fa9b11a04838585e6fe99fd1fddac91
+    Package PASS product=8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8 harness=4af2f3ff20248db105e0f23f68e55aa3e6a8e75a7b8cc1ecfcd987d60c5ccc8a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T115322Z-s19-practice-open unchanged saves since run 20261231T115322Z-s19-practice-open=True
+    Protected continuity PASS. WhatIf s13-air-write [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 959b8d0fa9f43807d7ab2ee8c414df19085dbea7 743984e6aa3f820ab68e5389ebb3f5b34fa9b11a04838585e6fe99fd1fddac91
+    Package PASS product=8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8 harness=4af2f3ff20248db105e0f23f68e55aa3e6a8e75a7b8cc1ecfcd987d60c5ccc8a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T115322Z-s19-practice-open unchanged saves since run 20261231T115322Z-s19-practice-open=True
+    Protected continuity PASS. WhatIf s13-air-write [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261231T122152Z-s13-air-write`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261231T122313Z-s13-air-practice`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## final-r3a
+
+Gate (`67ed4c9`): RESULT total=961 passed=961 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=123 passed=123 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 67ed4c9b9932b7f6f3043c53d7c469533ce4cda8 aab183f4deeb68e94eab9ffcae8c0ff482feb0bf004408dadfaa38ab448f6be3
+    Package PASS product=8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8 harness=94f21d846c0fbd89d0ea17afde5159f2c93407e6f257f45c627a6f90c803882a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T122313Z-s13-air-practice unchanged saves since run 20261231T122313Z-s13-air-practice=True
+    Protected continuity PASS. WhatIf final-confirm-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 67ed4c9b9932b7f6f3043c53d7c469533ce4cda8 aab183f4deeb68e94eab9ffcae8c0ff482feb0bf004408dadfaa38ab448f6be3
+    Package PASS product=8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8 harness=94f21d846c0fbd89d0ea17afde5159f2c93407e6f257f45c627a6f90c803882a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T122313Z-s13-air-practice unchanged saves since run 20261231T122313Z-s13-air-practice=True
+    Protected continuity PASS. WhatIf final-confirm-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261231T124300Z-final-confirm-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## final-r3b
+
+Gate (`e1ee6e8`): RESULT total=961 passed=961 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=123 passed=123 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS e1ee6e88b433472ecb5ed922aa0321facf5a370b fd5379a8e6bd3289da2cec9a7b3782d6eb935921a99de0daad770bd4f974fbcc
+    Package PASS product=f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7 harness=94f21d846c0fbd89d0ea17afde5159f2c93407e6f257f45c627a6f90c803882a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T124300Z-final-confirm-open unchanged saves since run 20261231T124300Z-final-confirm-open=True
+    Protected continuity PASS. WhatIf final-confirm-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS e1ee6e88b433472ecb5ed922aa0321facf5a370b fd5379a8e6bd3289da2cec9a7b3782d6eb935921a99de0daad770bd4f974fbcc
+    Package PASS product=f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7 harness=94f21d846c0fbd89d0ea17afde5159f2c93407e6f257f45c627a6f90c803882a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T124300Z-final-confirm-open unchanged saves since run 20261231T124300Z-final-confirm-open=True
+    Protected continuity PASS. WhatIf final-confirm-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261231T125437Z-final-confirm-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261231T125900Z-final-lock-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## final-k3e
+
+Gate (`e1ee6e8`): RESULT total=961 passed=961 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=123 passed=123 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS e1ee6e88b433472ecb5ed922aa0321facf5a370b 965e2577b317404864f5b7889b70b3c274723a33f831ddedc743defe25dfb3be
+    Package PASS product=f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7 harness=94f21d846c0fbd89d0ea17afde5159f2c93407e6f257f45c627a6f90c803882a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T125900Z-final-lock-open unchanged saves since run 20261231T125900Z-final-lock-open=True
+    Protected continuity PASS. WhatIf s19-practice-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS e1ee6e88b433472ecb5ed922aa0321facf5a370b 965e2577b317404864f5b7889b70b3c274723a33f831ddedc743defe25dfb3be
+    Package PASS product=f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7 harness=94f21d846c0fbd89d0ea17afde5159f2c93407e6f257f45c627a6f90c803882a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T125900Z-final-lock-open unchanged saves since run 20261231T125900Z-final-lock-open=True
+    Protected continuity PASS. WhatIf s19-practice-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261231T131426Z-r01-world-practice`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261231T132948Z-s19-practice-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261231T134334Z-s13-air-write`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261231T134457Z-s13-air-practice`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
 ## The no-result launch `20261231T003209Z-s21-interrupt-open`
 
 From its own guarded run summary (private paths and the process ID removed). It was the `final-k2` block's first launch of
@@ -666,3 +772,18 @@ In `final-r2` the private batch tool counted a refusal as a failed launch and re
   or any launch. It was restarted with `cde54100`.
 - `final-r2d`, first start: the protected preflight was given the reader scenario, which needs a writer run ID, and stopped before
   any launch. It was restarted with the writer scenario.
+
+## The practice recipe's no-launch part, run verbatim (31 December, after `final-k3e`)
+
+The guarded sequence printed in PLAYTEST-CANDIDATE.md was run as written in the lab's run worktree at `e1ee6e88`, up to (not
+including) any launch: `git status --porcelain` printed nothing after the checkout and again after the gate; the gate log
+`gate-e1ee6e8.txt`, outside the checkout, ended "Gate passed."; and every preflight printed:
+
+    Source PASS e1ee6e88b433472ecb5ed922aa0321facf5a370b
+    Package PASS product=f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7 harness=94f21d846c0fbd89d0ea17afde5159f2c93407e6f257f45c627a6f90c803882a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected continuity PASS. ... copy identity, loader baseline and immutable fixture verified. No game started.
+    WhatIf PASS
+
+for `r01-world-practice` and `s19-practice-open` on Flight alone and with Call of the Wild, `s13-air-write` on Flight alone, and
+`s13-air-practice` with the rehearsal writer `20261231T133647Z-s13-air-write`. A second, accidental start of the same dry run was
+stopped during its gate, before any preflight; it held no lock or reservation and left the worktree clean.

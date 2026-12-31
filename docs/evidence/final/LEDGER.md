@@ -300,6 +300,24 @@ Every attempt of every FINAL block, from the private batch summaries (one line p
 | `final-r2e` | `r01-world-practice@cotw` | 1 | launched | `20261231T113759Z-r01-world-practice` | pass | released | `d132b716` | `8adb27a0` | - |
 | `final-r2e` | `s19-practice-open` | 1 | launched | `20261231T114638Z-s19-practice-open` | pass | released | `d132b716` | `8adb27a0` | - |
 | `final-r2e` | `s19-practice-open@cotw` | 1 | launched | `20261231T115322Z-s19-practice-open` | pass | released | `d132b716` | `8adb27a0` | - |
+| `final-k3d` | `s13-air-write` | 1 | launched | `20261231T121507Z-s13-air-write` | pass | released | `959b8d0f` | `8adb27a0` | - |
+| `final-k3d` | `s13-air-practice<s13-air-write` | 1 | launched | `20261231T121610Z-s13-air-practice` | pass | released | `959b8d0f` | `8adb27a0` | `20261231T121507Z-s13-air-write` |
+| `final-k3d` | `s13-air-write@cotw` | 1 | launched | `20261231T122152Z-s13-air-write` | pass | released | `959b8d0f` | `8adb27a0` | - |
+| `final-k3d` | `s13-air-practice@cotw<s13-air-write` | 1 | launched | `20261231T122313Z-s13-air-practice` | pass | released | `959b8d0f` | `8adb27a0` | `20261231T122152Z-s13-air-write` |
+| `final-r3a` | `final-confirm-open` | 1 | launched | `20261231T124011Z-final-confirm-open` | fail | released | `67ed4c9b` | `8adb27a0` | - |
+| `final-r3a` | `final-confirm-open@cotw` | 1 | launched | `20261231T124300Z-final-confirm-open` | fail | released | `67ed4c9b` | `8adb27a0` | - |
+| `final-r3b` | `final-confirm-open` | 1 | launched | `20261231T125149Z-final-confirm-open` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-r3b` | `final-confirm-open@cotw` | 1 | launched | `20261231T125437Z-final-confirm-open` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-r3b` | `final-lock-open` | 1 | launched | `20261231T125746Z-final-lock-open` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-r3b` | `final-lock-open@cotw` | 1 | launched | `20261231T125900Z-final-lock-open` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-k3e` | `r01-world-practice` | 1 | launched | `20261231T130610Z-r01-world-practice` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-k3e` | `r01-world-practice@cotw` | 1 | launched | `20261231T131426Z-r01-world-practice` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-k3e` | `s19-practice-open` | 1 | launched | `20261231T132306Z-s19-practice-open` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-k3e` | `s19-practice-open@cotw` | 1 | launched | `20261231T132948Z-s19-practice-open` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-k3e` | `s13-air-write` | 1 | launched | `20261231T133647Z-s13-air-write` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-k3e` | `s13-air-practice<s13-air-write` | 1 | launched | `20261231T133752Z-s13-air-practice` | pass | released | `e1ee6e88` | `f582c0f5` | `20261231T133647Z-s13-air-write` |
+| `final-k3e` | `s13-air-write@cotw` | 1 | launched | `20261231T134334Z-s13-air-write` | pass | released | `e1ee6e88` | `f582c0f5` | - |
+| `final-k3e` | `s13-air-practice@cotw<s13-air-write` | 1 | launched | `20261231T134457Z-s13-air-practice` | pass | released | `e1ee6e88` | `f582c0f5` | `20261231T134334Z-s13-air-write` |
 
 ## Skipped
 

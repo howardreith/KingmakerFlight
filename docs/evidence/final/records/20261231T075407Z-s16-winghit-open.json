@@ -89,5 +89,117 @@
    "notShown": null
   }
  ],
- "record": null
+ "record": {
+  "input": "the game's RuleDealDamage from the ally, out of combat",
+  "armourRemoved": "ScalemailStandard",
+  "offHandRemoved": "LightShield",
+  "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+  "flyModifierTotal": 2,
+  "diceInstalled": true,
+  "pilotSwitch": null,
+  "takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "high": {
+   "case": "high, failed",
+   "setup": null,
+   "before": 5.0,
+   "checks": 1,
+   "failures": 1,
+   "drops": 1,
+   "touchdowns": 0,
+   "after": 1.9519999,
+   "log": "Flight Tester · hit while flying · Fly 1 + 2 = 3 vs DC 10 · failed. Drops 10 ft to 1.95 m; no movement spent.",
+   "logged": 1
+  },
+  "success": {
+   "case": "success",
+   "setup": null,
+   "before": 3.0,
+   "checks": 1,
+   "failures": 0,
+   "drops": 0,
+   "touchdowns": 0,
+   "after": 3.0,
+   "log": "Flight Tester · hit while flying · Fly 20 + 2 = 22 vs DC 10 · succeeded. Stays aloft.",
+   "logged": 1
+  },
+  "zero": {
+   "case": "zero damage",
+   "before": 3.0,
+   "checks": 0,
+   "failures": 0,
+   "drops": 0,
+   "touchdowns": 0,
+   "after": 3.0,
+   "log": null,
+   "logged": 0
+  },
+  "two": {
+   "case": "two components",
+   "setup": null,
+   "before": 6.0,
+   "checks": 1,
+   "failures": 0,
+   "drops": 0,
+   "touchdowns": 0,
+   "after": 6.0,
+   "log": "Flight Tester · hit while flying · Fly 20 + 2 = 22 vs DC 10 · succeeded. Stays aloft.",
+   "logged": 1
+  },
+  "twice": {
+   "case": "two hits",
+   "before": 6.0,
+   "checks": 2,
+   "failures": 0,
+   "drops": 0,
+   "touchdowns": 0,
+   "after": 6.0,
+   "log": "Flight Tester · hit while flying · Fly 20 + 2 = 22 vs DC 10 · succeeded. Stays aloft.",
+   "logged": 2
+  },
+  "low": {
+   "case": "low, failed",
+   "setup": null,
+   "before": 0.5,
+   "checks": 1,
+   "failures": 1,
+   "drops": 0,
+   "touchdowns": 1,
+   "after": null,
+   "log": "Flight Tester · hit while flying · Fly 1 + 2 = 3 vs DC 10 · failed. Drops 10 ft and touches down safely; no damage.",
+   "logged": 1
+  },
+  "pause": {
+   "case": "hit, then paused the same frame",
+   "before": 5.0,
+   "checksWhilePaused": 0,
+   "dropsWhilePaused": 0,
+   "heightWhilePaused": 5.0,
+   "checksAfter": 1,
+   "dropsAfter": 1,
+   "after": 1.9519999
+  },
+  "off": {
+   "case": "pilot off",
+   "pilotOff": null,
+   "pilotNow": false,
+   "setup": null,
+   "before": 2.0,
+   "checks": 0,
+   "failures": 0,
+   "drops": 0,
+   "touchdowns": 0,
+   "after": 2.0,
+   "log": null,
+   "logged": 0
+  }
+ }
 }
