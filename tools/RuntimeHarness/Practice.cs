@@ -109,7 +109,9 @@ namespace KingmakerFlight.RuntimeHarness
             var up = Outcome(a, "ascend");
             yield return Frames(2);
             float upAt = Time.realtimeSinceStartup;
-            yield return Until(3f, () => ReachedStep(a, 0.5f));
+            // FINAL r2b (20261231T093119Z, 093537Z): at 0.4996 m the takeoff's own leg was still finishing (one leg, its descent
+            // pending) and the landing was refused "wait for a safe height"; the takeoff is now awaited until it has settled.
+            yield return Until(3f, () => ReachedStep(a, 0.5f) && product.AimLegCount == 0 && !product.AimDescentPending && !product.AimCommitPending);
             float upSeconds = Time.realtimeSinceStartup - upAt;
             bool bound = up.Accepted && ReachedStep(a, 0.5f);
             var state = new JObject

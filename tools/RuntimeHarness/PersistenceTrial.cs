@@ -262,7 +262,7 @@ namespace KingmakerFlight.RuntimeHarness
             // where the visit left it, its view elsewhere than its unit, so the at-rest snapshot failed. The walking save needs
             // nobody airborne: the companion grounded and not held by Flight.
             bool otherReady = WalkingSave
-                ? trial["other"]["owned"].Type == JTokenType.Null && (float)trial["other"]["carrier"] == 0f
+                ? !Game.Instance.Player.Party.Contains(second) || trial["other"]["owned"].Type == JTokenType.Null && (float)trial["other"]["carrier"] == 0f
                 : (bool)trial["other"]["ok"];
             RequireSave("legal before request", legal && otherReady, before);
             evidence.Shot("save-before" + suffix);
