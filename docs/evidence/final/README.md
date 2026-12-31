@@ -136,7 +136,7 @@ the failed runs are kept and counted in the [attempt ledger](LEDGER.md).
 |---|---|---|---|---|
 | `final-1` | `94a37907` (the earlier prototype: a comparison with it holds for cells the S28 pilot's shadow plan does not reach) | `91763a42…` | 46 scheduled; the Call of the Wild save reader was skipped (its writer spec mistyped) | every failure retained or known; `s22-formation` Take failed once |
 | `final-2` | `94a37907` | `91763a42…` | the Call of the Wild save writer and reader | pass → pass |
-| `final-3` | `94a37907` | `91763a42…` | `s22-formation-open` Flight alone, second attempt | Take passes; the known S22 three fail. Take is an intermittent, first failure kept |
+| `final-3` | `94a37907` | `91763a42…` | `s22-formation-open` Flight alone, run again (beyond the S22 cells' attempts: diagnostic) | Take passes, a diagnostic result (Take was exhausted by S22 `224915Z` and `final-1`); the known S22 three fail, blocked in S22 |
 | `final-k2` | `e63cf9a9` | `b1dd9255…` | 56 scheduled plus one relaunch | every failure retained or known |
 | `final-k3`, `final-k3b` | `11a1f890`, `0091b8bd` | `b1dd9255…` | the practice sessions on both stacks | k3 failed in its setup (kept); k3b passed |
 | `final-r2` | `3ed9ca9b` | `8adb27a0…` | 115 scheduled: 112 launched, three readers refused before launch (their writers had failed) | every FINAL cell passes; each other failure is retained or a harness fault corrected above |
