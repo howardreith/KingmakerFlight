@@ -1,0 +1,83 @@
+{
+ "run": "20261231T010437Z-s17-save-fight-read",
+ "scenario": "s17-save-fight-read",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "e63cf9a956149f7d5f60505cb725a6bdf3a04b4b",
+ "dirty": false,
+ "dll_sha256": "b1dd925578f76a5fb8c864349cb07c6908bd28cc61dd674000a81b40fe2514a5",
+ "harness_sha256": "d21a3da656eb8701938d443ef4ab21bb82fa2cb5ad8e69cac65ce792866fa5fa",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: light on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: restored airborne, out of combat",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: landed on the saved floor",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: light off",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}
