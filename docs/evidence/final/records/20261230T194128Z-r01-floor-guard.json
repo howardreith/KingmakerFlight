@@ -1,0 +1,143 @@
+{
+ "run": "20261230T194128Z-r01-floor-guard",
+ "scenario": "r01-floor-guard",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "94a37907e928885bd1c75d3cab56dfd78389c547",
+ "dirty": false,
+ "dll_sha256": "91763a42d9d8eaae342aa8d05e35fb6b0704a4e9faafb81f32b50516d7c3fff2",
+ "harness_sha256": "e74e3f3e74689056cb9462a54ba88b37c9980672199fedb85894555602f76e59",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: ordinary settings",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor refusal: VT6",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor aimed: VT6",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: ridge landing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: VT6-low",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: TR2-ground",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor refusal: TR2",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: TR2-low",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: TR2-ordinary",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: TR2-exit",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: sky-ground",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: sky-air",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor pair: sky",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: native unforced move",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: replacement takeover",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "floor: view replacement",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

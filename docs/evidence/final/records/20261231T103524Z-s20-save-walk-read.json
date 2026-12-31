@@ -1,0 +1,61 @@
+{
+ "run": "20261231T103524Z-s20-save-walk-read",
+ "scenario": "s20-save-walk-read",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "cde541003d130667112a30b7cb47e5b17f036bb4",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ed03299ba9067e7ec07165350a2b70b8508bd1507cf170719a02687fee8ee2db",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "required check missing: save: first control",
+   "required check missing: save: stable before input",
+   "required check missing: save: restored grounded with nothing resuming",
+   "required check missing: save: still after two seconds",
+   "required check missing: save: a new move after the load",
+   "required check missing: save: a takeoff after the load",
+   "required check missing: save: only the load counter changed",
+   "required check missing: save: bounded operations",
+   "scenario status 'error'",
+   "unexpected save operations",
+   "something resumed after the load",
+   "cold snapshot 'first' failed",
+   "cold snapshot 'idle' failed",
+   "cold snapshot 'still' failed",
+   "no new move after the load",
+   "no takeoff after the load",
+   "save trial: The property 'requests' cannot be found on this object. Verify that the property exists."
+  ],
+  "not_shown": [],
+  "status": "error",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

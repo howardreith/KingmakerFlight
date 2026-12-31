@@ -1,0 +1,92 @@
+{
+ "run": "20261230T194404Z-s16-indoor",
+ "scenario": "s16-indoor",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "94a37907e928885bd1c75d3cab56dfd78389c547",
+ "dirty": false,
+ "dll_sha256": "91763a42d9d8eaae342aa8d05e35fb6b0704a4e9faafb81f32b50516d7c3fff2",
+ "harness_sha256": "e74e3f3e74689056cb9462a54ba88b37c9980672199fedb85894555602f76e59",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "scenario status 'failed'"
+  ],
+  "not_shown": [
+   "indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted not shown: the flyer's own turn, selected by the game or the pointer, and the order a pointer click on the ground with the flyer alone selected at the press"
+  ],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor cap: a drag far above the indoor band stops at the headroom with a quiet label and reverses at once",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor order: the capped level order flies to its point with no clearance refusal",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor key: a climb key at the cap stops there and says so",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor doorway: a level order through the tavern doorway arrives without height keys, landing to walk through when it must (a 10 s pause during the landing)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor sill: a level order at the indoor limit across a sill or ramp arrives in one order without landing, as high as the passage allows, and one climb-key press reaches the limit again",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor teleport: Dimension Door pinned above the tavern's ceiling arrives lowered to the indoor limit there",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor arch: a high level order descends before the arch, passes low, climbs back where it can and arrives",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted",
+   "passed": false,
+   "notShown": "the flyer's own turn, selected by the game or the pointer, and the order a pointer click on the ground with the flyer alone selected at the press"
+  }
+ ],
+ "record": null
+}

@@ -1,0 +1,901 @@
+{
+ "run": "20261231T071934Z-s17-disable-open",
+ "scenario": "s17-disable-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "3ed9ca9b8d195cea5bf6d6c18da77dc7e89b8288",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "disable hover: disabling Flight lands a hovering flyer where it is; enabled again, Flight is active and a takeoff works",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "disable order: disabling Flight during a flight order ends it and lands the flyer near where it was; nothing of the order runs after",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "disable realtime: disabling Flight during a paced real-time order gives the game its speed back and lands the flyer",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "disable realtime identity: the paced order's own move ends at the disable and is not seen again, anything after is the AI's, and no speed override or Flight leg is left",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "disable teleport pin: disabling Flight while a teleport arrival height is pinned lands the flyer and leaves no pin; enabled again, an unpinned cast arrives at the flyer's height then",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "the product's enable switch; resolved game ground clicks with an injected pointer and floor point",
+  "source": "wings",
+  "hover": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climb": null,
+   "ready": true,
+   "heightAtDisable": 1.50000012,
+   "teleportAtDisable": null,
+   "posAtDisable": [
+    -10.67646,
+    1.61368179
+   ],
+   "moveAtDisable": "none",
+   "overrideAtDisable": -1.0,
+   "paceAtDisable": null,
+   "settlementBefore": null,
+   "commandIdsSeen": [],
+   "activeWhenDisabled": false,
+   "teleportWhileDisabled": null,
+   "disabledPath": [
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ],
+    [
+     -10.676,
+     1.614
+    ]
+   ],
+   "heights": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "landedAfter": 0.1,
+   "movedAfterDisable": 0.0,
+   "commandsAfter": [],
+   "speedOverrideAfter": -1.0,
+   "moveAtDisableEnded": "none",
+   "settlementAfter": null,
+   "posAtRest": [
+    -10.67646,
+    1.61368179
+   ],
+   "commandsSeen": [],
+   "commandTargets": [],
+   "movedWhileDisabled": 0.0,
+   "legsWhileDisabled": 0,
+   "posEndDisabled": [
+    -10.67646,
+    1.61368179
+   ],
+   "teleportBeforeEnable": null,
+   "activeAfter": true,
+   "teleportAfterEnable": null,
+   "heightAfterEnable": null,
+   "takeoffAfter": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "takeoffAfterHeight": 0.5,
+   "climbAgain": null,
+   "climbRealtime": null
+  },
+  "order": {
+   "committed": 1,
+   "message": "Flight Tester: moving.",
+   "lastOrder": "Flight Tester|MoveOnly|moving.",
+   "selected": 1,
+   "pointerMode": "Default",
+   "gameMode": "Default",
+   "aiCommand": false,
+   "commands": [
+    "UnitMoveTo"
+   ],
+   "trace": [
+    "f1355 Flight Tester target=1.5 route#0 aim started at 6.00 m from 1.5 m",
+    "f1355 Flight Tester target=1.5 route#0 drawn neutral: finding the route...",
+    "f1356 Flight Tester target=1.5 route#1 execution route asked",
+    "f1357 Flight Tester target=1.5 route#1 route answered #1: 6.00 m, 2 points"
+   ],
+   "moveCommand": "UnitMoveTo",
+   "movedBeforeDisable": 1.16844475,
+   "legsBefore": 1,
+   "underway": true,
+   "heightAtDisable": 1.50000012,
+   "teleportAtDisable": null,
+   "posAtDisable": [
+    -9.53431,
+    1.86017036
+   ],
+   "moveAtDisable": "UnitMoveTo#-1804535808 player",
+   "overrideAtDisable": -1.0,
+   "paceAtDisable": null,
+   "settlementBefore": null,
+   "commandIdsSeen": [],
+   "activeWhenDisabled": false,
+   "teleportWhileDisabled": null,
+   "disabledPath": [
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ],
+    [
+     -9.413,
+     1.854
+    ]
+   ],
+   "heights": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "landedAfter": 0.1,
+   "movedAfterDisable": 0.121898964,
+   "commandsAfter": [],
+   "speedOverrideAfter": -1.0,
+   "moveAtDisableEnded": "Interrupt",
+   "settlementAfter": null,
+   "posAtRest": [
+    -9.412566,
+    1.85402894
+   ],
+   "commandsSeen": [],
+   "commandTargets": [],
+   "movedWhileDisabled": 0.0,
+   "legsWhileDisabled": 0,
+   "posEndDisabled": [
+    -9.412566,
+    1.85402894
+   ],
+   "teleportBeforeEnable": null,
+   "activeAfter": true,
+   "teleportAfterEnable": null,
+   "heightAfterEnable": null,
+   "takeoffAfter": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "takeoffAfterHeight": 0.5,
+   "legsAfter": 0,
+   "toTarget": 4.74220037
+  },
+  "realtime": {
+   "inCombat": true,
+   "turnBased": false,
+   "orderPoint": [
+    -7.337903,
+    1.17948127
+   ],
+   "enemyAt": [
+    -9.412566,
+    -6.1459713
+   ],
+   "aimTarget": 5.50000143,
+   "committed": 1,
+   "lastPace": "3.85 m priced 11.85 m: 0.325 of the speed",
+   "speedOverrideBefore": 0.6602488,
+   "pacing": true,
+   "heightAtDisable": 1.50108278,
+   "teleportAtDisable": null,
+   "posAtDisable": [
+    -9.353437,
+    -2.12790871
+   ],
+   "moveAtDisable": "UnitMoveTo#472969728 player",
+   "overrideAtDisable": 0.6602488,
+   "paceAtDisable": "3.85 m priced 11.85 m: 0.325 of the speed",
+   "settlementBefore": null,
+   "commandIdsSeen": [
+    "UnitAttack#-168012032 ai"
+   ],
+   "activeWhenDisabled": false,
+   "teleportWhileDisabled": null,
+   "disabledPath": [
+    [
+     -9.324,
+     -2.304
+    ],
+    [
+     -9.323,
+     -2.417
+    ],
+    [
+     -9.301,
+     -2.583
+    ],
+    [
+     -9.259,
+     -2.823
+    ],
+    [
+     -9.214,
+     -3.063
+    ],
+    [
+     -9.185,
+     -3.222
+    ],
+    [
+     -9.14,
+     -3.462
+    ],
+    [
+     -9.097,
+     -3.694
+    ],
+    [
+     -9.052,
+     -3.933
+    ],
+    [
+     -8.996,
+     -4.236
+    ],
+    [
+     -8.952,
+     -4.472
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ]
+   ],
+   "heights": [
+    0.001,
+    0.002,
+    0.001,
+    0.001,
+    0.001,
+    0.002,
+    0.002,
+    0.001,
+    0.001,
+    0.002,
+    0.002,
+    0.002
+   ],
+   "landedAfter": 0.1,
+   "movedAfterDisable": 2.54079986,
+   "commandsAfter": [
+    "UnitAttack"
+   ],
+   "speedOverrideAfter": -1.0,
+   "moveAtDisableEnded": "Interrupt",
+   "settlementAfter": null,
+   "posAtRest": [
+    -8.923955,
+    -4.632147
+   ],
+   "commandsSeen": [
+    "UnitAttack"
+   ],
+   "commandTargets": [
+    "UnitAttack at Kobold"
+   ],
+   "movedWhileDisabled": 0.0,
+   "legsWhileDisabled": 0,
+   "posEndDisabled": [
+    -8.923955,
+    -4.632147
+   ],
+   "teleportBeforeEnable": null,
+   "activeAfter": true,
+   "teleportAfterEnable": null,
+   "heightAfterEnable": null,
+   "takeoffAfter": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "RealTime",
+    "text": "takeoff pending"
+   },
+   "takeoffAfterHeight": 0.5,
+   "verdictProblems": []
+  },
+  "teleportPin": {
+   "climb": null,
+   "found": true,
+   "screen": [
+    800.0168,
+    249.827271,
+    34.9807167
+   ],
+   "screenHeight": 900,
+   "underPointer": "Flight Tester|1.50|(-8.92, 0.71, -1.63)|16.24|3.00|pointer",
+   "floorReading": "pointer (800, 250) hit torn_river_camp_chunk0_2_2 at (-8.92, 0.71, -1.63) handler ClickWithSelectedAbilityHandler frame 1957",
+   "gamePointer": {
+    "object": "torn_river_camp_chunk0_2_2",
+    "handler": "ClickWithSelectedAbilityHandler",
+    "hit": [
+     -8.923944,
+     0.7072476,
+     -1.63201666
+    ]
+   },
+   "pointerHit": {
+    "object": "torn_river_camp_chunk0_2_2",
+    "at": [
+     -8.923944,
+     0.7072476,
+     -1.63201666
+    ],
+    "handler": "ClickWithSelectedAbilityHandler",
+    "offRay": 3.4850143e-07,
+    "ability": "DimensionDoorCasterOnly",
+    "casterHeld": true
+   },
+   "pinnedState": "Flight Tester|6.22|(-8.92, 0.71, -1.63)|16.24|5.73|pinned",
+   "endPointer": [
+    800.0168,
+    489.827271
+   ],
+   "pin": 6.22,
+   "heightAtDisable": 1.50000024,
+   "teleportAtDisable": "Flight Tester|6.22|(-8.92, 0.71, -1.63)|16.24|5.73|pinned",
+   "posAtDisable": [
+    -8.923955,
+    -4.632147
+   ],
+   "moveAtDisable": "none",
+   "overrideAtDisable": -1.0,
+   "paceAtDisable": "3.85 m priced 11.85 m: 0.325 of the speed",
+   "settlementBefore": null,
+   "commandIdsSeen": [],
+   "activeWhenDisabled": false,
+   "teleportWhileDisabled": null,
+   "disabledPath": [
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ],
+    [
+     -8.924,
+     -4.632
+    ]
+   ],
+   "heights": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "landedAfter": 0.1,
+   "movedAfterDisable": 0.0,
+   "commandsAfter": [],
+   "speedOverrideAfter": -1.0,
+   "moveAtDisableEnded": "none",
+   "settlementAfter": null,
+   "posAtRest": [
+    -8.923955,
+    -4.632147
+   ],
+   "commandsSeen": [],
+   "commandTargets": [],
+   "movedWhileDisabled": 0.0,
+   "legsWhileDisabled": 0,
+   "posEndDisabled": [
+    -8.923955,
+    -4.632147
+   ],
+   "teleportBeforeEnable": null,
+   "activeAfter": true,
+   "teleportAfterEnable": null,
+   "heightAfterEnable": null,
+   "takeoffAfter": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "takeoffAfterHeight": 0.5,
+   "stateAfterEnable": null,
+   "heightBeforeCast": 0.5,
+   "cast": {
+    "target": [
+     -8.923955,
+     0.7072412,
+     -1.63214684
+    ],
+    "canTarget": true,
+    "result": "Success",
+    "casts": 1,
+    "from": [
+     -8.923955,
+     1.04577267,
+     -4.632147
+    ],
+    "arrived": [
+     -8.923955,
+     1.2072413,
+     -1.63214684
+    ],
+    "offset": 0.0,
+    "aboveFloor": 0.5000001,
+    "owned": 0.5,
+    "carrier": 0.50000006,
+    "viewDelta": 0.0,
+    "moving": false,
+    "message": null
+   },
+   "verdictProblems": []
+  }
+ }
+}

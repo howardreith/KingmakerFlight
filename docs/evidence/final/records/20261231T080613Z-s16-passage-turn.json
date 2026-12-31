@@ -1,0 +1,93 @@
+{
+ "run": "20261231T080613Z-s16-passage-turn",
+ "scenario": "s16-passage-turn",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "3ed9ca9b8d195cea5bf6d6c18da77dc7e89b8288",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage pictured: a flyer beside the low doorway (within 1.6 m, where a takeoff fits) is carried into the back room instead of refused",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage setup: a Wings flyer in the tavern on its own turn with destination controls on, the pilot on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage door: an order through the doorway on the flyer's turn is charged what it was quoted (descent, landing, walk)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage stop: Stop during an order through the doorway ends it there, with nothing more carried out",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage redirect: a new order during a course replaces it and is carried out",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage unaffordable: a course the turn cannot afford is refused with its price and spends nothing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage sill: on the flyer's turn, a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage stop landing: Stop during a course's landing ends the course; she lands where she is and walks no further",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage held second click: after the game's Stop during a held passage, a second click to the same point is a move of its own and is carried out",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

@@ -1,0 +1,62 @@
+{
+ "run": "20261231T074106Z-s17-pad-passage",
+ "scenario": "s17-pad-passage",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "3ed9ca9b8d195cea5bf6d6c18da77dc7e89b8288",
+ "dirty": false,
+ "dll_sha256": "8adb27a0b202d236f883f03088af16c22e12dd5e4c5b767e0b234db0a631afc8",
+ "harness_sha256": "ef48fc02c8e499045f68a79db2f9a6c521232e2a397a84030a256d86d849b724",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: pad passage: a controller order beside the low doorway into the back room is carried as the mouse's pictured course (one order, through the doorway, the course done, within a metre, no clearance refusal)",
+   "required check missing: pad passage:",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pad passage setup: the game's gamepad mode in the tavern, a Wings flyer at 0.5 m beside the low doorway, destination controls on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pad passage: a controller order beside the low doorway into the back room is carried as the mouse's pictured course (one order, through the doorway, the course done, within a metre, no clearance refusal)",
+   "passed": false,
+   "notShown": null
+  }
+ ],
+ "record": null
+}
