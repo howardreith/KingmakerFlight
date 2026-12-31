@@ -43,7 +43,9 @@ namespace KingmakerFlight.RuntimeHarness
             float before = CurrentTurn == null ? 0f : CurrentTurn.GetRemainingTime() * a.CurrentSpeedMps;
             var up = Outcome(a, "ascend");
             yield return Frames(2);
-            yield return Until(3f, () => ReachedStep(a, 0.5f));
+            // FINAL r2d (20261231T111442Z, 111624Z): as in the movement practice, a landing during the takeoff's last leg was refused
+            // and only the takeoff was charged; the takeoff is now awaited until it has settled.
+            yield return Until(3f, () => ReachedStep(a, 0.5f) && product.AimLegCount == 0 && !product.AimDescentPending && !product.AimCommitPending);
             bool bound = up.Accepted && ReachedStep(a, 0.5f);
             var land = Outcome(a, "land");
             yield return Frames(2);
@@ -59,6 +61,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["turnUnit"] = CurrentTurn?.Unit?.CharacterName, ["pilot"] = product.PilotEnabled, ["destinations"] = product.DestinationControls,
                 ["boundLaunch"] = bound, ["landed"] = LandedState(a), ["movementBefore"] = Math.Round(before, 2), ["movementAfter"] = Math.Round(after, 2),
                 ["standard"] = a.HasStandardAction(), ["charged"] = Math.Round(charged, 3), ["hardwareAssessed"] = false,
+                ["land"] = land?.Text, ["landAccepted"] = land?.Accepted, ["landRefusal"] = land?.Refusal,
             });
             if (!ready) { clock.Place = "Setup incomplete"; yield break; }
             var area = Game.Instance.CurrentlyLoadedArea;
