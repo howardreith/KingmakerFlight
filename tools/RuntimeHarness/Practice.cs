@@ -89,17 +89,28 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        // Waits until the condition holds or the real-time limit passes (the caller judges the outcome).
+        private static IEnumerator Until(float seconds, Func<bool> condition)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end && !condition()) yield return null;
+        }
+
         private IEnumerator HandsOn(UnitEntityData a, bool aisle, PracticeClock clock)
         {
             string name = aisle ? "Aisle" : "Gallery";
             Vector3 start = aisle ? AisleHome : HallBegin;
             yield return WorldStart(a, start, "practice-" + name);
-            // Establish an actual source-bound launch before offering control.
+            // Establish an actual source-bound launch before offering control. FINAL k3 (20261231T011853Z, both stacks): the
+            // landing is no longer immediate as it was when this passed in S12, so each step is awaited (at most 3 s) instead of
+            // a fixed 10 and 8 frames; the ready conditions are unchanged.
             var up = Outcome(a, "ascend");
-            yield return Frames(10);
+            yield return Frames(2);
+            yield return Until(3f, () => ReachedStep(a, 0.5f));
             bool bound = up.Accepted && ReachedStep(a, 0.5f);
             var land = Outcome(a, "land");
-            yield return Frames(8);
+            yield return Frames(2);
+            yield return Until(3f, () => LandedState(a));
             bool ready = bound && land.Accepted && LandedState(a) && product.DestinationControls == aisle
                 && !product.PilotEnabled && (a.Position - start).magnitude <= 0.05f;
             Check("practice: " + name + " ready", ready, new JObject

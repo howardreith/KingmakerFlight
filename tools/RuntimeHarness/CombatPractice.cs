@@ -37,11 +37,25 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("end owner combat session", () => UnityEngine.Object.Destroy(clock)));
             // The opponents fight on their own AI for the session (the lab's cells hold the melee kobolds' AI off).
             foreach (var foe in new[] { fight.Enemy, fight.Second, fight.Third }.Where(u => u != null)) foe.IsBrainActive = true;
-            bool ready = CurrentTurn?.Unit == a && product.Active && !product.PilotEnabled && !product.DestinationControls && !product.OwnedAltitude(a).HasValue;
+            // As the movement practice does, an actual source-bound launch and landing before control is offered (the source
+            // watch requires a bound takeoff; k3 20261231T012119Z had none). On the flyer's own turn they cost about 1 m of its
+            // movement, recorded before and after.
+            float before = CurrentTurn == null ? 0f : CurrentTurn.GetRemainingTime() * a.CurrentSpeedMps;
+            var up = Outcome(a, "ascend");
+            yield return Frames(2);
+            yield return Until(3f, () => ReachedStep(a, 0.5f));
+            bool bound = up.Accepted && ReachedStep(a, 0.5f);
+            var land = Outcome(a, "land");
+            yield return Frames(2);
+            yield return Until(3f, () => LandedState(a));
+            float after = CurrentTurn == null ? 0f : CurrentTurn.GetRemainingTime() * a.CurrentSpeedMps;
+            bool ready = bound && land.Accepted && LandedState(a) && CurrentTurn?.Unit == a && a.HasStandardAction() && after > 7f
+                && product.Active && !product.PilotEnabled && !product.DestinationControls;
             Check("practice combat: ready", ready, new JObject
             {
                 ["turnUnit"] = CurrentTurn?.Unit?.CharacterName, ["pilot"] = product.PilotEnabled, ["destinations"] = product.DestinationControls,
-                ["grounded"] = !product.OwnedAltitude(a).HasValue, ["hardwareAssessed"] = false,
+                ["boundLaunch"] = bound, ["landed"] = LandedState(a), ["movementBefore"] = Math.Round(before, 2), ["movementAfter"] = Math.Round(after, 2),
+                ["standard"] = a.HasStandardAction(), ["hardwareAssessed"] = false,
             });
             if (!ready) { clock.Place = "Setup incomplete"; yield break; }
             var area = Game.Instance.CurrentlyLoadedArea;
