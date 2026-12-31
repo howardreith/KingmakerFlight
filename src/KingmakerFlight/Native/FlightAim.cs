@@ -583,7 +583,7 @@ namespace KingmakerFlight.Native
                 if (__instance != null && __state != null)
                 {
                     int removed = __state.Count(c => c.IsFinished || (!__instance.Raw.Contains(c) && !__instance.Queue.Contains(c)));
-                    handle = InterruptRule.EndsFlightOrder(true, removed, playerStops > 0 || controlLocks > 0);
+                    handle = InterruptRule.EndsFlightOrder(true, removed, playerStops > 0 || ControlLoss());
                     if (!handle)
                     {
                         EmptyInterruptsIgnored++;
@@ -605,9 +605,25 @@ namespace KingmakerFlight.Native
 
         // Codex R3-F1: a cutscene's control lock (CommandLockControls.OnRun, c => !c.Cutscene) is under way: genuine control
         // loss, an interruption even on an empty list.
+        // FINAL R1-F4: OnRun only sets the game's cutscene lock and schedules the party's interruption (Game.ScheduleAction),
+        // which runs on a later tick, after OnRun has returned. It is told apart by the game's own cutscene lock, held from
+        // OnRun until the lock is lifted, and for the next two frames by the hook itself.
         private static int controlLocks;
+        private static int lockDueUntilFrame = -1;
         private static void ControlLockPrefix() => controlLocks++;
-        private static void ControlLockPostfix() => controlLocks = Math.Max(0, controlLocks - 1);
+        private static void ControlLockPostfix()
+        {
+            controlLocks = Math.Max(0, controlLocks - 1);
+            lockDueUntilFrame = Time.frameCount + 2;
+        }
+
+        // Genuine control loss: a lock running or just run, or the game's cutscene lock held.
+        private static bool ControlLoss()
+        {
+            if (controlLocks > 0 || Time.frameCount <= lockDueUntilFrame) return true;
+            try { return Game.Instance != null && Game.Instance.CutsceneLock; }
+            catch (Exception) { return true; }
+        }
 
         // Both observers installed; without either, every predicated interruption is handled as before Sprint 21 (the safe side).
         private static bool interruptObserversReady;
