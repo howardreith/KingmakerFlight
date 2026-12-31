@@ -20,9 +20,15 @@ namespace KingmakerFlight.RuntimeHarness
     /// called as the game calls it, with no AI command on the unit: a scripted reproduction) follows; the second press rolls once
     /// and climbs;</item>
     /// <item>key control: the same offer, then the game's own Stop (`SelectionManager.Stop`); the second press only offers again;</item>
-    /// <item>panel: the panel's planned climb shown, the same empty interruption, then its Confirm rolls once and climbs;</item>
-    /// <item>panel control: the same plan, then the game's Stop; Confirm rolls nothing and climbs nothing.</item>
+    /// <item>key lock: the same offer, then the game's control lock (CommandLockControls, on then off, as `final-lock-open` runs it);
+    /// the second press only offers again;</item>
+    /// <item>panel: the panel's planned climb shown, then the same empty interruption and its Confirm in one frame (a click landing in
+    /// the frame of the interruption: the panel shows its risk again on every frame, so only that frame can tell): Confirm rolls once
+    /// and climbs;</item>
+    /// <item>panel control: the same plan, then the game's Stop and Confirm in one frame; Confirm rolls nothing and climbs nothing.</item>
     /// </list>
+    /// Each cell first waits out the 5 s offer window (k: the old result 20261231T031242Z showed a leftover offer confirmed by the
+    /// next cell's first press).
     /// The game's own brain tick is held for the flyer during the cells (AiHold, as `s18-climb-checks-open` does), so the only
     /// interruption between the presses is the one the cell makes.
     /// </summary>
@@ -96,7 +102,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("confirm setup: a Wings flyer hovering idle in real-time combat, the pilot on, destination controls off, Flight's die fixed, Fly modifier 0 to +8", ready, record);
             if (!ready) yield break;
 
-            foreach (string cell in new[] { "keyEmpty", "keyStop", "panelEmpty", "panelStop" })
+            foreach (string cell in new[] { "keyEmpty", "keyStop", "keyLock", "panelEmpty", "panelStop" })
             {
                 var row = new JObject();
                 record[cell] = row;
@@ -110,9 +116,12 @@ namespace KingmakerFlight.RuntimeHarness
                     && (int)R("keyEmpty")["confirmations"] == 1 && (bool)R("keyEmpty")["climbed"], R("keyEmpty"));
             Check("confirm key stop: the game's Stop between the offer and the second press lapses the offer: the second press offers again, with no roll and no climb",
                 Idle(R("keyStop")) && (bool)R("keyStop")["offered"] && (bool)R("keyStop")["offeredAgain"] && (int)R("keyStop")["rolled"] == 0 && !(bool)R("keyStop")["climbed"], R("keyStop"));
-            Check("confirm panel empty: an empty AI-only interruption between the panel's planned climb and its Confirm leaves it confirmable: Confirm rolls once and climbs",
+            Check("confirm key lock: the game's control lock between the offer and the second press lapses the offer: the second press offers again, with no roll and no climb",
+                Idle(R("keyLock")) && (bool)R("keyLock")["offered"] && (bool?)R("keyLock")["lockRun"] == true && (bool?)R("keyLock")["lockHeld"] == true
+                    && (bool?)R("keyLock")["released"] == true && (bool)R("keyLock")["offeredAgain"] && (int)R("keyLock")["rolled"] == 0 && !(bool)R("keyLock")["climbed"], R("keyLock"));
+            Check("confirm panel empty: an empty AI-only interruption in the frame of the panel's Confirm leaves its planned climb confirmable: Confirm rolls once and climbs",
                 Idle(R("panelEmpty")) && (bool)R("panelEmpty")["planned"] && (int)R("panelEmpty")["emptyIgnored"] == 1 && (int)R("panelEmpty")["rolled"] == 1 && (bool)R("panelEmpty")["climbed"], R("panelEmpty"));
-            Check("confirm panel stop: the game's Stop between the panel's planned climb and its Confirm lapses it: Confirm rolls nothing and climbs nothing",
+            Check("confirm panel stop: the game's Stop in the frame of the panel's Confirm lapses its planned climb: Confirm rolls nothing and climbs nothing",
                 Idle(R("panelStop")) && (bool)R("panelStop")["planned"] && (int)R("panelStop")["rolled"] == 0 && !(bool)R("panelStop")["climbed"], R("panelStop"));
             evidence.WriteJson("confirm-final", record);
         }
@@ -121,7 +130,9 @@ namespace KingmakerFlight.RuntimeHarness
         {
             bool panel = cell.StartsWith("panel", StringComparison.Ordinal);
             bool stop = cell.EndsWith("Stop", StringComparison.Ordinal);
+            bool lockCell = cell.EndsWith("Lock", StringComparison.Ordinal);
             Select(a);
+            yield return SecondsRealtime(5.5f);
             yield return HoldAt(a, 1.6f, row);
             yield return Seconds(.6f);
             float h0 = product.OwnedAltitude(a) ?? -1f;
@@ -146,15 +157,26 @@ namespace KingmakerFlight.RuntimeHarness
                     && ManeuverCounts()[0] == c0[0] && Math.Abs((product.OwnedAltitude(a) ?? -1f) - h0) < .005f;
             }
             int empty0 = product.EmptyInterruptsIgnored;
-            if (stop)
+            int[] c1 = ManeuverCounts();
+            if (lockCell)
+            {
+                row["lockRun"] = RunControlLock(true, row, "lockError");
+                yield return Frames(5);
+                row["lockHeld"] = Game.Instance.CutsceneLock;
+                row["unlockRun"] = RunControlLock(false, row, "unlockError");
+                yield return SecondsRealtime(1f);
+                row["released"] = !Game.Instance.CutsceneLock;
+                Game.Instance.IsPaused = false;
+            }
+            else if (stop)
             {
                 Select(a);
                 Game.Instance.UI.SelectionManager.Stop();
             }
             else a.Commands.InterruptAll(cmd => cmd.AiAction != null);
-            yield return Frames(3);
+            // The panel's Confirm in the same frame as the interruption; the key's press after it.
+            if (!panel) yield return Frames(3);
             row["emptyIgnored"] = product.EmptyInterruptsIgnored - empty0;
-            int[] c1 = ManeuverCounts();
             ForcedDice.Queue(20);
             if (panel) row["confirm"] = product.PanelPress("confirm");
             else

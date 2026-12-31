@@ -56,9 +56,12 @@ namespace KingmakerFlight.RuntimeHarness
             Check("lock setup: a Wings flyer in exploration climbing on Flight's height command with nothing on its command list, no cutscene lock held, the per-character counters present", setup, record);
             Check("lock empty: an empty AI-only interruption during the climb leaves the height order running to its height (the paired control)",
                 setup && (bool)R("empty")["reached"] && (int)R("empty")["interruptsFresh"] == 0 && !(bool)R("empty")["freshEnd"], R("empty"));
+            // The old result (20261231T031616Z, 031731Z) ended the climb by Flight's ordinary-play rule (the lock puts the game in its
+            // Cutscene mode), before or without any interruption counted: the cell judges the outcome, and records the cause and the
+            // interruptions seen.
             Check("lock control: the game's control lock during the climb ends it where it is, with nothing on the command list to remove",
                 setup && (bool)R("lock")["lockHeld"] && (int)R("lock")["commandsAtEvent"] == 0 && !(bool)R("lock")["reached"] && (bool)R("lock")["stoppedShort"]
-                    && (int)R("lock")["interruptsFresh"] >= 1 && (bool)R("lock")["freshEnd"], R("lock"));
+                    && (bool)R("lock")["freshEnd"], R("lock"));
             Check("lock release: once the game's lock is lifted, the next height command is accepted and reaches its height",
                 setup && (bool?)R("lock")["released"] == true && (bool?)R("lock")["nextAccepted"] == true && (bool?)R("lock")["nextReached"] == true, R("lock"));
             evidence.WriteJson("lock-final", record);
