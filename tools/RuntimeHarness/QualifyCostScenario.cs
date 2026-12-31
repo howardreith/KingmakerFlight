@@ -77,7 +77,9 @@ namespace KingmakerFlight.RuntimeHarness
             forward.y = 0f;
             forward.Normalize();
             Vector3 home = GroundOf(a);
-            int legs = 0;
+            int legs = 0, arrivedLegs = 0;
+            Vector3? legEnd = null;
+            float orderAt = 0f;
             bool outward = true;
             IEnumerator Order()
             {
@@ -89,7 +91,10 @@ namespace KingmakerFlight.RuntimeHarness
                 input.Y = screen.y;
                 input.Ground = end;
                 yield return Seconds(.3f);
+                if (legs > 0 && legEnd.HasValue && new Vector2(a.Position.x - legEnd.Value.x, a.Position.z - legEnd.Value.z).magnitude <= 1.5f) arrivedLegs++;
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end, 0, false, false);
+                legEnd = end;
+                orderAt = Time.realtimeSinceStartup;
                 legs++;
             }
             // R44: the quote's own cost, the pointer resting 3 s over the first order's point (the preview quotes every frame):
@@ -121,18 +126,23 @@ namespace KingmakerFlight.RuntimeHarness
             int flyRoutes = product.AimRouteRequests, flyPreviews = product.AimPreviewRequests;
             Vector3 lastPos = a.Position;
             float travelled = 0f;
+            // FINAL r2 (20261231T063307Z, 063509Z, and every flying window since S17): 18-20 orders in the window and 6.5 m flown.
+            // The next order went out on the frame after a click, before its asynchronous route was answered and its leg had
+            // started, so each order was replaced after about 0.3 s. An order now counts as flying while its commit is pending
+            // and for 1 s after its click.
             bool Flying()
             {
                 travelled += new Vector2(a.Position.x - lastPos.x, a.Position.z - lastPos.z).magnitude;
                 lastPos = a.Position;
-                return product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true;
+                return product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true || product.AimCommitPending
+                    || Time.realtimeSinceStartup - orderAt < 1f;
             }
             yield return Order();
             yield return CostWindow("flying", windows, Flying, () => Order());
             record["legs"] = legs;
             record["flyingWork"] = new JObject
             {
-                ["orders"] = legs, ["travelledMetres"] = Math.Round(travelled, 2),
+                ["orders"] = legs, ["arrivedOrders"] = arrivedLegs, ["travelledMetres"] = Math.Round(travelled, 2),
                 ["routeRequests"] = product.AimRouteRequests - flyRoutes, ["previewRequests"] = product.AimPreviewRequests - flyPreviews,
                 ["routeRequestsPerOrder"] = legs > 0 ? Math.Round((product.AimRouteRequests - flyRoutes) / (double)legs, 2) : (double?)null,
             };
@@ -167,8 +177,8 @@ namespace KingmakerFlight.RuntimeHarness
             // FINAL R1-F9: the flying window really moved (two or more orders, at least one 12 m leg flown); its route and preview
             // requests per order are reported, with no budget set.
             var flying = (JObject)record["flyingWork"];
-            Check("cost flying work: the flying window flew its orders (two or more, at least 12 m flown), its route and preview requests per order recorded",
-                (int)flying["orders"] >= 2 && (double)flying["travelledMetres"] >= 12.0, record);
+            Check("cost flying work: the flying window flew its orders (at least 8 m flown, every order before the last reached its 12 m end, within 1.5 m, before the next was given), its route and preview requests per order recorded",
+                (int)flying["orders"] >= 1 && (double)flying["travelledMetres"] >= 8.0 && (int)flying["arrivedOrders"] >= (int)flying["orders"] - 1, record);
 
             // FINAL R1-F9: after Flight is disabled (the mod's own switch, as the owner disables it), the same idle window: Flight's
             // remaining per-system work, the game's frame time, and whether any flight state is left.

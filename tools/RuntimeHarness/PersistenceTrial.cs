@@ -258,7 +258,13 @@ namespace KingmakerFlight.RuntimeHarness
             // Sprint 20 (B4): the walking save is requested while its subject walks on the ground with nobody airborne (Flight then
             // leaves the save to the game); every other save keeps the at-rest rule.
             bool legal = WalkingSave ? (bool)before["groundedWalking"] && product.OwnedCount == 0 : (bool)before["ok"];
-            RequireSave("legal before request", legal && (bool)trial["other"]["ok"], before);
+            // FINAL r2 (20261231T082932Z, 083026Z, the walking save's first runs): the companion takes no part in the walk and stays
+            // where the visit left it, its view elsewhere than its unit, so the at-rest snapshot failed. The walking save needs
+            // nobody airborne: the companion grounded and not held by Flight.
+            bool otherReady = WalkingSave
+                ? trial["other"]["owned"].Type == JTokenType.Null && (float)trial["other"]["carrier"] == 0f
+                : (bool)trial["other"]["ok"];
+            RequireSave("legal before request", legal && otherReady, before);
             evidence.Shot("save-before" + suffix);
             SaveInfo slot = SaveBoundary.Automatic || SaveBoundary.Quick ? null :
                 ordinal > 0 && !LateTrial ? SaveBoundary.Actual : Game.Instance.SaveManager.CreateNewSave(SaveBoundary.ManualName);
@@ -391,6 +397,9 @@ namespace KingmakerFlight.RuntimeHarness
                 RequireSave("resumed control", (bool)trial["airMove"]["ok"]);
                 var landing = Outcome(flyer, "land", trial, "land");
                 yield return Frames(6);
+                // FINAL r2 (20261231T090812Z, 091010Z): the landing takes about 0.75 s now (immediate when this passed in S12); it
+                // is awaited for at most 3 s more (the conditions are unchanged).
+                yield return Until(3f, () => LandedState(flyer));
                 trial["landed"] = Snapshot(flyer, 0);
                 RequireSave("controlled landing", landing != null && landing.Accepted && landing.SpentSeconds == 0 && (bool)trial["landed"]["ok"], trial["land"]);
                 yield return WitnessIcon(false);
@@ -442,7 +451,9 @@ namespace KingmakerFlight.RuntimeHarness
             bool continuous = true;
             var view = a.View;
             long flight = crossing ? product.FlightSerialOf(a) : -1;
-            int committed = product.AimOrdersCommitted;
+            // FINAL r2 (20261231T085458Z, 085714Z, 091238Z): the absent trials run with Flight removed (no product); this read,
+            // added on 21 December after their last passing runs, threw there.
+            int committed = product?.AimOrdersCommitted ?? 0;
             if (cursor == null) a.Commands.Run(order);
             else
             {

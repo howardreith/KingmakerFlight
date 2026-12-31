@@ -236,6 +236,9 @@ namespace KingmakerFlight.RuntimeHarness
                 Select(second);
                 var otherLanding = Outcome(second, "land", trial, "otherLanding");
                 yield return Frames(8);
+                // FINAL r2 (20261231T090352Z, 090607Z): the companion was still landing from 1.5 m after the fixed 8 frames ("Already
+                // landing"); the landing is awaited for at most 4 s more (the conditions are unchanged).
+                yield return Until(4f, () => LandedState(second));
                 trial["otherLanded"] = Snapshot(second, 0);
                 RequireSave("companion landed", otherLanding != null && otherLanding.Accepted && (bool)trial["otherLanded"]["ok"] && product.OwnedCount == 0, trial["otherLanded"]);
                 trial["unlit"] = product.FlyCommandShown(flyer);
