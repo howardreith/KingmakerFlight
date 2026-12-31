@@ -150,6 +150,7 @@ the failed runs are kept and counted in the [attempt ledger](LEDGER.md).
 | `final-k3e` | `e1ee6e88` | `f582c0f5…` | 8: the three practices (world, combat, cold Fly writer and practice) on both stacks, the practice source | all pass |
 | `final-r4` | `2436054c` (the frozen product; the harness adds the sharp-turn price check) | `f582c0f5…` | 93: every journey of the coverage table but the eight in `final-r4b`, both stacks, each save chain writer → reader | 77 pass; every failure repeats a retained failure (none new); the price check and every save chain pass on both stacks |
 | `final-r4b` | `2436054c` | `f582c0f5…` | 16: the throne crossing, the Fly-boundary approaches, the owner's walk, the S18 formation, the indoor room, the controller passage, falling and the lifecycle, both stacks | falling passes on both; the indoor arch turn passes on Call of the Wild (an intermittent: it failed in every earlier FINAL run); every failure repeats a retained failure; the knock-out record repeats round 2's |
+| `final-r4c` | `25db0712` (the price rules moved to `PriceRules`, tested offline) | `f582c0f5…` | 2: `s16-orders-open`, both stacks | the price check passes on both; the real-time lockout fails on both (retained) |
 
 **The no-result launch** `20261231T003209Z-s21-interrupt-open` (Flight alone, `final-k2`) has its own transaction in
 [RECEIPTS.md](RECEIPTS.md#the-no-result-launch-20261231t003209z-s21-interrupt-open). The game copy's `steam_api64` plugin failed to

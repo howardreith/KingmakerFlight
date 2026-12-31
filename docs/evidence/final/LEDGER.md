@@ -427,6 +427,8 @@ Every attempt of every FINAL block, from the private batch summaries (one line p
 | `final-r4b` | `s23-fall-open@cotw` | 1 | launched | `20261231T185700Z-s23-fall-open` | pass | released | `2436054c` | `f582c0f5` | - |
 | `final-r4b` | `s17-lifecycle` | 1 | launched | `20261231T185933Z-s17-lifecycle` | fail | released | `2436054c` | `f582c0f5` | - |
 | `final-r4b` | `s17-lifecycle@cotw` | 1 | launched | `20261231T190242Z-s17-lifecycle` | fail | released | `2436054c` | `f582c0f5` | - |
+| `final-r4c` | `s16-orders-open` | 1 | launched | `20261231T192824Z-s16-orders-open` | fail | released | `25db0712` | `f582c0f5` | - |
+| `final-r4c` | `s16-orders-open@cotw` | 1 | launched | `20261231T193043Z-s16-orders-open` | fail | released | `25db0712` | `f582c0f5` | - |
 
 ## Skipped
 

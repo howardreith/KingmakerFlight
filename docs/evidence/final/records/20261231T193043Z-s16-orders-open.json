@@ -1,0 +1,1301 @@
+{
+ "run": "20261231T193043Z-s16-orders-open",
+ "scenario": "s16-orders-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "25db07120e9f2698a8decf453f4706e4ae08cab7",
+ "dirty": false,
+ "dll_sha256": "f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7",
+ "harness_sha256": "3a137c504f458377abf26befcdfd85eef4664c825b00cff150b044073b2c1a4a",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken",
+   "required check missing: orders lockout:",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders marker compare: a walker's game pointer and the flyer's indicator photographed at one camera pose",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders setup: Wings flyer at 0.5 m on its own turn with pilot and destinations on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders wobble: a drawn level offer clicked after a 2 px wobble is carried out by that one click",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders marker: the accepted order shows the game's four-part indicator alone at its aerial endpoint, gone after arrival",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders again: a straight click after the arrival is carried out once in the same turn",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders bend: an affordable sharp turn rolls once, logs once and is carried out once",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders bend price: the sharp turn's debit matches its shown price, and the price includes the 5 ft sharp-turn fee",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders failed: a failed sharp turn spends nothing, moves nothing and leaves one combat log line",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders refused: the same maneuver again is refused without a roll, explains its alternatives and is logged once",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders onward: a straight continuation after the failure is carried out",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders next turn: the sharp turn is available again and carried out once",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders log: every pilot roll is in the game's scrollable combat channel exactly once",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken",
+   "passed": false,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "injected pointer and floor point, resolved game ground click",
+  "pilot": true,
+  "destinations": true,
+  "source": "wings",
+  "wingsSlot": {
+   "placedByGame": true
+  },
+  "armourRemoved": "ScalemailStandard",
+  "offHandRemoved": "LightShield",
+  "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+  "flyModifierTotal": 2,
+  "diceInstalled": true,
+  "pilotSwitch": null,
+  "takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "markerCompare": {
+   "nativeVisible": true,
+   "flightClover": [
+    4.0,
+    1.0,
+    -12.17646,
+    1.30904758,
+    -0.8863182,
+    1.0
+   ],
+   "cloverPieces": [
+    "PF/Decals/GUIDecal tint RGBA(1.000, 1.000, 1.000, 1.000) [_MainTex=ClickPointer_02 128x128] local scale (1.0, 1.0, 1.0) rotation (0.0, 0.0, 0.0) | face at (-12.2, 1.3, -0.9) scale (1.0, 1.0, 3.0) up (0.0, -1.0, 0.0) active True alpha 1",
+    "PF/Decals/GUIDecal tint RGBA(1.000, 1.000, 1.000, 1.000) [_MainTex=ClickPointer_02 128x128] local scale (1.0, 1.0, 1.0) rotation (0.0, 90.0, 0.0) | face at (-12.2, 1.3, -0.9) scale (1.0, 1.0, 3.0) up (0.0, -1.0, 0.0) active True alpha 1",
+    "PF/Decals/GUIDecal tint RGBA(1.000, 1.000, 1.000, 1.000) [_MainTex=ClickPointer_02 128x128] local scale (1.0, 1.0, 1.0) rotation (0.0, 180.0, 0.0) | face at (-12.2, 1.3, -0.9) scale (1.0, 1.0, 3.0) up (0.0, -1.0, 0.0) active True alpha 1",
+    "PF/Decals/GUIDecal tint RGBA(1.000, 1.000, 1.000, 1.000) [_MainTex=ClickPointer_02 128x128] local scale (1.0, 1.0, 1.0) rotation (0.0, 270.0, 0.0) | face at (-12.2, 1.3, -0.9) scale (1.0, 1.0, 3.0) up (0.0, -1.0, 0.0) active True alpha 1"
+   ],
+   "flightLines": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "flyerGroundPointer": false
+  },
+  "combat": [
+   {
+    "t": 0.0,
+    "mode": "Default",
+    "inCombat": false,
+    "paused": false,
+    "turnBasedCombat": false,
+    "waitingForUI": false,
+    "waitingForUICount": 0,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 0,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "False",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "False",
+     "<Initialized>k__BackingField": "False",
+     "<RoundNumber>k__BackingField": "0",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "0",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [],
+    "units": []
+   },
+   {
+    "t": 1.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.50000006
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 2.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.50000006
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 3.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.50000006
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 4.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.50000006
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   }
+  ],
+  "setupState": {
+   "turnBased": true,
+   "actor": "Flight Tester",
+   "pilot": true,
+   "destinations": true,
+   "height": 0.5,
+   "inCombat": true
+  },
+  "orders": [
+   {
+    "case": "wobble",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 8.2 ft · Est. left 51.8 ft\n(move 8.2 ft = 8.2 ft)\nafter this order, turn end: Slow flight · DC 10 · 65% to stay up · failure lands here",
+    "drawnCost": 2.5,
+    "prompts": [],
+    "message": "Flight Tester: moving.",
+    "committed": 1,
+    "rolled": 0,
+    "clover": [
+     4.0,
+     1.0,
+     -12.1600466,
+     1.26518261,
+     -3.34984946,
+     1.0
+    ],
+    "lines": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "endpoint": [
+     -12.1600466,
+     1.26518261,
+     -3.34984946
+    ],
+    "groundPointer": false,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -12.1600466,
+     1.26518261,
+     -3.34984946,
+     0.0
+    ],
+    "balanceBefore": 18.288,
+    "balanceAfter": 15.78912,
+    "spent": 2.49888086,
+    "moved": 2.50038743,
+    "logged": 0,
+    "logLast": null,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "sameTurn": true
+   },
+   {
+    "case": "after arrival",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 8.2 ft · Est. left 43.6 ft\n(move 8.2 ft = 8.2 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+    "drawnCost": 2.50000024,
+    "prompts": [],
+    "message": "Flight Tester: moving.",
+    "committed": 1,
+    "rolled": 0,
+    "clover": [
+     4.0,
+     1.0,
+     -12.1600466,
+     1.22247648,
+     -5.8498497,
+     1.0
+    ],
+    "lines": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "endpoint": [
+     -12.1600466,
+     1.22247648,
+     -5.8498497
+    ],
+    "groundPointer": false,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -12.1600466,
+     1.22247648,
+     -5.8498497,
+     0.0
+    ],
+    "balanceBefore": 15.78912,
+    "balanceAfter": 13.2939577,
+    "spent": 2.49516177,
+    "moved": 2.50036263,
+    "logged": 0,
+    "logLast": null,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "sameTurn": true
+   },
+   {
+    "case": "bend",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 11.6 ft · Est. left 32.1 ft\n(move 6.6 ft + 90° sharp 5 ft = 11.6 ft) · Fly check DC 15 (sharp turn 90°): Fly +2, 40% to succeed; on a failure the order is not carried out and sharp turns are blocked for the rest of this turn\nafter this order, turn end: Routine flight · no check at turn end",
+    "drawnCost": 3.52400017,
+    "prompts": [],
+    "message": "Flight Tester: Fly check: flight order (sharp turn 90°): Fly d20 20 +2 = 22 vs DC 15: success. moving.",
+    "committed": 1,
+    "rolled": 1,
+    "clover": [
+     4.0,
+     1.0,
+     -14.1600466,
+     1.29946816,
+     -5.8498497,
+     1.0
+    ],
+    "lines": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "endpoint": [
+     -14.1600466,
+     1.29946816,
+     -5.8498497
+    ],
+    "groundPointer": false,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -14.1600466,
+     1.29946816,
+     -5.8498497,
+     0.0
+    ],
+    "balanceBefore": 13.2939577,
+    "balanceAfter": 9.717686,
+    "spent": 3.57627249,
+    "moved": 2.00147247,
+    "logged": 1,
+    "logLast": "Flight Tester · sharp turn 90° · Fly 20 + 2 = 22 vs DC 15 · succeeded. The order goes ahead.",
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "sameTurn": true
+   },
+   {
+    "case": "failed sharp turn",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 11.6 ft · Est. left 20.3 ft\n(move 6.6 ft + 154° sharp 5 ft = 11.6 ft) · Fly check DC 15 (sharp turn 154°): Fly +2, 40% to succeed; on a failure the order is not carried out and sharp turns are blocked for the rest of this turn\nafter this order, turn end: Routine flight · no check at turn end",
+    "drawnCost": 3.527597,
+    "prompts": [],
+    "message": "Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.",
+    "committed": 0,
+    "rolled": 1,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -14.1600466,
+     1.29946816,
+     -5.8498497,
+     0.0
+    ],
+    "balanceBefore": 9.717686,
+    "balanceAfter": 9.717686,
+    "spent": 0.0,
+    "moved": 0.0,
+    "logged": 1,
+    "logLast": "Flight Tester · sharp turn 154° · Fly 1 + 2 = 3 vs DC 15 · failed. No movement spent. Another sharp turn is unavailable until next turn.",
+    "lastOrder": "Flight Tester|MoveOnly|Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.",
+    "sameTurn": true
+   },
+   {
+    "case": "retry",
+    "drawnAllowed": false,
+    "drawnLabel": "0.5 m · refused: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn",
+    "drawnCost": 3.527597,
+    "prompts": [],
+    "message": "Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.\nFlight Tester: cannot fly there: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn.",
+    "committed": 0,
+    "rolled": 0,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -14.1600466,
+     1.29946816,
+     -5.8498497,
+     0.0
+    ],
+    "balanceBefore": 9.717686,
+    "balanceAfter": 9.717686,
+    "spent": 0.0,
+    "moved": 0.0,
+    "logged": 1,
+    "logLast": "Flight Tester · a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn.",
+    "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn.",
+    "sameTurn": true
+   },
+   {
+    "case": "retry again",
+    "drawnAllowed": false,
+    "drawnLabel": "0.5 m · refused: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn",
+    "drawnCost": 3.527597,
+    "prompts": [],
+    "message": "Flight Tester: cannot fly there: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn.",
+    "committed": 0,
+    "rolled": 0,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -14.1600466,
+     1.29946816,
+     -5.8498497,
+     0.0
+    ],
+    "balanceBefore": 9.717686,
+    "balanceAfter": 9.717686,
+    "spent": 0.0,
+    "moved": 0.0,
+    "logged": 0,
+    "logLast": null,
+    "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn.",
+    "sameTurn": true
+   },
+   {
+    "case": "straight after failure",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 6.6 ft · Est. left 25.3 ft\n(move 6.6 ft = 6.6 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+    "drawnCost": 1.999999,
+    "prompts": [],
+    "message": "Flight Tester: moving.",
+    "committed": 1,
+    "rolled": 0,
+    "clover": [
+     4.0,
+     1.0,
+     -16.1600456,
+     1.36110353,
+     -5.8498497,
+     1.0
+    ],
+    "lines": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "endpoint": [
+     -16.1600456,
+     1.36110353,
+     -5.8498497
+    ],
+    "groundPointer": false,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -16.1600456,
+     1.36110353,
+     -5.8498497,
+     0.0
+    ],
+    "balanceBefore": 9.717686,
+    "balanceAfter": 7.72240162,
+    "spent": 1.99528384,
+    "moved": 2.00094676,
+    "logged": 0,
+    "logLast": null,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "sameTurn": true
+   },
+   {
+    "case": "next turn",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 11.6 ft · Est. left 41.8 ft\n(move 6.6 ft + 90° sharp 5 ft = 11.6 ft) · Fly check DC 15 (sharp turn 90°): Fly +2, 40% to succeed; on a failure the order is not carried out and sharp turns are blocked for the rest of this turn\nafter this order, turn end: Slow flight · DC 10 · 65% to stay up · failure lands here",
+    "drawnCost": 3.52400017,
+    "prompts": [],
+    "message": "Flight Tester: Fly check: flight order (sharp turn 90°): Fly d20 20 +2 = 22 vs DC 15: success. moving.",
+    "committed": 1,
+    "rolled": 1,
+    "clover": [
+     4.0,
+     1.0,
+     -18.1600456,
+     1.40618408,
+     -7.8498497,
+     1.0
+    ],
+    "lines": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "endpoint": [
+     -18.1600456,
+     1.40618408,
+     -7.8498497
+    ],
+    "groundPointer": false,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -18.1600456,
+     1.40618408,
+     -7.8498497,
+     0.0
+    ],
+    "balanceBefore": 16.2558975,
+    "balanceAfter": 12.7190189,
+    "spent": 3.53687859,
+    "moved": 2.00003719,
+    "logged": 1,
+    "logLast": "Flight Tester · sharp turn 90° · Fly 20 + 2 = 22 vs DC 15 · succeeded. The order goes ahead.",
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "sameTurn": true
+   },
+   {
+    "case": "next turn opening",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 6.6 ft · Est. left 53.4 ft\n(move 6.6 ft = 6.6 ft)\nafter this order, turn end: Slow flight · DC 10 · 65% to stay up · failure lands here",
+    "drawnCost": 2.0,
+    "prompts": [],
+    "message": "Flight Tester: moving.",
+    "committed": 1,
+    "rolled": 0,
+    "clover": [
+     4.0,
+     1.0,
+     -18.1600456,
+     1.418487,
+     -5.8498497,
+     1.0
+    ],
+    "lines": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "endpoint": [
+     -18.1600456,
+     1.418487,
+     -5.8498497
+    ],
+    "groundPointer": false,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -18.1600456,
+     1.418487,
+     -5.8498497,
+     0.0
+    ],
+    "balanceBefore": 18.288,
+    "balanceAfter": 16.2558975,
+    "spent": 2.03210282,
+    "moved": 2.00082278,
+    "logged": 0,
+    "logLast": null,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "sameTurn": true
+   }
+  ],
+  "combatLog": [
+   "Flight Tester · sharp turn 90° · Fly 20 + 2 = 22 vs DC 15 · succeeded. The order goes ahead.",
+   "Flight Tester · sharp turn 154° · Fly 1 + 2 = 3 vs DC 15 · failed. No movement spent. Another sharp turn is unavailable until next turn.",
+   "Flight Tester · a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn.",
+   "Flight Tester · sharp turn 90° · Fly 20 + 2 = 22 vs DC 15 · succeeded. The order goes ahead."
+  ],
+  "combatChannel": [
+   "Round 1 started.",
+   "<b><b><color=#800501>Flight Tester</color></b></b>: Initiative check <b>22</b>.",
+   "<b><b><color=#800501>Baron</color></b></b>: Initiative check <b>21</b>.",
+   "<b><b><color=#262626>Kobold</color></b></b>: Initiative check <b>21</b>.",
+   "<b><b><color=#800501>Flight Tester</color></b></b>: <b>Knowledge (World)</b> check succeeded.",
+   "Flight Tester · sharp turn 90° · Fly 20 + 2 = 22 vs DC 15 · succeeded. The order goes ahead.",
+   "Flight Tester · sharp turn 154° · Fly 1 + 2 = 3 vs DC 15 · failed. No movement spent. Another sharp turn is unavailable until next turn.",
+   "Flight Tester · a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn.",
+   "Round 2 started.",
+   "Flight Tester · sharp turn 90° · Fly 20 + 2 = 22 vs DC 15 · succeeded. The order goes ahead."
+  ],
+  "delivered": 4,
+  "lockout": {
+   "straight": {
+    "case": "turn-based straight",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 4.9 ft · Est. left 55.1 ft\n(move 4.9 ft = 4.9 ft)\nafter this order, turn end: Slow flight · DC 10 · 65% to stay up · failure lands here",
+    "drawnCost": 1.5,
+    "prompts": [],
+    "message": "Flight Tester: moving.",
+    "committed": 1,
+    "rolled": 0,
+    "clover": [
+     4.0,
+     1.0,
+     -18.1600456,
+     1.37418032,
+     -9.34985,
+     1.0
+    ],
+    "lines": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "endpoint": [
+     -18.1600456,
+     1.37418032,
+     -9.34985
+    ],
+    "groundPointer": false,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -18.1600456,
+     1.37418032,
+     -9.34985,
+     0.0
+    ],
+    "balanceBefore": 18.288,
+    "balanceAfter": 16.76163,
+    "spent": 1.52637053,
+    "moved": 1.500339,
+    "logged": 0,
+    "logLast": null,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "sameTurn": true
+   },
+   "failed": {
+    "case": "turn-based sharp turn, failed",
+    "drawnAllowed": true,
+    "drawnLabel": "0.5 m · Cost 11.6 ft · Est. left 43.4 ft\n(move 6.6 ft + 154° sharp 5 ft = 11.6 ft) · Fly check DC 15 (sharp turn 154°): Fly +2, 40% to succeed; on a failure the order is not carried out and sharp turns are blocked for the rest of this turn\nafter this order, turn end: Slow flight · DC 10 · 65% to stay up · failure lands here",
+    "drawnCost": 3.52759647,
+    "prompts": [],
+    "message": "Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.",
+    "committed": 0,
+    "rolled": 1,
+    "arrived": true,
+    "cloverAfter": [
+     4.0,
+     0.0,
+     -18.1600456,
+     1.37418032,
+     -9.34985,
+     0.0
+    ],
+    "balanceBefore": 16.76163,
+    "balanceAfter": 16.76163,
+    "spent": 0.0,
+    "moved": 0.0,
+    "logged": 1,
+    "logLast": "Flight Tester · sharp turn 154° · Fly 1 + 2 = 3 vs DC 15 · failed. No movement spent. Another sharp turn is unavailable until next turn.",
+    "lastOrder": "Flight Tester|MoveOnly|Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.",
+    "sameTurn": true
+   },
+   "realTime": true,
+   "selectedAfterSwitch": 2,
+   "selectTries": [
+    "Pregen_Human_Fighter_M(Clone) (Flight Tester)"
+   ],
+   "select": "player",
+   "selectedForCell": 1,
+   "flyerAloneSelected": true,
+   "refused": {
+    "case": "real time: the same turn from a moving order",
+    "first": {
+     "committed": 1,
+     "message": "Flight Tester: flight order (sharp turn 154°): Fly d20 1 +2 = 3 vs DC 15: failure; the order was not carried out, and that maneuver cannot be tried again this turn.\nFlight Tester: moving.",
+     "lastOrder": "Flight Tester|MoveOnly|moving.",
+     "selected": 1,
+     "pointerMode": "Default",
+     "gameMode": "Default",
+     "aiCommand": false,
+     "commands": [
+      "UnitMoveTo"
+     ],
+     "trace": [
+      "f2104 Flight Tester target=0.5 route#2 execution route asked",
+      "f2104 Flight Tester target=0.5 route#2 drawn neutral",
+      "f2105 Flight Tester target=0.5 route#2 route answered #2: 2.00 m, 2 points",
+      "f2107 Flight Tester target=0.5 route#0 aim started at 2.00 m from 0.5 m",
+      "f2107 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+      "f2111 Flight Tester target=0.5 route#1 preview route asked",
+      "f2111 Flight Tester target=0.5 route#1 route answered #1: 2.00 m, 2 points",
+      "f2112 Flight Tester target=0.5 route#1 drawn refused: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn",
+      "f2160 Flight Tester target=0.5 route#0 aim started at 10.12 m from 0.5 m",
+      "f2160 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+      "f2161 Flight Tester target=0.5 route#2 execution route asked",
+      "f2162 Flight Tester target=0.5 route#2 route answered #2: 10.35 m, 2 points"
+     ],
+     "moveCommand": "UnitMoveTo"
+    },
+    "second": {
+     "headingMoved": 2.05373788,
+     "headingOff": 3.26836371,
+     "drawnAllowed": false,
+     "drawnLabel": "",
+     "firstMoving": true,
+     "committed": 0,
+     "message": "Flight Tester: cannot fly there: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes.",
+     "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes.",
+     "selected": 1,
+     "pointerMode": "Default",
+     "gameMode": "Default",
+     "aiCommand": false,
+     "commands": [
+      "UnitMoveTo"
+     ],
+     "trace": [
+      "f2111 Flight Tester target=0.5 route#1 route answered #1: 2.00 m, 2 points",
+      "f2112 Flight Tester target=0.5 route#1 drawn refused: a failed sharp turn cannot be tried again this turn. Fly on within 45° of your heading, change height in place or land; turning is open again next turn",
+      "f2160 Flight Tester target=0.5 route#0 aim started at 10.12 m from 0.5 m",
+      "f2160 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+      "f2161 Flight Tester target=0.5 route#2 execution route asked",
+      "f2162 Flight Tester target=0.5 route#2 route answered #2: 10.35 m, 2 points",
+      "f2188 Flight Tester target=0.5 route#0 aim started at 2.12 m from 0.5 m",
+      "f2188 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+      "f2199 Flight Tester target=0.5 route#12 execution route asked",
+      "f2200 Flight Tester target=0.5 route#12 route answered #12: 3.50 m, 2 points",
+      "f2201 Flight Tester target=0.5 route#12 drawn refused: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes",
+      "f2202 Flight Tester target=0.5 route#13 drawn neutral: finding the route..."
+     ],
+     "moveCommand": "UnitMoveTo"
+    },
+    "turnCommitted": 0,
+    "turnRolled": 0,
+    "message": "Flight Tester: cannot fly there: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes. | "
+   },
+   "roundsWhenRefused": 0,
+   "roundCompleted": true,
+   "taken": {
+    "case": "real time: the same turn after the round",
+    "first": {
+     "committed": 1,
+     "message": "Flight Tester: moving.",
+     "lastOrder": "Flight Tester|MoveOnly|moving.",
+     "selected": 1,
+     "pointerMode": "Default",
+     "gameMode": "Default",
+     "aiCommand": false,
+     "commands": [
+      "UnitMoveTo"
+     ],
+     "trace": [
+      "f2161 Flight Tester target=0.5 route#2 execution route asked",
+      "f2162 Flight Tester target=0.5 route#2 route answered #2: 10.35 m, 2 points",
+      "f2188 Flight Tester target=0.5 route#0 aim started at 2.12 m from 0.5 m",
+      "f2188 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+      "f2199 Flight Tester target=0.5 route#12 execution route asked",
+      "f2200 Flight Tester target=0.5 route#12 route answered #12: 3.50 m, 2 points",
+      "f2201 Flight Tester target=0.5 route#12 drawn refused: a failed sharp turn cannot be tried again until this flyer completes a round of combat time. Fly on within 45° of your heading, change height in place or land; turning is open again when this flyer's round of combat time completes",
+      "f2202 Flight Tester target=0.5 route#13 drawn neutral: finding the route...",
+      "f2285 Flight Tester target=0.5 route#0 aim started at 9.92 m from 0.5 m",
+      "f2285 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+      "f2286 Flight Tester target=0.5 route#1 execution route asked",
+      "f2287 Flight Tester target=0.5 route#1 route answered #1: 9.92 m, 2 points"
+     ],
+     "moveCommand": "UnitMoveTo"
+    },
+    "second": {
+     "headingMoved": 2.53577375,
+     "headingOff": 0.5200178,
+     "drawnAllowed": false,
+     "drawnLabel": "",
+     "firstMoving": true,
+     "committed": 0,
+     "message": "Flight Tester: the order was replaced by a newer order; the rest of the move was not made.",
+     "lastOrder": "Flight Tester|MoveOnly|the order was replaced by a newer order; the rest of the move was not made.",
+     "selected": 1,
+     "pointerMode": "Default",
+     "gameMode": "Default",
+     "aiCommand": true,
+     "commands": [
+      "UnitAttack"
+     ],
+     "trace": [
+      "f2286 Flight Tester target=0.5 route#1 execution route asked",
+      "f2287 Flight Tester target=0.5 route#1 route answered #1: 9.92 m, 2 points",
+      "f2311 Flight Tester target=0.5 route#0 aim started at 2.11 m from 0.5 m",
+      "f2311 Flight Tester target=0.5 route#0 drawn neutral: finding the route...",
+      "f2321 Flight Tester target=0.5 route#11 execution route asked",
+      "f2322 Flight Tester target=0.5 route#11 route answered #11: 3.37 m, 2 points",
+      "f2323 Flight Tester target=0.5 route#11 drawn allowed",
+      "f2324 Flight Tester target=0.5 route#12 drawn neutral: finding the route...",
+      "f2369 Flight Tester target=0.5 route#57 execution route asked",
+      "f2370 Flight Tester target=0.5 route#57 route answered #57: 9.01 m, 3 points",
+      "f2371 Flight Tester target=0.5 route#57 drawn allowed",
+      "f2372 Flight Tester target=0.5 route#58 drawn neutral: finding the route..."
+     ],
+     "moveCommand": null,
+     "clickedAgain": true
+    },
+    "turnCommitted": 0,
+    "turnRolled": 0,
+    "message": "Flight Tester: the order was replaced by a newer order; the rest of the move was not made. | "
+   },
+   "orderInput": "the lab's direct ground clicks"
+  },
+  "frames": 91,
+  "bytes": 7656511
+ }
+}

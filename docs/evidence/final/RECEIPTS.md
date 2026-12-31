@@ -888,6 +888,30 @@ Provider in `20261231T185700Z-s23-fall-open`: CallOfTheWild, 1.14.4c-2.1; assemb
 
 Provider in `20261231T190242Z-s17-lifecycle`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
 
+## final-r4c
+
+Gate (`25db071`): RESULT total=965 passed=965 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=123 passed=123 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 25db07120e9f2698a8decf453f4706e4ae08cab7 09f605c6bb9a1fd8eec890c8989e6b5e175c9ba365085de514af4e35e79f5e27
+    Package PASS product=f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7 harness=3a137c504f458377abf26befcdfd85eef4664c825b00cff150b044073b2c1a4a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T190242Z-s17-lifecycle unchanged saves since run 20261231T190242Z-s17-lifecycle=True
+    Protected continuity PASS. WhatIf s16-orders-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 25db07120e9f2698a8decf453f4706e4ae08cab7 09f605c6bb9a1fd8eec890c8989e6b5e175c9ba365085de514af4e35e79f5e27
+    Package PASS product=f582c0f52c63cc6a17066c583ab781acd73cf0308d381242cbc055c72591daa7 harness=3a137c504f458377abf26befcdfd85eef4664c825b00cff150b044073b2c1a4a manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261231T190242Z-s17-lifecycle unchanged saves since run 20261231T190242Z-s17-lifecycle=True
+    Protected continuity PASS. WhatIf s16-orders-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261231T193043Z-s16-orders-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
 ## The no-result launch `20261231T003209Z-s21-interrupt-open`
 
 From its own guarded run summary (private paths and the process ID removed). It was the `final-k2` block's first launch of
