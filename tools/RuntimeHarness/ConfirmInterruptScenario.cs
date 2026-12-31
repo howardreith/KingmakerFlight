@@ -116,8 +116,11 @@ namespace KingmakerFlight.RuntimeHarness
                     && (int)R("keyEmpty")["confirmations"] == 1 && (bool)R("keyEmpty")["climbed"], R("keyEmpty"));
             Check("confirm key stop: the game's Stop between the offer and the second press lapses the offer: the second press offers again, with no roll and no climb",
                 Idle(R("keyStop")) && (bool)R("keyStop")["offered"] && (bool)R("keyStop")["offeredAgain"] && (int)R("keyStop")["rolled"] == 0 && !(bool)R("keyStop")["climbed"], R("keyStop"));
-            Check("confirm key lock: the game's control lock between the offer and the second press lapses the offer: the second press offers again, with no roll and no climb",
+            // final-r1c (94dda590, R1-F3 without R1-F4: 20261231T035437Z, 035645Z) ignored the lock's two scheduled interruptions as
+            // empty (emptyIgnored 2) although the offer then lapsed at the round's end; the lock's interruptions must not be ignored.
+            Check("confirm key lock: the game's control lock between the offer and the second press is no empty interruption and lapses the offer: the second press offers again, with no roll and no climb",
                 Idle(R("keyLock")) && (bool)R("keyLock")["offered"] && (bool?)R("keyLock")["lockRun"] == true && (bool?)R("keyLock")["lockHeld"] == true
+                    && (int)R("keyLock")["emptyIgnored"] == 0
                     && (bool?)R("keyLock")["released"] == true && (bool)R("keyLock")["offeredAgain"] && (int)R("keyLock")["rolled"] == 0 && !(bool)R("keyLock")["climbed"], R("keyLock"));
             Check("confirm panel empty: an empty AI-only interruption in the frame of the panel's Confirm leaves its planned climb confirmable: Confirm rolls once and climbs",
                 Idle(R("panelEmpty")) && (bool)R("panelEmpty")["planned"] && (int)R("panelEmpty")["emptyIgnored"] == 1 && (int)R("panelEmpty")["rolled"] == 1 && (bool)R("panelEmpty")["climbed"], R("panelEmpty"));
