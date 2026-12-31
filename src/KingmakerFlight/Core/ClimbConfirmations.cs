@@ -81,6 +81,9 @@ namespace KingmakerFlight.Core
         /// <summary>The offers waiting for a confirming press.</summary>
         public int Count => offers.Count;
 
+        /// <summary>Whether the flyer <paramref name="unitId"/> has an offer a press at real time <paramref name="time"/> could still confirm.</summary>
+        public bool Waiting(string unitId, float time) => unitId != null && offers.TryGetValue(unitId, out Offer offer) && time <= offer.Until;
+
         /// <summary>
         /// A press for the climb <paramref name="now"/> describes, at real time <paramref name="time"/>. Confirmed uses the
         /// flyer's offer up; otherwise <paramref name="now"/> becomes its offer until <paramref name="time"/> +

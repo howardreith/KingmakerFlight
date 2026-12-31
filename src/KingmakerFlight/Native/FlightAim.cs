@@ -533,7 +533,8 @@ namespace KingmakerFlight.Native
 
         // Codex R3-F2 (S21): whether this list carries any pending Flight work the ordinary interruption handling would end or
         // invalidate: a height order, leg or course; a click awaiting its route or a preview; the order marker; the pad aim; a
-        // formation slot; a tracked native walk; a Wings takeoff not yet submitted.
+        // formation slot; a tracked native walk; a Wings takeoff not yet submitted; and (FINAL R1-F3) a climb confirmation
+        // waiting for its key press or shown on the panel, whose offer the command epoch binds.
         private static bool FlightWorkOnList(UnitCommands commands)
         {
             if (commands == null) return false;
@@ -546,7 +547,7 @@ namespace KingmakerFlight.Native
             NativeWalk walk = walks.Tracked;
             if (walk != null && ReferenceEquals(walk.Commands, commands)) return true;
             foreach (var slot in slots.Values) if (IsOwnList(slot.Unit, commands)) return true;
-            return false;
+            return FlightPilot.ConfirmationWaiting(u => IsOwnList(u, commands));
         }
 
         // Sprint 21 (C3): a predicated interruption (the game's Stop, an inactive brain's tick, a cutscene's lock, polymorph) ends
