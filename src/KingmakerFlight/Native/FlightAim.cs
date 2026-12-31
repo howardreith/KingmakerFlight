@@ -547,7 +547,7 @@ namespace KingmakerFlight.Native
             NativeWalk walk = walks.Tracked;
             if (walk != null && ReferenceEquals(walk.Commands, commands)) return true;
             foreach (var slot in slots.Values) if (IsOwnList(slot.Unit, commands)) return true;
-            return FlightPilot.ConfirmationWaiting(u => IsOwnList(u, commands));
+            return FlightPilot.ConfirmationWaiting(u => IsOwnList(u, commands)) || FlightPanel.HoldsOrderPress(u => IsOwnList(u, commands));
         }
 
         // Sprint 21 (C3): a predicated interruption (the game's Stop, an inactive brain's tick, a cutscene's lock, polymorph) ends

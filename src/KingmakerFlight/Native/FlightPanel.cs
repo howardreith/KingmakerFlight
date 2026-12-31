@@ -481,6 +481,22 @@ namespace KingmakerFlight.Native
             Presses[button] = new HeldPress { View = View(button) };
         }
 
+        /// <summary>
+        /// FINAL R2-F3: a mouse press held on Land or Confirm compares the order terms (the command epoch) at its release, so an
+        /// empty AI-only interruption of the shown character's list must leave them unchanged: while the press is held (or ends
+        /// this frame) it is Flight work on that list. A Stop, a replacing command or a control lock still changes them.
+        /// </summary>
+        internal static bool HoldsOrderPress(Func<UnitEntityData, bool> on)
+        {
+            UnitEntityData shown = unit;
+            if (shown == null) return false;
+            foreach (string key in new[] { "land", "confirm" })
+                if (Presses.TryGetValue(key, out HeldPress press) && press.View?.UnitId == shown.UniqueId
+                    && (press.ReleasedFrame < 0 || press.ReleasedFrame == Time.frameCount))
+                    return on(shown);
+            return false;
+        }
+
         /// <summary>The mouse press on <paramref name="button"/> ended (its click, if any, follows in this frame).</summary>
         internal static void PointerUp(string button)
         {
