@@ -544,6 +544,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool AimActive => (bool)api.GetProperty("AimActive").GetValue(null, null);
 
+        // FINAL R1-F3: empty AI-only interruptions Flight left alone, since load (0 where this build has no such count).
+        public int EmptyInterruptsIgnored => (int?)Optional("EmptyInterruptsIgnored") ?? 0;
+
         public float? AimTarget => (float?)api.GetProperty("AimTarget").GetValue(null, null);
 
         public float? AimRouteMetres => (float?)api.GetProperty("AimRouteMetres").GetValue(null, null);

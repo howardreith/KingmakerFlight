@@ -49,13 +49,16 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(2);
             yield return Until(3f, () => LandedState(a));
             float after = CurrentTurn == null ? 0f : CurrentTurn.GetRemainingTime() * a.CurrentSpeedMps;
-            bool ready = bound && land.Accepted && LandedState(a) && CurrentTurn?.Unit == a && a.HasStandardAction() && after > 7f
+            // FINAL R1-F11: the launch and landing charge exactly their two 0.5 m steps (1 m of movement per metre of height).
+            float charged = before - after;
+            bool ready = bound && land.Accepted && LandedState(a) && CurrentTurn?.Unit == a && a.HasStandardAction() && Math.Abs(charged - 1f) <= .05f
                 && product.Active && !product.PilotEnabled && !product.DestinationControls;
+            record["setupBalance"] = new JObject { ["before"] = Math.Round(before, 3), ["after"] = Math.Round(after, 3), ["charged"] = Math.Round(charged, 3) };
             Check("practice combat: ready", ready, new JObject
             {
                 ["turnUnit"] = CurrentTurn?.Unit?.CharacterName, ["pilot"] = product.PilotEnabled, ["destinations"] = product.DestinationControls,
                 ["boundLaunch"] = bound, ["landed"] = LandedState(a), ["movementBefore"] = Math.Round(before, 2), ["movementAfter"] = Math.Round(after, 2),
-                ["standard"] = a.HasStandardAction(), ["hardwareAssessed"] = false,
+                ["standard"] = a.HasStandardAction(), ["charged"] = Math.Round(charged, 3), ["hardwareAssessed"] = false,
             });
             if (!ready) { clock.Place = "Setup incomplete"; yield break; }
             var area = Game.Instance.CurrentlyLoadedArea;
@@ -66,19 +69,31 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.Shot("practice-combat");
             while (Time.realtimeSinceStartup < clock.Until && Game.Instance.CurrentlyLoadedArea == area)
                 yield return null;
+            record["timerEnd"] = PracticeState(a, area);
             float grace = Time.realtimeSinceStartup + 45f;
+            // FINAL R1-F11: calm is the live state before any cleanup: nothing moving, no Flight order (leg or height order), no aim
+            // or preview, no commit or descent pending, no release pending, no Wings takeoff waiting, no gamepad flight mode.
             bool Calm() => Game.Instance.CurrentlyLoadedArea == area && a.View != null && !a.View.MovementAgent.IsReallyMoving
-                && !product.AimCapturing && !product.GamepadModeOpen;
+                && product.AimLegCount == 0 && !product.AimActive && !product.AimCommitPending && !product.AimDescentPending
+                && product.PendingReleaseCount == 0 && !product.WingsTakeoffPending(a) && !product.GamepadModeOpen;
             while (Time.realtimeSinceStartup < grace && !Calm()) yield return null;
-            record["end"] = new JObject
-            {
-                ["airborne"] = product.OwnedAltitude(a).HasValue, ["inCombat"] = Game.Instance.Player.IsInCombat, ["casts"] = fight.Counter?.Casts,
-                ["draws"] = clock.Draws, ["sameArea"] = Game.Instance.CurrentlyLoadedArea == area,
-            };
+            record["end"] = PracticeState(a, area);
+            record["end"]["casts"] = fight.Counter?.Casts;
+            record["end"]["draws"] = clock.Draws;
             bool calm = Calm() && clock.Draws > 0;
             Check("practice combat: clear", calm, record["end"]);
             if (calm) clock.Place = null;
             evidence.WriteJson("practice19", record);
         }
+
+        // The practice's live state, read before any cleanup (FINAL R1-F11).
+        private JObject PracticeState(UnitEntityData a, object area) => new JObject
+        {
+            ["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area), ["moving"] = a.View != null && a.View.MovementAgent.IsReallyMoving,
+            ["airborne"] = product.OwnedAltitude(a).HasValue, ["altitude"] = product.OwnedAltitude(a), ["flightOrders"] = product.AimLegCount,
+            ["aim"] = product.AimActive, ["commitPending"] = product.AimCommitPending, ["descentPending"] = product.AimDescentPending,
+            ["releasePending"] = product.PendingReleaseCount, ["wingsPending"] = product.WingsTakeoffPending(a), ["gamepadMode"] = product.GamepadModeOpen,
+            ["inCombat"] = Game.Instance.Player.IsInCombat, ["t"] = Math.Round(Time.realtimeSinceStartup, 1),
+        };
     }
 }
