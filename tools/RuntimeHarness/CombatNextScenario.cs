@@ -379,7 +379,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         // One round of the enemies' turns under their own AI: the party's turns are ended, each enemy turn is watched until the
         // engine ends it (25 s, the harness ends it only after that and records it), with its commands, its attacks and on whom.
-        private IEnumerator EnemyRound(UnitEntityData a, UnitEntityData b, UnitEntityData[] enemies, AttackRollLog attacks, JArray rows, Action<TurnController> found)
+        private IEnumerator EnemyRound(UnitEntityData a, UnitEntityData b, UnitEntityData[] enemies, AttackRollLog attacks, JArray rows, Action<TurnController> found,
+            Func<UnitEntityData, JObject, IEnumerator> pilot = null, Action<UnitEntityData, JObject, string> annotate = null)
         {
             var pending = new HashSet<UnitEntityData>(enemies.Where(e => e != null && !e.Descriptor.State.IsDead));
             // r2-2 (20261229T072731Z): one enemy acted per round and the ally's turn never came; every turn passed is recorded.
@@ -409,30 +410,65 @@ namespace KingmakerFlight.RuntimeHarness
                     ["bId"] = b.UniqueId, ["bFeet"] = new JArray(b.Position.x, b.Position.y, b.Position.z), ["bCorpulence"] = b.View?.Corpulence, ["bAirborne"] = product.OwnedAltitude(b).HasValue,
                     ["weapon"] = limb?.Blueprint?.name, ["weaponRange"] = limb?.AttackRange.Meters, ["speedMps"] = enemy.CurrentSpeedMps, ["flightActive"] = product.Active,
                     ["aCarrier"] = a.FlyHeight, ["bCarrier"] = b.FlyHeight, ["enemyBrain"] = enemy.IsBrainActive,
+                    ["enemyAirborne"] = product.OwnedAltitude(enemy).HasValue, ["enemyCarrier"] = enemy.FlyHeight,
                 };
+                row["enemyHeight"] = product.OwnedAltitude(enemy);
+                row["statusAtStart"] = current.Status.ToString();
+                // Sprint 28 (Codex R1-F6): the turn's action account at its start and its end (the move action's cooldown, a move
+                // restriction, the standard action).
+                row["moveCooldownStart"] = enemy.CombatState.Cooldown.MoveAction;
+                row["moveRestrictedStart"] = enemy.IsMoveActionRestricted();
+                row["standardActionStart"] = enemy.HasStandardAction();
+                annotate?.Invoke(enemy, row, "Start");
                 rows.Add(row);
                 int before = attacks.Rows.Count;
                 var commands = new JArray();
                 var seen = new HashSet<int>();
                 float waited = 0f;
                 Vector3 start = enemy.Position;
+                bool piloted = false;
+                float moveCooldown = enemy.CombatState.Cooldown.MoveAction;
+                bool standard = enemy.HasStandardAction();
                 while (CurrentTurn == current && current.Status != TurnController.TurnStatus.Ended && waited < 25f)
                 {
+                    moveCooldown = enemy.CombatState.Cooldown.MoveAction;
+                    standard = enemy.HasStandardAction();
+                    // Sprint 28 (harness only): the lab pilot's one step, once the turn is the unit's to act in (Flight's turn budget accepts
+                    // only Preparing or Acting; s28-1 called it at the switch and was refused), with the commands the AI had issued by then.
+                    if (pilot != null && !piloted && (current.Status == TurnController.TurnStatus.Preparing || current.Status == TurnController.TurnStatus.Acting))
+                    {
+                        piloted = true;
+                        row["statusAtPilot"] = current.Status.ToString();
+                        row["secondsAtPilot"] = Math.Round(waited, 2);
+                        row["commandsBeforePilot"] = new JArray(enemy.Commands.Raw.Where(c => c != null).Select(c => (object)(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"))).ToArray());
+                        float pilotStart = Time.unscaledTime;
+                        yield return pilot(enemy, row);
+                        waited += Time.unscaledTime - pilotStart;
+                        continue;
+                    }
                     foreach (var c in enemy.Commands.Raw.Where(c => c != null))
                         if (seen.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c)))
                             commands.Add(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"));
-                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                    // Clearing the pause is a recorded harness change, restored and verified at teardown (Codex S28 R1-F9).
+                    if (Game.Instance.IsPaused) { pauseChange.Record(true, false); Game.Instance.IsPaused = false; }
                     waited += Time.unscaledDeltaTime;
                     yield return null;
                 }
                 bool ended = CurrentTurn != current || current.Status == TurnController.TurnStatus.Ended;
                 row["endedByItself"] = ended;
                 row["seconds"] = Math.Round(waited, 1);
+                // The last reading inside the turn (the next turn resets the cooldowns).
+                row["moveCooldownEnd"] = moveCooldown;
+                row["standardActionEnd"] = standard;
+                annotate?.Invoke(enemy, row, "End");
                 row["commands"] = commands;
                 row["attackRolls"] = new JArray(attacks.Rows.Skip(before).Cast<object>().ToArray());
                 row["moved"] = HorizontalDistance(start, enemy.Position);
                 row["endFeet"] = new JArray(enemy.Position.x, enemy.Position.y, enemy.Position.z);
+                row["enemyHeightEnd"] = product.OwnedAltitude(enemy);
+                row["enemyCarrierEnd"] = enemy.FlyHeight;
                 row["refusalsOfThisEnemy"] = product.AttackRefusalLog.Count(r => r.StartsWith(enemy.UniqueId + "|"));
+                row["lastRefusals"] = new JArray(product.AttackRefusalLog.Where(r => r.StartsWith(enemy.UniqueId + "|")).Reverse().Take(3).Select(r => (object)r.Substring(enemy.UniqueId.Length + 1)).ToArray());
                 if (!ended) { yield return EndTurn(current); row["harnessEnded"] = true; }
             }
             found(CurrentTurn);

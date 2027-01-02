@@ -1,0 +1,92 @@
+{
+ "run": "20261230T171721Z-s28-pilot-open",
+ "scenario": "s28-pilot-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "b1c9a3ea1c3af7ce926d9de2e2de1c42f6fcc5ed",
+ "dirty": false,
+ "dll_sha256": "91763a42d9d8eaae342aa8d05e35fb6b0704a4e9faafb81f32b50516d7c3fff2",
+ "harness_sha256": "937ee609dc5240d1d702432a669056a794da22fd57bf955319b424f1d3d0a914",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: pilot setup: the lead fights on its own AI, held by Flight at 6 m on its own bound lab Wings (override off), the party on the ground",
+   "required check missing: pilot setup:",
+   "required check missing: pilot control:",
+   "required check missing: pilot step:",
+   "required check missing: pilot absent:",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pilot setup: the lead fights on its own AI, held by Flight at 6 m on its own bound lab Wings (override off), the party on the ground",
+   "passed": false,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "the creature's own AI; in the pilot turn only, one height change from the shadow plan through Flight; the party's turns ended by the harness",
+  "lead": "CR7_SoulEaterStandart",
+  "spawned": true,
+  "takeoff": "in turn-based combat, altitude changes only on this character's own turn",
+  "creatureHeight": null,
+  "creatureSource": {
+   "bound": null,
+   "ownedByCreature": false,
+   "active": false,
+   "sourced": false,
+   "allowUnsourcedFlight": false
+  },
+  "combat": [],
+  "creatureId": "b9240a8b-b3b4-437b-b1c7-5a72ee23612d",
+  "flyerId": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+  "allyId": "96903126-b7c1-4880-9eab-fb40d062fe75",
+  "creature": {
+   "name": "Soul Eater",
+   "blueprint": "CR7_SoulEaterStandart",
+   "corpulence": 0.9,
+   "brain": true,
+   "inParty": false,
+   "heldByFlight": false,
+   "carrier": 0.0,
+   "pilotOption": false
+  }
+ }
+}

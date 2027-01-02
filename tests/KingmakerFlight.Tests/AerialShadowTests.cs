@@ -73,15 +73,15 @@ namespace KingmakerFlight.Tests
             s.Others.RemoveAll(o => o.Id == "B");
             ShadowPlan chosen = AerialShadow.Choose(s);
             float approach = .6096f + .9f + .5f;
-            float expected = FlightRates.Wings.Ordinary(chosen.Travel, 1.344f, 5.853f - 2f * approach);
-            Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.ToHeight - (5.853f - 2f * approach)) < 1e-4
+            float expected = FlightRates.Wings.Ordinary(chosen.Travel, 1.344f, 5.853f - 2f * (approach - AerialShadow.ReachMargin));
+            Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.ToHeight - (5.853f - 2f * (approach - AerialShadow.ReachMargin))) < 1e-4
                 && Math.Abs(chosen.PriceMetres - expected) < 1e-4, "climbs only what the reach rule needs, priced by Flight's rates (" + chosen + ")");
             // The same actor on its ground (0.844): the takeoff to the minimum hover charged its height (TryTakeOff), the rest of the
             // climb at the Wings' rate, then the route.
             s.Actor.Airborne = false;
             s.Actor.Y = .844f;
             ShadowPlan grounded = AerialShadow.Choose(s);
-            float takeoff = .5f + FlightRates.Wings.Ordinary(grounded.Travel, .844f + .5f, 5.853f - 2f * approach);
+            float takeoff = .5f + FlightRates.Wings.Ordinary(grounded.Travel, .844f + .5f, 5.853f - 2f * (approach - AerialShadow.ReachMargin));
             Assert.True(grounded.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(grounded.PriceMetres - takeoff) < 1e-4, "takes off and attacks at the Wings' takeoff price (" + grounded + ")");
             // A target barely above: the height is raised to the minimum hover, never a sub-minimum takeoff.
             ShadowSituation low = Snapshot(new[] { -10.747f, .844f, 3.556f }, new[] { -10.676f, 3.0f, 1.614f }, true, B, "A");
@@ -103,6 +103,89 @@ namespace KingmakerFlight.Tests
             s.PilotOn = true;
             s.Actor.Airborne = true;
             Assert.True(AerialShadow.Plans(s).Single(p => p.Target == "A").Reason.Contains("pilot"), "the pilot's maneuver cost is not modeled: refused explicitly");
+        }
+
+        public static void TheAltitudeIsPlannedOverTheTargetsGround()
+        {
+            // s28-3 (20261230T170340Z): the lab flyer at 6 m over its spawn ground (0.525), the flyer A on the party's ground (0.853).
+            // The altitude to order is over A's ground, so the feet at the attack sit 2 x (2.0096 - 0.1) above A's feet. From s28-3's
+            // 9 m the walk (6.99 m) and the descent (2.18 m) exceed one move (9.144 m): the turn ends. From 6 m (s28-4's spawn) it fits.
+            ShadowSituation far = Snapshot(new[] { -10.676f, 6.525f, 10.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            far.HypotheticalFlyer = true;
+            far.Actor.Airborne = true;
+            far.ActorGroundY = .525f;
+            far.Others.RemoveAll(o => o.Id == "B");
+            ShadowPlan tooFar = AerialShadow.Plans(far).Single(p => p.Target == "A");
+            Assert.True(!tooFar.Legal && tooFar.Reason.Contains("exceeds") && AerialShadow.Choose(far).Action == ShadowAction.EndTurn, "from 9 m: unaffordable, the turn ends (" + tooFar + ")");
+            ShadowSituation s = Snapshot(new[] { -10.676f, 6.525f, 7.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            s.HypotheticalFlyer = true;
+            s.Actor.Airborne = true;
+            s.ActorGroundY = .525f;
+            s.Others.RemoveAll(o => o.Id == "B");
+            ShadowPlan plan = AerialShadow.Choose(s);
+            float allowed = 2f * (.6096f + .9f + .5f - AerialShadow.ReachMargin);
+            Assert.True(plan.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(plan.ToAltitude - allowed) < 1e-4 && Math.Abs(plan.ToHeight - (.853f + allowed)) < 1e-4,
+                "the altitude over A's ground (" + plan + ", altitude " + plan.ToAltitude + ")");
+            Assert.True(Math.Abs(plan.PriceMetres - FlightRates.Wings.Ordinary(plan.Travel, 6f, allowed)) < 1e-4, "priced by the change of altitude Flight charges");
+            Assert.True(AttackReach.Refusal(plan.ToHeight - .853f, .6096f + .9f + .5f, true) == null, "inside Flight's reach at the attack");
+        }
+
+        public static void TheUnchangedHeightAttackKeepsReachAtTheTarget()
+        {
+            // s28-3 (Codex S28 R2, R1-F4): 4.146645 m over the 0.525197 m spawn floor, A on its 0.853 m floor. The departure gap (3.819 m)
+            // counts 1.91 m, inside 2.0096 m; over A's floor the same altitude counts 2.07 m: an unchanged-height attack is not offered.
+            float approach = .6096f + .9f + .5f;
+            ShadowSituation s = Snapshot(new[] { -10.676f, .525197f + 4.146645f, 7.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            s.HypotheticalFlyer = true;
+            s.Actor.Airborne = true;
+            s.ActorGroundY = .525197f;
+            s.Others.RemoveAll(o => o.Id == "B");
+            Assert.True(AttackReach.Refusal(s.Actor.Y - .853f, approach, true) == null && AttackReach.Refusal(4.146645f, approach, true) != null, "the measured relief (departure inside, target outside)");
+            ShadowPlan plan = AerialShadow.Choose(s);
+            Assert.True(plan.Action == ShadowAction.ChangeHeightAndAttack && AttackReach.Refusal(.525197f + plan.ToAltitude - .853f, approach, true) == null
+                && AttackReach.Refusal(plan.ToAltitude, approach, true) == null, "a height change inside the reach at both positions (" + plan + ")");
+            Assert.True(!AerialShadow.Plans(s).Any(p => p.Action == ShadowAction.Attack && p.Legal), "no unchanged-height attack is offered");
+            // The correction unaffordable: the turn ends, never the unchanged-height attack.
+            s.MoveMetres = 4f;
+            Assert.True(AerialShadow.Choose(s).Action == ShadowAction.EndTurn, "an unaffordable correction ends the turn (" + AerialShadow.Choose(s) + ")");
+            // A reachable neighbour: 3 m over the spawn floor stays inside at both positions and attacks at its height.
+            ShadowSituation near = Snapshot(new[] { -10.676f, .525197f + 3f, 7.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            near.HypotheticalFlyer = true;
+            near.Actor.Airborne = true;
+            near.ActorGroundY = .525197f;
+            near.Others.RemoveAll(o => o.Id == "B");
+            Assert.True(AerialShadow.Choose(near).Action == ShadowAction.Attack, "inside at both positions: the attack at its height (" + AerialShadow.Choose(near) + ")");
+        }
+
+        public static void TheAltitudeKeepsReachOverBothFloorsAndTakesWholeSteps()
+        {
+            // s28 round 2: the order is given over the actor's floor (0.525) and the attack lands over A's (0.853); a lower floor under the
+            // actor would let it start out of reach if the altitude were planned over A's floor alone (Codex S28 R1-F4).
+            ShadowSituation s = Snapshot(new[] { -10.676f, 6.525f, 7.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            s.HypotheticalFlyer = true;
+            s.Actor.Airborne = true;
+            s.ActorGroundY = .525f;
+            s.Others.RemoveAll(o => o.Id == "B");
+            float approach = .6096f + .9f + .5f;
+            ShadowPlan plan = AerialShadow.Choose(s);
+            Assert.True(plan.Action == ShadowAction.ChangeHeightAndAttack && AttackReach.Refusal(.525f + plan.ToAltitude - .853f, approach, true) == null
+                && AttackReach.Refusal(.853f + plan.ToAltitude - .853f, approach, true) == null, "inside the reach over both floors (" + plan + ")");
+            // A target on a floor 1 m below the actor's: the altitude is the lower of the two (the order's floor is the binding one).
+            ShadowSituation raised = Snapshot(new[] { -10.676f, 7.525f, 7.614f }, new[] { -10.676f, .525f, 1.614f }, false, B, null);
+            raised.HypotheticalFlyer = true;
+            raised.Actor.Airborne = true;
+            raised.ActorGroundY = 1.525f;
+            raised.Others.RemoveAll(o => o.Id == "B");
+            ShadowPlan lower = AerialShadow.Choose(raised);
+            Assert.True(lower.Action == ShadowAction.ChangeHeightAndAttack && AttackReach.Refusal(1.525f + lower.ToAltitude - .525f, approach, true) == null, "inside the reach where the order is given (" + lower + ")");
+            // Whole steps of 1 m from 6 m: 6 -> 3 m (three steps), inside the reach on both floors, priced as the 3 m descent.
+            s.StepMetres = 1f;
+            ShadowPlan stepped = AerialShadow.Choose(s);
+            Assert.True(stepped.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(stepped.ToAltitude - 3f) < 1e-4
+                && Math.Abs(stepped.PriceMetres - FlightRates.Wings.Ordinary(stepped.Travel, 6f, 3f)) < 1e-4, "whole steps (" + stepped + ", altitude " + stepped.ToAltitude + ")");
+            // No standard action left: the turn ends.
+            s.StandardAction = false;
+            Assert.True(AerialShadow.Choose(s).Action == ShadowAction.EndTurn && AerialShadow.Plans(s).Count == 1, "no standard action: the turn ends");
         }
 
         public static void AreaAttacksAreRejectedUnverified()

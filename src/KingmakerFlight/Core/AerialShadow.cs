@@ -37,6 +37,13 @@ namespace KingmakerFlight.Core
         public float ActorGroundY = float.NaN;
         /// <summary>Flight's supported altitudes (FlightDefaults.Limits: the takeoff goes to the minimum, the maximum caps every order).</summary>
         public float MinimumAltitude = 0.5f, MaximumAltitude = 9f;
+        /// <summary>
+        /// The size of one height order (0: any height). The player's height keys step by FlightDefaults.Step (1 m); a pilot using them
+        /// (s28 round 2) can only reach whole steps from its current altitude.
+        /// </summary>
+        public float StepMetres;
+        /// <summary>Whether the actor still has its standard action this turn (false: no attack is possible, the turn ends).</summary>
+        public bool StandardAction = true;
         /// <summary>The opponent it attacked last turn (null: none): kept on a near tie, as the s27 replays show the game's AI does.</summary>
         public string PreviousTarget;
         public List<ShadowBody> Others = new List<ShadowBody>();
@@ -54,6 +61,12 @@ namespace KingmakerFlight.Core
         public float Travel;
         public float PriceMetres;
         public float ToHeight;
+        /// <summary>
+        /// The altitude to order (above the ground at the approach: the grounded target's own ground, otherwise the actor's). Flight holds
+        /// the altitude above the ground under the flyer as it moves, so the feet height at the attack is that ground plus this altitude
+        /// (s28-3: a flyer ordered by its spawn ground arrived 0.32 m too high over the party's ground and was refused).
+        /// </summary>
+        public float ToAltitude;
         public string Reason;
 
         public override string ToString() => Action + (Target == null ? "" : " " + Target) + (Legal ? " " + Score.ToString("0.00") : " rejected") + ": " + Reason;
@@ -72,11 +85,22 @@ namespace KingmakerFlight.Core
         /// <summary>The score kept for last turn's opponent: breaks a near tie (half a metre of travel), never a real difference.</summary>
         public const double Persistence = 0.5;
 
+        /// <summary>
+        /// How far inside Flight's vertical reach a height change aims (Sprint 28): s28-2 aimed exactly at the boundary (4.02 m of height
+        /// counts 2.0096 m against a 2.0096 m approach) and the attack that followed was refused by the reach guard.
+        /// </summary>
+        public const float ReachMargin = 0.1f;
+
         private static float Horizontal(ShadowBody a, ShadowBody b) => (float)Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
 
         public static List<ShadowPlan> Plans(ShadowSituation s, bool considerArea = false)
         {
             var plans = new List<ShadowPlan>();
+            if (!s.StandardAction)
+            {
+                plans.Add(new ShadowPlan { Action = ShadowAction.EndTurn, Legal = true, Score = 0, Reason = "no standard action left" });
+                return plans;
+            }
             foreach (ShadowBody target in s.Others.Where(o => o.Hostile))
             {
                 float approach = s.WeaponRange + s.Actor.Corpulence + target.Corpulence;
@@ -84,6 +108,15 @@ namespace KingmakerFlight.Core
                 bool involved = target.Airborne || s.Actor.Airborne || s.HypotheticalFlyer;
                 float travel = Math.Max(0f, Horizontal(s.Actor, target) - approach);
                 string refusal = AttackReach.Refusal(gap, approach, involved);
+                // A held flyer keeps its altitude over the ground under it, so walking onto the target's floor changes the gap: the
+                // attack must also be inside the reach at the approach (Codex S28 R2, R1-F4: s28-3's 4.147 m over the 0.525 m spawn floor
+                // counts 1.91 m at departure but 2.07 m over A's 0.853 m floor, against 2.01 m). Otherwise a height change is planned.
+                if (refusal == null && s.Actor.Airborne && !float.IsNaN(s.ActorGroundY))
+                {
+                    float approachFloor = target.Airborne ? s.ActorGroundY : target.Y;
+                    string atTarget = AttackReach.Refusal(Math.Abs(approachFloor + (s.Actor.Y - s.ActorGroundY) - target.Y), approach, involved);
+                    if (atTarget != null) refusal = "at the target: " + atTarget;
+                }
                 if (refusal == null)
                 {
                     bool ok = travel <= s.MoveMetres;
@@ -113,21 +146,42 @@ namespace KingmakerFlight.Core
                     plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = "the ground under the flyer is unknown" });
                     continue;
                 }
-                float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * approach);
-                // Never below the minimum hover (a higher height is only closer to a target above); never above the maximum.
-                float to = Math.Max(target.Y > s.Actor.Y ? target.Y - allowed : target.Y + allowed, ground + s.MinimumAltitude);
-                if (to - ground > s.MaximumAltitude + 1e-4f)
+                float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * (approach - ReachMargin));
+                // The altitude is held above the ground under the flyer, so the feet follow the floor: the order is set where the actor
+                // is (its own ground) and the attack lands where the target is (a grounded target's own ground; the actor's when the
+                // target is airborne, its ground not being in the snapshot). The altitude must keep the target inside Flight's reach over
+                // both floors (Codex S28 R1-F4); never below the minimum hover, never above the maximum.
+                float approachGround = target.Airborne ? ground : target.Y;
+                bool below = target.Y <= s.Actor.Y;
+                float toAltitude = below ? Math.Min(target.Y + allowed - approachGround, target.Y + allowed - ground)
+                    : Math.Max(target.Y - allowed - approachGround, target.Y - allowed - ground);
+                toAltitude = Math.Max(toAltitude, s.MinimumAltitude);
+                float fromAltitude = s.Actor.Airborne ? s.Actor.Y - ground : 0f;
+                if (s.StepMetres > 0f && s.Actor.Airborne)
                 {
-                    plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = "the height needed is above the maximum altitude" });
+                    // Whole steps from the current altitude, rounded towards the target (inside the reach).
+                    float change = toAltitude - fromAltitude;
+                    int steps = (int)Math.Ceiling(Math.Abs(change) / s.StepMetres - 1e-4f);
+                    toAltitude = fromAltitude + Math.Sign(change) * steps * s.StepMetres;
+                }
+                float to = approachGround + toAltitude;
+                string unreachable = toAltitude < s.MinimumAltitude - 1e-4f ? "the steps cannot stay above the minimum hover"
+                    : toAltitude > s.MaximumAltitude + 1e-4f ? "the height needed is above the maximum altitude"
+                    : AttackReach.Refusal(ground + toAltitude - target.Y, approach, true) != null ? "out of reach where the order is given"
+                    : AttackReach.Refusal(approachGround + toAltitude - target.Y, approach, true) != null ? "out of reach at the target" : null;
+                if (unreachable != null)
+                {
+                    plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = unreachable });
                     continue;
                 }
-                // From the ground: the takeoff to the minimum hover is charged its height (TryTakeOff), the rest of the climb at the source's
-                // rate (TrySetAltitude), then the route. Airborne: the route and the height change at the source's rates.
-                float price = s.Actor.Airborne ? s.Rates.Ordinary(travel, s.Actor.Y, to)
-                    : s.MinimumAltitude + s.Rates.Ordinary(travel, ground + s.MinimumAltitude, to);
+                // Flight charges the change of altitude. From the ground: the takeoff to the minimum hover is charged its height
+                // (TryTakeOff), the rest of the climb at the source's rate (TrySetAltitude), then the route. Airborne: the route and the
+                // altitude change at the source's rates.
+                float price = s.Actor.Airborne ? s.Rates.Ordinary(travel, fromAltitude, toAltitude)
+                    : s.MinimumAltitude + s.Rates.Ordinary(travel, s.MinimumAltitude, toAltitude);
                 bool fits = price <= s.MoveMetres;
-                plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to,
-                    Score = fits ? 100 - price : 0, Reason = fits ? "changes height to " + to.ToString("0.00") + " m, priced " + price.ToString("0.00") + " m" : "the priced move (" + price.ToString("0.00") + " m) exceeds this turn's" });
+                plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to, ToAltitude = toAltitude,
+                    Score = fits ? 100 - price : 0, Reason = fits ? "changes altitude to " + toAltitude.ToString("0.00") + " m (feet at " + to.ToString("0.00") + " m), priced " + price.ToString("0.00") + " m" : "the priced move (" + price.ToString("0.00") + " m) exceeds this turn's" });
             }
             if (considerArea)
                 foreach (ShadowBody target in s.Others.Where(o => o.Hostile))

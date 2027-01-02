@@ -593,6 +593,13 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s28-pilot")
+            {
+                // The party never flies here; the creature's own source binding is recorded by the scenario (the watch follows the party).
+                yield return EnemyPilot(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s27-observe")
             {
                 yield return WithSourceWatch(CreatureObserve(flyer, ally), flyer, ally);
