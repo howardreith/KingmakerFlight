@@ -24,7 +24,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         // The scenarios that fly on the spell (chosen before the save loads).
         internal static bool PlaytestSpellScenario(string scenario) =>
-            scenario.StartsWith("s16-", StringComparison.Ordinal) && scenario.Contains("-spell");
+            (scenario.StartsWith("s16-", StringComparison.Ordinal) || scenario.StartsWith("s19-", StringComparison.Ordinal)) && scenario.Contains("-spell");
 
         /// <summary>
         /// Gives the flyer its source and reports whether it is ready: the granted Wings (switched on), or exactly one Fly

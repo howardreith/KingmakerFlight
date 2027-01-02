@@ -1098,6 +1098,44 @@ namespace KingmakerFlight.Native
             if (playerIssued) FlightInput.ShowMessage(executor.CharacterName + ": attack refused, " + refusal + ".");
         }
 
+        /// <summary>
+        /// Sprint 19 (A2): a player's attack or ability refused before its approach because the move action could not afford
+        /// it (ReachGuard); logged with the attack refusals and told to the player once.
+        /// </summary>
+        internal static void ReportApproachRefused(UnitEntityData executor, UnitEntityData target, int commandId, string what, string refusal)
+        {
+            // Codex R2 (R1-F1): kept apart from the attack refusals (vertical reach), whose log, last entry and counter the reach
+            // consumers read.
+            lock (approachRefusalLog)
+            {
+                approachRefusalLog.AddLast(executor.UniqueId + "|" + target.UniqueId + "|" + commandId + "|1|" + refusal);
+                while (approachRefusalLog.Count > 100) approachRefusalLog.RemoveFirst();
+            }
+
+            RecordLine("approach refused " + executor.UniqueId + " -> " + target.UniqueId + " (" + refusal + ")");
+            FlightInput.ShowMessage(executor.CharacterName + ": " + what + " was not used: " + refusal + ".");
+        }
+
+        private static readonly LinkedList<string> approachRefusalLog = new LinkedList<string>();
+
+        /// <summary>Every approach refused for the move action since load (most recent 100): "attackerId|targetId|commandId|1|reason".</summary>
+        public static string[] ApproachRefusalLog
+        {
+            get
+            {
+                lock (approachRefusalLog) return approachRefusalLog.ToArray();
+            }
+        }
+
+        /// <summary>Player approaches refused because the move action could not afford them, since load (the lab).</summary>
+        public static int SpentApproachesRefused => ReachGuard.SpentApproachesRefused;
+
+        /// <summary>Of those, approaches stopped on the way as the move action ran out (the lab).</summary>
+        public static int SpentApproachesStopped => ReachGuard.SpentApproachesStopped;
+
+        /// <summary>Floor stop notices not repeated because the same one was showing for the same character (the lab).</summary>
+        public static int FloorStopNoticesRepeated => FlightAim.FloorStopNoticesRepeated;
+
         /// <summary>The setter hook's report of a carrier write (any unit, any writer); see FlightController.ObserveCarrierWrite.</summary>
         internal static void ObserveCarrierWrite(UnitEntityData unit, float value)
         {
