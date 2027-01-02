@@ -1,0 +1,403 @@
+{
+ "run": "20261229T173749Z-s16-gather-open",
+ "scenario": "s16-gather-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "88daeed9c67e5becba5d5467a75aac949144482a",
+ "dirty": false,
+ "dll_sha256": "e72f47356e45e0c73cde79a4f64218efb05a34e0a4b442b29e62eefc520d2f8c",
+ "harness_sha256": "14178b7373bfef1b6624b1e8dbc8adf5acf88e6569ae4235fdb8744520701622",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "teardown did not leave the unit grounded and released",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [
+   "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne not shown: the exit clicked through the game's own pointer (R2-F8)",
+   "gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once not shown: the exit clicked through the game's own pointer (R2-F8)"
+  ],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gather open setup: two Wings flyers (1.5 m, 1.2 m) and a walker on defaults, 14 m from the area's exit under open sky",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
+   "passed": false,
+   "notShown": "the exit clicked through the game's own pointer (R2-F8)"
+  },
+  {
+   "name": "gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once",
+   "passed": false,
+   "notShown": "the exit clicked through the game's own pointer (R2-F8)"
+  }
+ ],
+ "record": {
+  "input": "the game's exit group command and its per-unit transition moves; the game's ground move",
+  "exits": [
+   "MapExit (1) -> GlobalMapArea at (5.5, 0.8, -34.6)",
+   "MapExit  -> GlobalMapArea at (34.1, 0.0, 34.6)"
+  ],
+  "exit": "MapExit (1) -> GlobalMapArea",
+  "start": "(12.58, 0.79, -22.18)",
+  "recruit-walker": {
+   "blueprint": "StartGamePregenFighterUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": "ScalemailStandard"
+  },
+  "raises": [
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "aTakeoff": "takeoff pending",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "bTakeoff": "takeoff pending",
+    "aSet": null,
+    "bSet": null,
+    "heights": [
+     1.5,
+     1.2
+    ]
+   },
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "aTakeoff": "takeoff pending",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "bTakeoff": "takeoff pending",
+    "aSet": null,
+    "bSet": null,
+    "heights": [
+     1.5,
+     1.2
+    ]
+   },
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "aTakeoff": "takeoff pending",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "bTakeoff": "takeoff pending",
+    "aSet": null,
+    "bSet": null,
+    "heights": [
+     1.5,
+     1.2
+    ]
+   }
+  ],
+  "ordinary": {
+   "checks": 0,
+   "descents": 0,
+   "heights": [
+    1.5,
+    1.2
+   ],
+   "message": null,
+   "verticalEnd": null,
+   "recheckRefusal": null,
+   "combatLog": [],
+   "carrier": [
+    1.50000012,
+    1.20000017
+   ],
+   "passageHolds": 0
+  },
+  "cancelled": {
+   "exitPointerTries": [
+    "ClickGroundHandler"
+   ],
+   "exitPointer": {
+    "object": "torn_river_camp_chunk4_1_0",
+    "handler": "ClickGroundHandler",
+    "hit": [
+     5.519993,
+     1.0452621,
+     -34.28003
+    ]
+   },
+   "overtip": true,
+   "overtipTries": 12,
+   "overtipState": {
+    "active": true,
+    "isVisibleField": false,
+    "interactable": true,
+    "isVisibleNow": false,
+    "alpha": 0.0,
+    "blocksRaycasts": false,
+    "revealed": true,
+    "fog": true
+   },
+   "overtipScreen": [
+    800.0,
+    461.6
+   ],
+   "overtipHits": [],
+   "overtipOnTop": false,
+   "exitClick": "direct command (control): the pointer finds no transition at 1 points",
+   "commandsAfterStart": [
+    "Flight Tester: UnitAreaTransition h=1.24",
+    "Baron: UnitAreaTransition h=1.05",
+    "Baron: UnitAreaTransition h=ground"
+   ],
+   "exitAsked": 45,
+   "during": [
+    0.7604997,
+    0.6988518
+   ],
+   "walkingDuring": [
+    "UnitAreaTransition",
+    "UnitAreaTransition",
+    "UnitAreaTransition"
+   ],
+   "after": [
+    0.7604997,
+    0.6988518
+   ],
+   "sameArea": true
+  },
+  "carried": {
+   "samples": [
+    [
+     15.05,
+     0.995879233,
+     0.590238452,
+     true,
+     true
+    ],
+    [
+     14.61,
+     0.9200312,
+     0.576435864,
+     true,
+     true
+    ],
+    [
+     13.99,
+     0.852311254,
+     0.5641124,
+     true,
+     true
+    ],
+    [
+     13.37,
+     0.79797554,
+     0.554224551,
+     true,
+     true
+    ],
+    [
+     12.75,
+     0.7529047,
+     0.5460227,
+     true,
+     true
+    ],
+    [
+     12.22,
+     0.713469744,
+     0.5388465,
+     true,
+     true
+    ],
+    [
+     11.78,
+     0.679133,
+     0.532598,
+     true,
+     true
+    ],
+    [
+     11.19,
+     0.650298655,
+     0.527350843,
+     true,
+     true
+    ],
+    [
+     10.94,
+     0.6267948,
+     0.5176268,
+     true,
+     true
+    ],
+    [
+     10.62,
+     0.605399,
+     0.514652431,
+     true,
+     true
+    ],
+    [
+     10.38,
+     0.5861354,
+     0.511974454,
+     true,
+     true
+    ],
+    [
+     9.87,
+     0.571058333,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     9.2,
+     0.55802387,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     8.57,
+     0.5484876,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     7.94,
+     0.5407089,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     7.28,
+     0.5336618,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     6.6,
+     0.5278077,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     5.93,
+     0.5228816,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     5.3,
+     0.519100547,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     4.97,
+     0.5178563,
+     0.509878457,
+     true,
+     true
+    ],
+    [
+     4.39,
+     0.5147549,
+     0.509878457,
+     false,
+     true
+    ]
+   ],
+   "exitPointerTries": [
+    "ClickGroundHandler"
+   ],
+   "exitPointer": {
+    "object": "torn_river_camp_chunk4_1_0",
+    "handler": "ClickGroundHandler",
+    "hit": [
+     5.520002,
+     1.04526138,
+     -34.27998
+    ]
+   },
+   "overtip": true,
+   "overtipTries": 12,
+   "overtipState": {
+    "active": true,
+    "isVisibleField": false,
+    "interactable": true,
+    "isVisibleNow": false,
+    "alpha": 0.0,
+    "blocksRaycasts": false,
+    "revealed": true,
+    "fog": true
+   },
+   "overtipScreen": [
+    800.0,
+    461.6
+   ],
+   "overtipHits": [],
+   "overtipOnTop": false,
+   "exitClick": "direct command (control): the pointer finds no transition at 1 points",
+   "commandsAfterStart": [
+    "Flight Tester: UnitAreaTransition h=1.08",
+    "Baron: UnitAreaTransition h=0.61",
+    "Baron: UnitAreaTransition h=ground"
+   ],
+   "checks": 135,
+   "descents": 102,
+   "landings": 0,
+   "lowWhileFar": -1.0,
+   "walkKept": true,
+   "mode": "None",
+   "changedArea": true
+  }
+ }
+}

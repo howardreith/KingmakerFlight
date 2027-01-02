@@ -1,0 +1,110 @@
+{
+ "run": "20261229T171434Z-s16-gather-open",
+ "scenario": "s16-gather-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "a20c977e5ef68b76735d2b6e3ee07fb83112a1f1",
+ "dirty": false,
+ "dll_sha256": "e72f47356e45e0c73cde79a4f64218efb05a34e0a4b442b29e62eefc520d2f8c",
+ "harness_sha256": "379810664d13c4c6058d981670f12aeec3c861ecc50dfa61c30e84151606f674",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: gather open setup: two Wings flyers (1.5 m, 1.2 m) and a walker on defaults, 14 m from the area's exit under open sky",
+   "required check missing: gather open setup:",
+   "required check missing: gather ordinary:",
+   "required check missing: gather cancelled:",
+   "required check missing: gather carried:",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gather open setup: two Wings flyers (1.5 m, 1.2 m) and a walker on defaults, 14 m from the area's exit under open sky",
+   "passed": false,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "the game's exit group command and its per-unit transition moves; the game's ground move",
+  "exits": [
+   "MapExit (1) -> GlobalMapArea at (5.5, 0.8, -34.6)",
+   "MapExit  -> GlobalMapArea at (34.1, 0.0, 34.6)"
+  ],
+  "exit": "MapExit (1) -> GlobalMapArea",
+  "start": "(15.48, 0.79, -24.40)",
+  "recruit-walker": {
+   "blueprint": "StartGamePregenFighterUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": "ScalemailStandard"
+  },
+  "raises": [
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "aTakeoff": "takeoff pending",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "bTakeoff": "takeoff pending",
+    "aSet": null,
+    "bSet": "the unit is not airborne",
+    "heights": [
+     1.5,
+     null
+    ]
+   },
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "bTakeoff": "takeoff pending",
+    "aSet": null,
+    "bSet": "the unit is not airborne",
+    "heights": [
+     1.5,
+     null
+    ]
+   }
+  ]
+ }
+}

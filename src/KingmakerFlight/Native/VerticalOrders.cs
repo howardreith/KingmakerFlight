@@ -26,6 +26,13 @@ namespace KingmakerFlight.Native
             internal int StoppingTicks;
             internal Vector2 StopHeading;
             internal float Followed;
+
+            // Sprint 20 (B3, Codex R1-F2): the game's walk to an exit this descent follows while it is the unit's unfinished
+            // command; null once it is over (the ordinary sideways rule from there).
+            internal Kingmaker.UnitLogic.Commands.Base.UnitCommand FollowedWalk;
+
+            // Codex R1-F1: told once the order has settled (the low-passage log line with the movement actually charged).
+            internal Action<VerticalMotion> Settled;
         }
 
         /// <summary>Stopping steps of interrupted walks followed by height changes since load (the lab).</summary>
@@ -42,6 +49,8 @@ namespace KingmakerFlight.Native
         // Set while a descent or landing for a low passage is started under one of the game's own moves (NativePassage):
         // that move is held, never replaced, and goes on once the height is made.
         private static int keepingWalk;
+        // Set while the exit gather starts a descent under the unit's walk to the exit (that walk), which keeps moving the flyer.
+        private static Kingmaker.UnitLogic.Commands.Base.UnitCommand followedExitWalk;
         /// <summary>
         /// The unit's current flight order (a course or a height change), or null: a climb confirmed by key is bound to the
         /// order it was offered over (Sprint 18, A3).
@@ -59,6 +68,14 @@ namespace KingmakerFlight.Native
         internal static VerticalMotion VerticalFor(UnitEntityData unit) =>
             unit != null && vertical.TryGetValue(unit.UniqueId, out var order) && ReferenceEquals(unit, order.Unit)
                 ? order.Motion : null;
+
+        // Codex R1-F1: what to tell once the unit's current height order settles; false when it has none.
+        internal static bool BindSettled(UnitEntityData unit, Action<VerticalMotion> settled)
+        {
+            if (unit == null || !vertical.TryGetValue(unit.UniqueId, out var order) || !ReferenceEquals(unit, order.Unit)) return false;
+            order.Settled = settled;
+            return true;
+        }
 
         internal static void BindKeyReceipt(UnitEntityData unit, Action<VerticalMotion> receipt)
         {
@@ -107,6 +124,7 @@ namespace KingmakerFlight.Native
             vertical[id] = new RiseOrDescent
             {
                 Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount, StoppingTicks = stoppedWalk ? StoppingStep.Ticks : 0, StopHeading = stopHeading,
+                FollowedWalk = keepWalk ? followedExitWalk : null,
             };
             return new ControlResult(quote.Action, null, quote.From, quote.From, 0f, quote.Mode, pending: true);
         }
@@ -150,6 +168,7 @@ namespace KingmakerFlight.Native
                     + " height=" + motion.Height.ToString("0.0000") + " outcome=" + motion.Reason);
             if (orderMarker != null && orderMarker.Unit == order.Unit) ClearOrderMarker("vertical order ended");
             order.KeyReceipt?.Invoke(motion);
+            order.Settled?.Invoke(motion);
         }
 
         /// <summary>
@@ -189,15 +208,25 @@ namespace KingmakerFlight.Native
                 }
                 // The window in which the interrupted walk's stopping step may be observed (in the movement tick: StoppingTick).
                 if (order.StoppingTicks > 0) order.StoppingTicks--;
+                // Codex R1-F2: the exit walk is followed only while it is still this unit's unfinished command; once it is over
+                // (arrived, cancelled or replaced) the ordinary rule applies from where the flyer then stands.
+                bool following = order.FollowedWalk != null && !order.FollowedWalk.IsFinished && unit.Commands.Raw.Contains(order.FollowedWalk);
+                if (order.FollowedWalk != null && !following)
+                {
+                    order.FollowedWalk = null;
+                    order.Anchor = unit.Position;
+                }
+                float moved = (unit.Position - order.Anchor).To2D().magnitude;
                 bool interrupted = !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != motion.Quote.Mode
                     || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
-                    || (unit.Position - order.Anchor).To2D().magnitude > 0.05f;
+                    || VerticalAnchor.MovedAway(following, moved, VerticalAnchor.WalkStep(unit.CurrentSpeedMps, seconds));
+                if (following && !interrupted) order.Anchor = unit.Position;
                 if (interrupted && order.StopCause == null)
                     order.StopCause = !FlightInput.InOrdinaryPlay() ? "not ordinary play: " + Game.Instance?.CurrentMode
                         : FlightInput.CurrentCombatMode() != motion.Quote.Mode ? "combat mode " + FlightInput.CurrentCombatMode() + ", quoted " + motion.Quote.Mode
                         : !FlightPilot.PlayerDirected(unit) ? "not player-directed"
                         : !unit.Descriptor.State.CanMove ? "cannot move"
-                        : "moved " + (unit.Position - order.Anchor).To2D().magnitude.ToString("0.000") + " m sideways";
+                        : "moved " + moved.ToString("0.000") + " m sideways" + (following ? " in one tick of the exit walk" : "");
                 try
                 {
                     if (interrupted) motion.Stop();

@@ -115,7 +115,7 @@ namespace KingmakerFlight.RuntimeHarness
             else if (SaveBoundary.Slots) yield return CycleSlots(path);
             else
             {
-                if (Cold && S17Save) yield return S17AfterLoad(first);
+                if (Cold && S17Save) yield return S17Kind == "walk" ? S20WalkAfterLoad() : S17AfterLoad(first);
                 else if (S17Save) yield return S17PrepareWriter();
                 else if (Cold && HoverTrial) yield return HoverAfterLoad();
                 else if (Cold) yield return FlyTrial ? FlyLoadedPlay(first) : LoadedPlay(first);
@@ -150,6 +150,9 @@ namespace KingmakerFlight.RuntimeHarness
                 active == expected && source.StartsWith(active, StringComparison.Ordinal);
             bool ok = ownership && floor && Mathf.Abs(p.y - hit.point.y - height) <= .05f && (p - v).magnitude <= .05f &&
                 Mathf.Abs(a.FlyHeight - height) < .001f && !a.View.MovementAgent.IsReallyMoving;
+            // Sprint 20 (B4): a walking save's subject is grounded and moving; everything else of `ok` holds.
+            bool walking = height == 0 && ownership && floor && Mathf.Abs(p.y - hit.point.y) <= .05f && (p - v).magnitude <= .05f &&
+                Mathf.Abs(a.FlyHeight) < .001f && a.View.MovementAgent.IsReallyMoving;
             return new JObject
             {
                 ["unit"] = a.UniqueId, ["frame"] = Time.frameCount, ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid,
@@ -160,7 +163,8 @@ namespace KingmakerFlight.RuntimeHarness
                 ["heightBits"] = owned.HasValue ? (int?)BitConverter.ToInt32(BitConverter.GetBytes(owned.Value), 0) : null,
                 ["owned"] = owned, ["serial"] = product?.FlightSerialOf(a), ["orders"] = product?.AimOrdersCommitted,
                 ["checks"] = product == null ? null : new JArray(product.PilotCheckCounts),
-                ["pose"] = product?.HoverPoseStatus(a), ["hint"] = product?.WingsHint(a), ["ok"] = ok
+                ["pose"] = product?.HoverPoseStatus(a), ["hint"] = product?.WingsHint(a), ["ok"] = ok,
+                ["moving"] = a.View.MovementAgent.IsReallyMoving, ["groundedWalking"] = walking
             };
         }
 
@@ -251,7 +255,10 @@ namespace KingmakerFlight.RuntimeHarness
                 RequireSave("grounded companion", (bool)trial["third"]["ok"] && product?.ActiveFlightSource(control) == null, trial["third"]);
             }
             evidence.WriteJson("trial-ready" + suffix + ".json", trial);
-            RequireSave("legal before request", (bool)before["ok"] && (bool)trial["other"]["ok"], before);
+            // Sprint 20 (B4): the walking save is requested while its subject walks on the ground with nobody airborne (Flight then
+            // leaves the save to the game); every other save keeps the at-rest rule.
+            bool legal = WalkingSave ? (bool)before["groundedWalking"] && product.OwnedCount == 0 : (bool)before["ok"];
+            RequireSave("legal before request", legal && (bool)trial["other"]["ok"], before);
             evidence.Shot("save-before" + suffix);
             SaveInfo slot = SaveBoundary.Automatic || SaveBoundary.Quick ? null :
                 ordinal > 0 && !LateTrial ? SaveBoundary.Actual : Game.Instance.SaveManager.CreateNewSave(SaveBoundary.ManualName);
@@ -284,6 +291,11 @@ namespace KingmakerFlight.RuntimeHarness
                 if (SaveBoundary.Automatic && product.AreaUnloadsHandled > unloads)
                 {
                     if (trial["unload"] == null) trial["unload"] = product.LastAreaUnload;
+                }
+                else if (WalkingSave)
+                {
+                    // The walk goes on: no one may take off before the archive is settled (custody), recorded.
+                    if (product.OwnedCount != 0 || Math.Abs(flyer.FlyHeight) > .001) trial["airborneDuringSave"] = Time.frameCount;
                 }
                 else if (Math.Abs(flyer.FlyHeight - height) > .001 || (flyer.Position - flyer.View.transform.position).magnitude > .05f ||
                     Math.Abs(flyer.Position.y - (float)before["y"]) > .05f)
@@ -318,6 +330,9 @@ namespace KingmakerFlight.RuntimeHarness
                     (string)after["area"] != (string)before["area"] && trial["liveMismatch"] == null && (bool)after["ok"], after);
                 RequireSave("native automatic", SaveBoundary.Actual?.Type == SaveInfo.SaveType.Auto);
             }
+            else if (WalkingSave)
+                RequireSave("live snapshot", trial["airborneDuringSave"] == null && after["owned"].Type == JTokenType.Null && product.OwnedCount == 0
+                    && (string)after["unit"] == (string)before["unit"] && (string)after["area"] == (string)before["area"], after);
             else RequireSave("live snapshot", trial["liveMismatch"] == null && (bool)after["ok"] && Unchanged(before, after), after);
             if (SaveBoundary.Quick) RequireSave("native quicksave", SaveBoundary.Actual?.Type == SaveInfo.SaveType.Quick);
             string[] files = Directory.GetFiles(dir).Except(ordinal == 0 ? existing : new[] { Path.Combine(dir, request.Save) }).ToArray();
@@ -329,6 +344,8 @@ namespace KingmakerFlight.RuntimeHarness
             trial["archive"] = new JObject { ["file"] = Path.GetFileName(path), ["sha256"] = Evidence.Sha256(path),
                 ["bytes"] = bytes.Length, ["problem"] = error, ["frame"] = Time.frameCount };
             RequireSave("settled archive", error == null, trial["archive"]);
+            // Sprint 20 (B4): with nobody airborne Flight writes no record of its own into the save.
+            if (WalkingSave) RequireSave("no Flight record with nobody airborne", !ScenarioChecks.ReadTrial(bytes).ContainsKey("kmflight.resume"), trial["archive"]);
             if (MassSave) RecordSharedReferences(bytes, "before", "other");
             if (FlyTrial) RecordFlyState("savedState", null, bytes);
             if (SaveBoundary.Slots)

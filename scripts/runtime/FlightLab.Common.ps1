@@ -5960,6 +5960,18 @@ $script:RequiredChecks = @{
         'save: at rest before the save' = 1; 'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1
         'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
+    # Sprint 20 · B4: the save on the grounded part of a passage walk, and its cold reload.
+    's20-save-walk-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: sourced takeoff' = 1; 'save: landed for the passage, walking on' = 1
+        'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: no Flight record with nobody airborne' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's20-save-walk-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: restored grounded with nothing resuming' = 1; 'save: still after two seconds' = 1; 'save: a new move after the load' = 1; 'save: a takeoff after the load' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
     's17-save-passage-read' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
         'save: light on' = 1; 'save: restored airborne, out of combat' = 1; 'save: landed on the saved floor' = 1; 'save: light off' = 1
@@ -6575,6 +6587,17 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
         'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage stop landing:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1; 'passage held second click:' = 1
+    }
+    # Sprint 20 (B1): the game's own walk through the tavern's low doorway, held for Flight's descent; the returns, Stop and
+    # another unit's command during it. The return, Stop and other-unit cells may be not shown (their setup is a fight each).
+    's20-passage' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'passage walk setup:' = 1; 'passage walk:' = 1; 'passage walk landing:' = 1
+        # Codex R1-F7: every cell is required (a missed prerequisite is a not-shown cell, never an absent one).
+        'passage arch setup:' = 1; 'passage arch walk:' = 1; 'direct reversal: descent inTime' = 1; 'direct reversal: descent late' = 1
+        'passage walk stop:' = 1; 'passage walk other unit:' = 1
     }
     's16-passage-turn-off' = [ordered]@{
         'product loaded and enabled' = 1
@@ -7893,7 +7916,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
-    if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*' -or (($Scenario -like 's15-*' -or $Scenario -like 's17-save-*') -and $Scenario -cin $script:SaveTrials)) { $problems += @(Get-TrialTeardownProblems $Result) }
+    if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*' -or (($Scenario -like 's15-*' -or $Scenario -like 's17-save-*' -or $Scenario -like 's20-save-*') -and $Scenario -cin $script:SaveTrials)) { $problems += @(Get-TrialTeardownProblems $Result) }
         if ($Scenario -like 's13-air-*') { $problems += @(Get-TeardownRound4Problems $Result) }
         if ($Scenario -eq 's01a-teardown') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
@@ -7921,7 +7944,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
@@ -7947,6 +7970,9 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         elseif ($Scenario -ceq 's17-walker-stop-open') {
             $problems += @(Get-WalkerStopProblems (Get-StageRecord $Result 'walker stop'))
+        }
+        elseif ($Scenario -clike 's20-save-*') {
+            $problems += @(Get-S20SaveProblems $Scenario (Get-RawProperty $Result 'trial'))
         }
         elseif ($Scenario -clike 's17-save-*') {
             $problems += @(Get-S17SaveProblems $Scenario (Get-RawProperty $Result 'trial'))

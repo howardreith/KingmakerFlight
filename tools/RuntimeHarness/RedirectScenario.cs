@@ -129,14 +129,18 @@ namespace KingmakerFlight.RuntimeHarness
             else if (spell) row["launch"] = product.ClickFlyCommand(a);
             else Outcome(a, "ascend", row, "takeoff");
             yield return Seconds(1f);
-            bool ready = descent ? (product.OwnedAltitude(a) ?? 0f) >= 2.3f && !product.FlyingOnSpell(a) : ReachedStep(a, .5f) && product.FlyingOnSpell(a) == spell;
+            bool ready = descent ? (product.OwnedAltitude(a) ?? 0f) >= descentMinHeight && !product.FlyingOnSpell(a) : ReachedStep(a, .5f) && product.FlyingOnSpell(a) == spell;
             row["prelude"] = prelude;
             row["heightAtStart"] = product.OwnedAltitude(a);
             Check("reverse setup: airborne on the requested source", ready, row);
             if (!ready) yield break;
             var home = GroundOf(a);
-            var far = descent ? Node(North + (North - South).normalized * 2.5f) : Node(home + AwayFromCamera(a) * 8f);
+            // S20: the tavern's walk through the doorway sets its own far point and height (PassageWalkScenario).
+            var far = descent ? descentFar ?? Node(North + (North - South).normalized * 2.5f) : Node(home + AwayFromCamera(a) * 8f);
             int orders = product.AimOrdersCommitted;
+            // S20 (s20-2 20261229T163046Z): the arch's plan descends from the walk's first tick, so the hold counters are read
+            // before the outbound click (read after it, the hold had already happened and the return came after the walk ended).
+            int descentsBefore = (int?)product.Optional("NativePassageDescents") ?? 0, landingsBefore = (int?)product.Optional("NativePassageLandings") ?? 0;
             var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
             input.X += 60;
             input.Y = Screen.height * .45f;
@@ -245,7 +249,7 @@ namespace KingmakerFlight.RuntimeHarness
                 // walk has moved on from where the descent held it.
                 var hold = new JObject();
                 row["descentHold"] = hold;
-                int descents = (int?)product.Optional("NativePassageDescents") ?? 0, landings = (int?)product.Optional("NativePassageLandings") ?? 0;
+                int descents = descentsBefore, landings = landingsBefore;
                 var walkMove = a.Commands.Move;
                 hold["walk"] = CommandId(walkMove);
                 hold["trackedAtClick"] = TrackedWalk();

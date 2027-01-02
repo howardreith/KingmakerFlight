@@ -4048,6 +4048,53 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         }
     }
 
+    Test-Case 'Sprint 20 walking save: its fixed pair, its own record and the walked-segment position' {
+        param($lab)
+        $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        $id = '20261230T000000Z-s20-save-walk-write'
+        Assert-TransferPair 's20-save-walk-write' '' $seed
+        Assert-TransferPair 's20-save-walk-read' $id $seed
+        Assert-That ('s20-save-walk-read' -cnotin $script:SaveWriters) 'cold input allowed a save'
+        Assert-Throws { Assert-TransferPair 's20-save-walk-read' '20261227T000000Z-s17-save-passage-write' $seed } 'writer' 'another writer'
+        Assert-Throws { Assert-TransferPair 's20-save-walk-write' $id $seed } 'cannot take' 'reused writer'
+        function New-Walk([double] $x, [double] $z) {
+            [pscustomobject]@{ unit='a'; area='t'; surface='floor'; scene='s'; ok=$false; groundedWalking=$true; owned=$null; carrier=0.0; x=$x; z=$z; support=0.0 }
+        }
+        $writer = [pscustomobject]@{ requests=1; prepared=1; denied=0; savedHeight=0.0; before=(New-Walk 1.0 2.0); after=(New-Walk 1.0 3.5)
+            walk=[pscustomobject]@{ landings=1; sameMove=$true; moving=$true; owned=0 }; archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S20_WALK.zks' } }
+        $problems = @(Get-S20SaveProblems 's20-save-walk-write' $writer)
+        Assert-That ($problems.Count -eq 0) "valid walking writer failed: $problems"
+        foreach ($change in @({ $bad.walk.landings = 0 }, { $bad.walk.sameMove = $false }, { $bad.walk.owned = 1 }, { $bad.before.groundedWalking = $false },
+            { $bad.before.owned = 1.1 }, { $bad | Add-Member -NotePropertyName airborneDuringSave -NotePropertyValue 900 }, { $bad.archive.file = 'Manual_2_FLIGHT_S17_PASSAGE.zks' },
+            { $bad.requests = 0 })) {
+            $bad = $writer | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-S20SaveProblems 's20-save-walk-write' $bad).Count -gt 0) "accepted $change"
+        }
+        $still = [pscustomobject]@{ ok=$true }
+        $reader = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=$still; idle=$still; still=$still
+            restored=[pscustomobject]@{ owned=$null; ownedCount=0; legs=0; moving=$false; commands=@(); tracked='none'; heldNow='' }
+            newMove=[pscustomobject]@{ moved=2.0; toTarget=.1 }; takeoff=[pscustomobject]@{ accepted=$true } }
+        Assert-That (@(Get-S20SaveProblems 's20-save-walk-read' $reader).Count -eq 0) 'valid walking reader failed'
+        Assert-That (@(Get-S20SaveProblems 's20-save-walk-read' ([pscustomobject]@{ writer='x' })).Count -gt 0) 'accepted an empty reader'
+        foreach ($change in @({ $bad.restored.commands = @('UnitMoveTo') }, { $bad.restored.moving = $true }, { $bad.restored.tracked = 'UnitMoveTo#1 current' },
+            { $bad.restored.heldNow = 'Flight Tester landing move UnitMoveTo#1' }, { $bad.restored.owned = .5 }, { $bad.still.ok = $false }, { $bad.newMove.moved = .2 },
+            { $bad.takeoff.accepted = $false }, { $bad.requests = 1 })) {
+            $bad = $reader | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-S20SaveProblems 's20-save-walk-read' $bad).Count -gt 0) "accepted $change"
+        }
+        # The reader on the walked segment from the snapshot before the request to the one after the archive settled.
+        Assert-WalkPosition (New-Walk 1.0 2.0) (New-Walk 1.0 3.5) (New-Walk 1.05 2.8)
+        Assert-Throws { Assert-WalkPosition (New-Walk 1.0 2.0) (New-Walk 1.0 3.5) (New-Walk 1.2 2.8) } 'off the saved walk' 'off the segment'
+        Assert-Throws { Assert-WalkPosition (New-Walk 1.0 2.0) (New-Walk 1.0 3.5) (New-Walk 1.0 4.0) } 'off the saved walk' 'past its end'
+        $air = New-Walk 1.0 2.8; $air.owned = .5
+        Assert-Throws { Assert-WalkPosition (New-Walk 1.0 2.0) (New-Walk 1.0 3.5) $air } 'grounded' 'airborne after the load'
+        $other = New-Walk 1.0 2.8; $other.area = 'u'
+        Assert-Throws { Assert-WalkPosition (New-Walk 1.0 2.0) (New-Walk 1.0 3.5) $other } 'identity' 'another area'
+        Assert-Throws { Assert-WalkPosition (New-Walk 1.0 2.0) $null (New-Walk 1.0 2.0) } 'settled walk' 'no snapshot after'
+    }
+
     Test-Case 'Sprint 15 shared saves keep recipient identity, spent slots and the right survivor across process boundaries' {
         param($lab)
         $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'

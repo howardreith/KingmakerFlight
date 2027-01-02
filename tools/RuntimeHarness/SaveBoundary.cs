@@ -28,7 +28,8 @@ namespace KingmakerFlight.RuntimeHarness
             "s13-learn-write", "s13-learn-absent-write", "s13-learn-pair-off-write", "s13-learn-pair-on-write",
             "s15-hover-write", "s15-mass-pair-write", "s15-mass-one-write",
             "s13-air-write", "s13-air-absent-write", "s13-air-retry-write",
-            "s17-save-motion-write", "s17-save-passage-write", "s17-save-teleport-write", "s17-save-fight-write" }.Contains(run.Scenario);
+            "s17-save-motion-write", "s17-save-passage-write", "s17-save-teleport-write", "s17-save-fight-write",
+            "s20-save-walk-write" }.Contains(run.Scenario);
 
         internal static void Install(HarmonyInstance harmony, HarnessRequest request)
         {
@@ -93,6 +94,7 @@ namespace KingmakerFlight.RuntimeHarness
             : run.Scenario == "s13-air-retry-write" ? "FLIGHT_S13_RETRY"
             : run.Scenario == "s17-save-motion-write" ? "FLIGHT_S17_REST" : run.Scenario == "s17-save-passage-write" ? "FLIGHT_S17_PASSAGE"
             : run.Scenario == "s17-save-teleport-write" ? "FLIGHT_S17_TELEPORT" : run.Scenario == "s17-save-fight-write" ? "FLIGHT_S17_FIGHT"
+            : run.Scenario == "s20-save-walk-write" ? "FLIGHT_S20_WALK"
             : "FLIGHT_S12";
         private static SaveInfo.SaveType Operation => Automatic ? SaveInfo.SaveType.Auto : Quick ? SaveInfo.SaveType.Quick : SaveInfo.SaveType.Manual;
         private static string Pattern => Quick ? @"\AQuick_[0-9]+\.zks\z" : Automatic ? @"\AAuto_[0-9]+\.zks\z" :

@@ -1,0 +1,1274 @@
+{
+ "run": "20261229T161622Z-s16-gather-open",
+ "scenario": "s16-gather-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "95cc845a7275c4be0a63bb7255c489944ce42633",
+ "dirty": false,
+ "dll_sha256": "d891f1af879e906eefa744d2403370112c4314a76964bf33b8a4ee90d5af3dcc",
+ "harness_sha256": "6d241248aa1e097504b9bc7ac136f197e32eef63c8bad180e533194faf98d4f2",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights",
+   "required check missing: gather ordinary:",
+   "teardown did not leave the unit grounded and released",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [
+   "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne not shown: the exit clicked through the game's own pointer (R2-F8)",
+   "gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once not shown: the exit clicked through the game's own pointer (R2-F8)"
+  ],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gather open setup: two Wings flyers (1.5 m, 1.2 m) and a walker on defaults, 14 m from the area's exit under open sky",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights",
+   "passed": false,
+   "notShown": null
+  },
+  {
+   "name": "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
+   "passed": false,
+   "notShown": "the exit clicked through the game's own pointer (R2-F8)"
+  },
+  {
+   "name": "gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once",
+   "passed": false,
+   "notShown": "the exit clicked through the game's own pointer (R2-F8)"
+  }
+ ],
+ "record": {
+  "input": "the game's exit group command and its per-unit transition moves; the game's ground move",
+  "exits": [
+   "MapExit (1) -> GlobalMapArea at (5.5, 0.8, -34.6)",
+   "MapExit  -> GlobalMapArea at (34.1, 0.0, 34.6)"
+  ],
+  "exit": "MapExit (1) -> GlobalMapArea",
+  "start": "(12.58, 0.79, -22.18)",
+  "recruit-walker": {
+   "blueprint": "StartGamePregenFighterUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "raises": [
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "aTakeoff": "takeoff pending",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "bTakeoff": "takeoff pending",
+    "aSet": null,
+    "bSet": null,
+    "heights": [
+     1.5,
+     1.2
+    ]
+   },
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "bTakeoff": "takeoff pending",
+    "aSet": "cannot verify the supporting floor here",
+    "bSet": null,
+    "heights": [
+     1.5,
+     1.2
+    ]
+   },
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "aSet": "cannot verify the supporting floor here",
+    "bSet": null,
+    "heights": [
+     1.5,
+     1.2
+    ]
+   },
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "aSet": "cannot verify the supporting floor here",
+    "bSet": "cannot verify the supporting floor here",
+    "heights": [
+     1.5,
+     1.16368115
+    ]
+   },
+   {
+    "aControllable": true,
+    "aSource": "BuffWingsDraconicRed",
+    "bControllable": true,
+    "bSource": "BuffWingsDemon",
+    "aSet": "cannot verify the supporting floor here",
+    "bSet": "cannot verify the supporting floor here",
+    "heights": [
+     1.5,
+     1.16368115
+    ]
+   }
+  ],
+  "ordinary": {
+   "checks": 0,
+   "descents": 0,
+   "heights": [
+    1.5,
+    null
+   ]
+  },
+  "cancelled": {
+   "exitPointerTries": [
+    "ClickGroundHandler"
+   ],
+   "exitPointer": {
+    "object": "torn_river_camp_chunk4_1_0",
+    "handler": "ClickGroundHandler",
+    "hit": [
+     5.519999,
+     1.04526234,
+     -34.2800369
+    ]
+   },
+   "exitClick": "direct command (control): the pointer finds no transition at 1 points",
+   "exitAsked": 2,
+   "during": [
+    1.5,
+    1.16368115
+   ],
+   "walkingDuring": [
+    "",
+    "",
+    ""
+   ],
+   "after": [
+    1.5,
+    1.16368115
+   ],
+   "sameArea": true
+  },
+  "carried": {
+   "samples": [
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ],
+    [
+     15.09,
+     1.5,
+     1.16368115,
+     false,
+     false
+    ]
+   ],
+   "exitPointerTries": [
+    "ClickGroundHandler"
+   ],
+   "exitPointer": {
+    "object": "torn_river_camp_chunk4_1_0",
+    "handler": "ClickGroundHandler",
+    "hit": [
+     5.51999331,
+     1.0452621,
+     -34.28002
+    ]
+   },
+   "exitClick": "direct command (control): the pointer finds no transition at 1 points",
+   "checks": 1,
+   "descents": 0,
+   "landings": 0,
+   "lowWhileFar": -1.0,
+   "walkKept": true,
+   "mode": "Default",
+   "changedArea": false
+  }
+ }
+}

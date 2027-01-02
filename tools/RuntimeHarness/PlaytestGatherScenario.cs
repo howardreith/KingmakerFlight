@@ -10,6 +10,7 @@ using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI.MapObjectOvertip;
 using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using Kingmaker.View.MapObjects;
@@ -241,6 +242,14 @@ namespace KingmakerFlight.RuntimeHarness
                 bool sky = true;
                 for (float f = .2f; f < 1f && sky; f += .2f)
                     sky = !Physics.Raycast(Vector3.Lerp(p, exitPoint, f) + Vector3.up * .5f, Vector3.up, 12f, NativeProbe.GroundMask);
+                // S20 (s20-2: the second flyer's ordinary move landed for a pine 0.76 m along it): each member's own lane to the exit
+                // (the start and 1.5 m either side) clear of obstacles from 0.9 m to 2.7 m above the ground.
+                for (float side = -1.5f; side <= 1.5f && sky; side += 1.5f)
+                    for (float f = 0f; f <= 1f && sky; f += .1f)
+                    {
+                        Vector3 lane = ObstacleAnalyzer.GetNearestNode(Vector3.Lerp(p, exitPoint, f) + Vector3.right * side).clampedPosition;
+                        sky = !Physics.CheckSphere(lane + Vector3.up * 1.8f, .9f, NativeProbe.GroundMask);
+                    }
                 if (sky) start = p;
             }
             record["start"] = start.HasValue ? start.Value.ToString("F2") : null;
@@ -307,18 +316,35 @@ namespace KingmakerFlight.RuntimeHarness
             var ordinary = new JObject();
             record["ordinary"] = ordinary;
             int checks = (int?)product.Optional("ExitChecks") ?? 0, descents = (int?)product.Optional("ExitDescents") ?? 0;
+            int passages = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0);
             Game.Instance.UI.SelectionManager.SelectAll();
             ClickGroundHandler.MoveSelectedUnitsToPoint(ObstacleAnalyzer.GetNearestNode(start.Value + toward.normalized * 6f).clampedPosition, true);
             yield return Seconds(5f);
             ordinary["checks"] = ((int?)product.Optional("ExitChecks") ?? 0) - checks;
             ordinary["descents"] = ((int?)product.Optional("ExitDescents") ?? 0) - descents;
             ordinary["heights"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
-            Check("gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights",
+            // S20 (s20-1 20261229T161622Z: the second flyer had come down): why, from Flight's own readings.
+            ordinary["message"] = product.PlayerMessage;
+            ordinary["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
+            ordinary["recheckRefusal"] = (string)product.Optional("LastRecheckRefusal");
+            ordinary["combatLog"] = new JArray(((product.Optional("CombatLogRecent") as string[]) ?? new string[0]).Cast<object>().ToArray());
+            ordinary["carrier"] = new JArray(a.FlyHeight, b.FlyHeight);
+            // s20-3/s20-4: on this site a pine (layer 14, outside the ground mask the site search uses; with it the search picks a
+            // start where the second flyer cannot take off) can stand on a member's formation line, and Flight's low-passage rule
+            // then lowers or lands that flyer. The ordinary move's precondition is a line clear of obstacles: a passage hold during
+            // it leaves the cell not shown (recorded), the outcome unchanged.
+            ordinary["passageHolds"] = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0) - passages;
+            CheckWhen((int)ordinary["passageHolds"] == 0, "an ordinary move whose members' lines are clear of obstacles (no low-passage hold during it)",
+                "gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights", () =>
                 (int)ordinary["checks"] == 0 && (int)ordinary["descents"] == 0 && ReachedStep(a, 1.5f) && ReachedStep(b, 1.2f), ordinary);
 
             // 2 · An exit cancelled by a new move while converging: nothing transitions, both flyers stay up.
             var cancelled = new JObject();
             record["cancelled"] = cancelled;
+            // S20 (s20-2 20261229T163456Z): landed before being placed again; a scripted position write on an airborne flyer left
+            // Flight unable to verify its floor ("cannot verify the supporting floor here") and the climb back refused.
+            LandIfHeld(a, b);
+            yield return Seconds(1f);
             Place();
             yield return Seconds(1f);
             yield return Raise();
@@ -328,19 +354,27 @@ namespace KingmakerFlight.RuntimeHarness
             cancelled["exitAsked"] = ((int?)product.Optional("ExitChecks") ?? 0) - openChecks;
             cancelled["during"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["walkingDuring"] = new JArray(party.Select(u => u == null ? "none" : string.Join(",", u.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name).ToArray())).Cast<object>().ToArray());
+            int cancelPassages = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0);
             Game.Instance.UI.SelectionManager.SelectAll();
             ClickGroundHandler.MoveSelectedUnitsToPoint(ObstacleAnalyzer.GetNearestNode(a.Position - toward.normalized * 4f).clampedPosition, true);
             yield return Seconds(4f);
+            cancelled["passageHolds"] = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0) - cancelPassages;
             cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
             bool openStillAloft = product.OwnedAltitude(a).HasValue && product.OwnedAltitude(b).HasValue;
-            CheckWhen((string)cancelled["exitClick"] == "player", "the exit clicked through the game's own pointer (R2-F8)",
+            // s20-6 (CotW): as for the ordinary move, a low-passage hold during the cancelling move (the pine) leaves it not shown.
+            CheckWhen((string)cancelled["exitClick"] == "player" && (int)cancelled["passageHolds"] == 0,
+                "the exit clicked through the game's own pointer (R2-F8; s20: on its overtip), the cancelling move clear of obstacles (no low-passage hold)",
                 "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
                 () => (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && openStillAloft, cancelled);
 
             // 3 · The exit carried out: both flyers low before everyone is gathered, their walk to the exit kept, one change.
             var carried = new JObject();
             record["carried"] = carried;
+            // S20 (s20-2 20261229T163456Z): landed before being placed again; a scripted position write on an airborne flyer left
+            // Flight unable to verify its floor ("cannot verify the supporting floor here") and the climb back refused.
+            LandIfHeld(a, b);
+            yield return Seconds(1f);
             Place();
             yield return Seconds(1f);
             yield return Raise();
@@ -353,31 +387,96 @@ namespace KingmakerFlight.RuntimeHarness
             yield return StartExitAsPlayer(exit, exitPoint, carried);
             float lowWhileFar = -1f;
             bool walkKept = true;
+            // s20-7 (20261229T181052Z): the game ends a member's UnitAreaTransition with Success once it is within its 4 m approach
+            // radius of its own slot, which can lie more than 3 m from the exit point; a walk counts as lost only when it ended
+            // otherwise (each flyer's last transition command and how it ended are recorded).
+            var lastWalk = new Dictionary<UnitEntityData, UnitCommand>();
+            var walkEnds = new JObject();
+            carried["walkEnds"] = walkEnds;
+            // Codex R1-F9: every member (the walker too) followed to its own outcome; each flyer's own low reading while far.
+            var members = new[] { a, b, walker }.Where(u => u != null).ToArray();
+            var lastFar = new Dictionary<UnitEntityData, float>();
+            // s20-9: the transition itself interrupts every member's walk, so each member's state is taken at the last sample
+            // before the area changed (walking, or how its walk had ended by then).
+            var lastState = new Dictionary<UnitEntityData, string>();
+            var lowFar = new Dictionary<UnitEntityData, bool> { [a] = false, [b] = false };
+            int exitLandings = (int?)product.Optional("ExitLandings") ?? 0;
             for (float w = 0f; w < 30f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess
                 && Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Default; w += .2f)
             {
-                yield return Seconds(.2f);
+                // s20-10: each member's distance and walk state every frame (the game tests its 6 m gather every tick; a 0.2 s sample
+                // read a member at 6.3 m just before the change); the other readings every 0.2 s.
+                for (float t0 = Time.time; Time.time - t0 < .2f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess; )
+                {
+                    yield return null;
+                    if (!ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess) break;
+                    foreach (var u in members)
+                    {
+                        if (u.View == null) continue;
+                        var now = u.Commands.Raw.FirstOrDefault(c => c is UnitAreaTransition && !c.IsFinished);
+                        if (now == null && !lastWalk.ContainsKey(u)) continue;
+                        if (now != null && !lastWalk.ContainsKey(u)) lastWalk[u] = now;
+                        lastFar[u] = GeometryUtils.MechanicsDistance(u.Position, exit.transform.position);
+                        var known = now ?? lastWalk[u];
+                        lastState[u] = now != null ? "walking" : known.IsFinished ? (known.Result == UnitCommand.ResultType.Success ? "success" : "ended " + known.Result) : "walking";
+                    }
+                }
                 if (!ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess) break;
                 float far = party.Max(u => GeometryUtils.MechanicsDistance(u.Position, exit.transform.position));
                 bool aWalks = a.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished), bWalks = b.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished);
                 samples.Add(new JArray(Math.Round(far, 2), product.OwnedAltitude(a), product.OwnedAltitude(b), aWalks, bWalks));
-                if (far > 6.5f && (product.OwnedAltitude(a).HasValue || product.OwnedAltitude(b).HasValue)
-                    && (product.OwnedAltitude(a) ?? 1f) < 1.45f && !aWalks && Math.Max(0f, (a.Position - exitPoint).To2D().magnitude) > 3f) walkKept = false;
+                foreach (var u in members)
+                {
+                    lastFar[u] = GeometryUtils.MechanicsDistance(u.Position, exit.transform.position);
+                    if (u != walker && far > 6.5f)
+                    {
+                        float? h = product.OwnedAltitude(u);
+                        if (h.HasValue ? h.Value <= .51f : ((int?)product.Optional("ExitLandings") ?? 0) > exitLandings) lowFar[u] = true;
+                    }
+                    var walking = u.Commands.Raw.FirstOrDefault(c => c is UnitAreaTransition && !c.IsFinished);
+                    if (walking != null && lastWalk.TryGetValue(u, out UnitCommand previous) && !ReferenceEquals(previous, walking))
+                        walkEnds[u.UniqueId + " replaced"] = "a new transition command replaced the first";
+                    if (walking != null) lastWalk[u] = walking;
+                    else if (lastWalk.TryGetValue(u, out UnitCommand ended) && ended.IsFinished && walkEnds[u.UniqueId] == null)
+                    {
+                        walkEnds[u.UniqueId] = ended.Result + " at " + Math.Round(far, 2) + " m (party), " + Math.Round((u.Position - exitPoint).To2D().magnitude, 2) + " m from the exit";
+                        if (ended.Result != UnitCommand.ResultType.Success) walkKept = false;
+                    }
+                    lastState[u] = walking != null ? "walking" : lastWalk.TryGetValue(u, out UnitCommand seen) && seen.IsFinished
+                        ? (seen.Result == UnitCommand.ResultType.Success ? "success" : "ended " + seen.Result) : "unobserved";
+                }
                 if (far > 6.5f && (product.OwnedAltitude(a) ?? 0f) <= .51f && (product.OwnedAltitude(b) ?? 0f) <= .51f && lowWhileFar < 0f) lowWhileFar = far;
             }
             carried["checks"] = ((int?)product.Optional("ExitChecks") ?? 0) - checks;
             carried["descents"] = ((int?)product.Optional("ExitDescents") ?? 0) - descents;
             carried["landings"] = ((int?)product.Optional("ExitLandings") ?? 0) - landings;
             carried["lowWhileFar"] = lowWhileFar;
+            // Each member's outcome: its walk ended in Success, or was still walking within the gather's 6 m when the area changed;
+            // a member never seen walking, or replaced, is unobserved (the cell not shown).
+            var outcomes = new JObject();
+            carried["memberOutcomes"] = outcomes;
+            bool observed = true;
+            foreach (var u in members)
+            {
+                string outcome;
+                string state = lastState.TryGetValue(u, out string st) ? st : "unobserved";
+                if (state == "unobserved" || walkEnds[u.UniqueId + " replaced"] != null) { outcome = "unobserved"; observed = false; }
+                else if (state != "walking") outcome = state;
+                else outcome = lastFar.TryGetValue(u, out float d) && d <= 6f ? "walking within 6 m at the change" : "walking farther than 6 m at the change";
+                outcomes[u.UniqueId] = outcome;
+                if (outcome != "success" && outcome != "walking within 6 m at the change") walkKept = false;
+            }
+            carried["observed"] = observed;
+            carried["lowFar"] = new JArray(lowFar[a], lowFar[b]);
             carried["walkKept"] = walkKept;
             yield return Seconds(3f);
             carried["mode"] = Game.Instance.CurrentMode.ToString();
             carried["changedArea"] = !ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess
                 || Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.GlobalMap;
             // R2-F8: a player-facing reading only from a pointer click; the direct start is a labelled control, recorded.
-            CheckWhen((string)carried["exitClick"] == "player", "the exit clicked through the game's own pointer (R2-F8)",
+            CheckWhen((string)carried["exitClick"] == "player" && observed, "the exit clicked on its overtip and every member's transition walk observed",
                 "gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once",
-                () => (int)carried["descents"] >= 2 && lowWhileFar > 0f && walkKept && (bool)carried["changedArea"], carried);
+                () => (int)carried["descents"] >= 2 && lowWhileFar > 0f && lowFar[a] && lowFar[b] && walkKept && (bool)carried["changedArea"], carried);
             evidence.WriteJson("gather-open", record);
         }
 
@@ -419,6 +518,78 @@ namespace KingmakerFlight.RuntimeHarness
                 if (thisExit || ((string)seen["handler"] ?? "").IndexOf("Transition", StringComparison.OrdinalIgnoreCase) >= 0) { found = screen; sees = seen; break; }
             }
             row["exitPointer"] = sees;
+            // S20 (B3): an exit is clicked on its map overtip (AreaTransitionController.OnClick -> StartAreaTransition); the world
+            // pointer finds only ground at the exit (s16-1..s20-1). The overtip of this exit, raycast through the game's UI event
+            // system at its own screen position; when it is the topmost hit, the click event is executed on it as the input module
+            // executes a click (injected UI event).
+            var overtip = UnityEngine.Object.FindObjectsOfType<AreaTransitionController>().FirstOrDefault(c => c != null && view != null && c.MapObjectView == view);
+            row["overtip"] = overtip != null;
+            // s20-5 (both stacks): the overtip was hidden because the exit lay in the fog of war (its state: fog, not visible,
+            // alpha 0). A player walks toward an exit until its icon shows: up to three 2 m group moves toward it, stopping at
+            // least 8 m from it (the gather's descent is judged farther than 6.5 m), each recorded.
+            var approach = new JArray();
+            row["approachForIcon"] = approach;
+            for (int step = 0; overtip != null && step < 3 && !OvertipShown(overtip); step++)
+            {
+                Vector3 centre = Game.Instance.Player.Party.Aggregate(Vector3.zero, (sum, u) => sum + u.Position) / Math.Max(1, Game.Instance.Player.Party.Count);
+                Vector3 toward = point - centre;
+                toward.y = 0f;
+                if (toward.magnitude - 2f < 8f) break;
+                Vector3 to = ObstacleAnalyzer.GetNearestNode(centre + toward.normalized * 2f).clampedPosition;
+                Game.Instance.UI.SelectionManager.SelectAll();
+                ClickGroundHandler.MoveSelectedUnitsToPoint(to, true);
+                yield return Seconds(1.5f);
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(exit.transform.position);
+                yield return Seconds(.5f);
+                approach.Add(new JObject { ["step"] = step, ["distance"] = Math.Round((point - centre).To2D().magnitude, 2), ["shown"] = OvertipShown(overtip) });
+            }
+            if (overtip != null && UnityEngine.EventSystems.EventSystem.current != null)
+            {
+                // Two candidate screen points (the harness has no UI module reference for the canvas): the overtip's own position
+                // as an overlay canvas places it, and the exit projected by the camera; the one the UI raycast confirms is used.
+                var rect = overtip.GetComponent<RectTransform>();
+                Vector3 projected = Game.GetCamera().WorldToScreenPoint(view.transform.position);
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                    { button = UnityEngine.EventSystems.PointerEventData.InputButton.Left };
+                var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+                Vector2 at = rect != null ? (Vector2)rect.position : (Vector2)projected;
+                bool topmost = false;
+                int overtipTries = 0;
+                // s20-2: the second exit's overtip was not under the pointer 0.5 s after the camera moved; retried for up to 3 s.
+                for (float w = 0f; w < 3f && !topmost; w += .25f, overtipTries++)
+                {
+                    if (w > 0f) yield return SecondsRealtime(.25f);
+                    projected = Game.GetCamera().WorldToScreenPoint(view.transform.position);
+                    foreach (Vector2 candidate in new[] { rect != null ? (Vector2)rect.position : (Vector2)projected, (Vector2)projected })
+                    {
+                        pointer.position = candidate;
+                        hits.Clear();
+                        UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer, hits);
+                        at = candidate;
+                        topmost = hits.Count > 0 && hits[0].gameObject != null && hits[0].gameObject.GetComponentInParent<AreaTransitionController>() == overtip;
+                        if (topmost) break;
+                    }
+                }
+                row["overtipTries"] = overtipTries;
+                // s20-3: the overtip was never under its point (s20-2 found it there): its own visibility state, read by reflection.
+                row["overtipState"] = OvertipState(overtip);
+                row["overtipScreen"] = new JArray(Math.Round(at.x, 1), Math.Round(at.y, 1));
+                row["overtipHits"] = new JArray(hits.Take(3).Select(h => h.gameObject != null ? h.gameObject.name : "null").Cast<object>().ToArray());
+                GameObject top = hits.Count > 0 ? hits[0].gameObject : null;
+                bool ours = top != null && top.GetComponentInParent<AreaTransitionController>() == overtip;
+                row["overtipOnTop"] = ours;
+                if (ours)
+                {
+                    row["exitClick"] = "player";
+                    row["exitInput"] = "the exit's overtip, topmost under its screen point in the game's UI raycast, clicked through the UI event system (injected UI event)";
+                    pointer.pointerPress = top;
+                    pointer.pointerCurrentRaycast = hits[0];
+                    UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(top, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+                    yield return Seconds(.3f);
+                    row["commandsAfterStart"] = ExitCommands();
+                    yield break;
+                }
+            }
             if (found.HasValue)
             {
                 row["exitClick"] = "player";
@@ -430,7 +601,48 @@ namespace KingmakerFlight.RuntimeHarness
                 row["exitClick"] = "direct command (control): the pointer finds no transition at " + tries.Count + " points";
                 StartExit(exit, point);
             }
+            yield return Seconds(.3f);
+            row["commandsAfterStart"] = ExitCommands();
         }
+
+        private static bool OvertipShown(AreaTransitionController overtip) => (bool?)OvertipState(overtip)["isVisibleNow"] == true;
+
+        private static JObject OvertipState(AreaTransitionController overtip)
+        {
+            var state = new JObject { ["active"] = overtip.gameObject.activeInHierarchy };
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            try
+            {
+                for (var t = overtip.GetType(); t != null; t = t.BaseType)
+                {
+                    var field = t.GetField("m_IsVisible", any);
+                    if (field != null) state["isVisibleField"] = (bool)field.GetValue(overtip);
+                    var visible = t.GetProperty("IsVisible", any | System.Reflection.BindingFlags.DeclaredOnly);
+                    if (visible != null && state["isVisibleNow"] == null) state["isVisibleNow"] = (bool)visible.GetValue(overtip, null);
+                    var interactable = t.GetProperty("IsInteractable", any | System.Reflection.BindingFlags.DeclaredOnly);
+                    if (interactable != null && state["interactable"] == null) state["interactable"] = (bool)interactable.GetValue(overtip, null);
+                }
+                Component group = overtip.GetComponent("CanvasGroup");
+                if (group != null)
+                {
+                    state["alpha"] = Convert.ToDouble(group.GetType().GetProperty("alpha").GetValue(group, null));
+                    state["blocksRaycasts"] = (bool)group.GetType().GetProperty("blocksRaycasts").GetValue(group, null);
+                }
+                var data = overtip.MapObjectView?.Data;
+                if (data != null)
+                {
+                    state["revealed"] = (bool)data.GetType().GetProperty("IsRevealed", any).GetValue(data, null);
+                    state["fog"] = (bool)data.GetType().GetProperty("IsInFogOfWar", any).GetValue(data, null);
+                }
+            }
+            catch (Exception exception) { state["error"] = exception.GetType().Name + ": " + exception.Message; }
+            return state;
+        }
+
+        // Each party member's unfinished commands (the exit's transition walks), and the flyers' heights.
+        private JArray ExitCommands() => new JArray(Game.Instance.Player.Party.Where(u => u != null).Select(u => u.CharacterName + ": "
+            + string.Join(",", u.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name + (c.IsStarted ? " started" : "")).ToArray())
+            + " h=" + (product.OwnedAltitude(u)?.ToString("0.00") ?? "ground")).Cast<object>().ToArray());
 
         // The exit as the game's overtip starts it: a group command and a transition move for each member.
         private static void StartExit(AreaTransition exit, Vector3 point)
