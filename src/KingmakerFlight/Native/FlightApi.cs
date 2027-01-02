@@ -487,6 +487,8 @@ namespace KingmakerFlight.Native
         /// <summary>Sprint 21 (C3): predicated interruptions that matched nothing and would not stop a player's move (the lab).</summary>
         public static int EmptyInterruptsIgnored => FlightAim.EmptyInterruptsIgnored;
         public static string LastEmptyInterrupt => FlightAim.LastEmptyInterrupt;
+        /// <summary>Sprint 22 (the lab): the formation slot a unit's order holds, or null.</summary>
+        public static Vector3? LegSlotOf(UnitEntityData unit) => FlightAim.LegSlotOf(unit);
         /// <summary>Codex R1-F3 (S21): interruptions handled, and empty predicated ones ignored, for one character with Flight work.</summary>
         public static int InterruptsSeen(UnitEntityData unit) => FlightAim.InterruptsSeen(unit?.UniqueId);
         public static int EmptyInterruptsFor(UnitEntityData unit) => FlightAim.EmptyInterruptsFor(unit?.UniqueId);

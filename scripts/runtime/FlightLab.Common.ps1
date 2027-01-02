@@ -6536,6 +6536,13 @@ $script:RequiredChecks = @{
         'fly controls setup:' = 1; 'formation setup:' = 1
         'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1; 'formation stop one:' = 2; 'formation replace one:' = 2; 'formation take:' = 1
     }
+    # Sprint 22 (D3): the formation cells on a site clear of the camp's dialogue zone.
+    's22-formation-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly controls setup:' = 1; 'formation setup:' = 1
+        'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1; 'formation stop one:' = 2; 'formation replace one:' = 2; 'formation take:' = 1
+    }
     's15-formation-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -7953,7 +7960,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

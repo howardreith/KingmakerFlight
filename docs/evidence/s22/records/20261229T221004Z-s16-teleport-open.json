@@ -1,0 +1,574 @@
+{
+ "run": "20261229T221004Z-s16-teleport-open",
+ "scenario": "s16-teleport-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "e1ca6ec29922938c46fed07fa88a026b545637c4",
+ "dirty": false,
+ "dll_sha256": "4bf751be17658834888b0a90d52ed0aa9d86a42aeb68d7f5b931f4956036eb52",
+ "harness_sha256": "1f7073aa28010a204603ddbd2c6ae75a008006f2354e4dfe8034c05993e79d81",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: teleport shift: Shift with its resource, cast through the game's point targeting, takes one swift action and one charge and keeps the flyer's height at the destination",
+   "required check missing: teleport shift:",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport setup: a Wings flyer at 2 m with the game's Dimension Door",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport level: Dimension Door to a point on the same floor arrives there at 2 m from one cast",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport floor: Dimension Door to a floor at least 0.6 m higher or lower arrives at 2 m above that floor from one cast",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport next: a legal height order works after the relocation",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport pinned: a raw Ctrl press over a floor point and upward mouse motion raise the arrival height; the game's click where the pointer ended casts at the pinned point and arrives at the chosen height, after a 10 s pause from the delivery's start",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport escape: leaving the targeting clears the pin",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport range: just inside the range, a pin pushed to the top is lowered to the height that keeps the aerial point within range in 3D",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport shift: Shift with its resource, cast through the game's point targeting, takes one swift action and one charge and keeps the flyer's height at the destination",
+   "passed": false,
+   "notShown": null
+  },
+  {
+   "name": "teleport control: a scripted placement of the flyer (no teleport) is not followed as a teleport",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "teleport party: Dimension Door's party form carries an airborne companion, which keeps its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "the game's Dimension Door command on a point",
+  "ability": "DimensionDoorCasterOnly",
+  "abilityGuid": "a9b8be9b87865744382f7c64e599aeb2",
+  "source": "wings",
+  "takeoff": {
+   "action": "takeoff",
+   "accepted": true,
+   "refusal": null,
+   "altitudeBefore": null,
+   "altitudeAfter": null,
+   "spentSeconds": 0.0,
+   "mode": "OutOfCombat",
+   "text": "takeoff pending"
+  },
+  "climb": null,
+  "level": {
+   "case": "same floor",
+   "target": [
+    -10.67646,
+    0.680000544,
+    -4.386318
+   ],
+   "canTarget": true,
+   "result": "Success",
+   "casts": 1,
+   "from": [
+    -10.67646,
+    2.852642,
+    1.61368179
+   ],
+   "arrived": [
+    -10.67646,
+    2.68000078,
+    -4.386318
+   ],
+   "offset": 0.0,
+   "aboveFloor": 2.00000024,
+   "owned": 2.0,
+   "carrier": 2.00000024,
+   "viewDelta": 0.0,
+   "moving": false,
+   "message": null
+  },
+  "stacked": {
+   "case": "other floor",
+   "found": true,
+   "floorDelta": 0.7503776,
+   "target": [
+    -0.284155816,
+    -0.070376806,
+    -10.38632
+   ],
+   "canTarget": true,
+   "result": "Success",
+   "casts": 1,
+   "from": [
+    -10.67646,
+    2.68000078,
+    -4.386318
+   ],
+   "arrived": [
+    -0.284155816,
+    1.92962337,
+    -10.38632
+   ],
+   "offset": 0.0,
+   "aboveFloor": 2.00000024,
+   "owned": 2.0,
+   "carrier": 2.00000024,
+   "viewDelta": 0.0,
+   "moving": false,
+   "message": null,
+   "relocations": 1
+  },
+  "after": {
+   "order": null,
+   "height": 2.5,
+   "moved": 0.0
+  },
+  "pinned": {
+   "case": "pinned height by Ctrl and the mouse",
+   "screen": [
+    800.0,
+    449.9998,
+    38.5463829
+   ],
+   "screenHeight": 900,
+   "underPointer": "Flight Tester|2.50|(-5.28, 0.49, -10.39)|31.48|5.03|pointer",
+   "floorReading": "pointer (800, 450) hit torn_river_camp_chunk0_2_2 at (-5.28, 0.49, -10.39) handler ClickWithSelectedAbilityHandler frame 1441",
+   "gamePointer": {
+    "object": "torn_river_camp_chunk0_2_2",
+    "handler": "ClickWithSelectedAbilityHandler",
+    "hit": [
+     -5.284157,
+     0.48540923,
+     -10.38631
+    ]
+   },
+   "pointerHit": {
+    "object": "torn_river_camp_chunk0_2_2",
+    "at": [
+     -5.284157,
+     0.48540923,
+     -10.38631
+    ],
+    "handler": "ClickWithSelectedAbilityHandler",
+    "offRay": 4.75310628e-07,
+    "ability": "DimensionDoorCasterOnly",
+    "casterHeld": true
+   },
+   "pinnedState": "Flight Tester|4.22|(-5.28, 0.49, -10.39)|31.48|5.49|pinned",
+   "endPointer": [
+    800.0,
+    539.999756
+   ],
+   "pointerFloor": [
+    -5.28415632,
+    0.394280851,
+    -12.7854271
+   ],
+   "pointerHandler": "ClickWithSelectedAbilityHandler",
+   "pointerFloorOff": 2.39543033,
+   "clicked": true,
+   "deliveryStarted": true,
+   "pausedDuringDelivery": true,
+   "clipBytes": 4081442,
+   "start": 2.5,
+   "chosen": 4.22,
+   "casts": 1,
+   "arrivals": 1,
+   "clicksPinned": 1,
+   "injectedFrames": 0,
+   "rawFrames": 654,
+   "owned": 4.216666,
+   "offset": 1.05336767e-05,
+   "lastTeleport": "DimensionDoorCasterOnly by Flight Tester: 1 marked, arrival pinned at 4.22 m",
+   "lowered": null
+  },
+  "escape": {
+   "screen": [
+    534.4776,
+    225.793777,
+    34.8753967
+   ],
+   "screenHeight": 900,
+   "underPointer": "Flight Tester|2.50|(-1.28, 0.08, -10.39)|31.48|4.02|pointer",
+   "floorReading": "pointer (534, 226) hit torn_river_camp_chunk0_2_2 at (-1.28, 0.08, -10.39) handler ClickWithSelectedAbilityHandler frame 1822",
+   "gamePointer": {
+    "object": "torn_river_camp_chunk0_2_2",
+    "handler": "ClickWithSelectedAbilityHandler",
+    "hit": [
+     -1.28415847,
+     0.0846982449,
+     -10.386301
+    ]
+   },
+   "pointerHit": {
+    "object": "torn_river_camp_chunk0_2_2",
+    "at": [
+     -1.28415847,
+     0.0846982449,
+     -10.386301
+    ],
+    "handler": "ClickWithSelectedAbilityHandler",
+    "offRay": 6.311991e-07,
+    "ability": "DimensionDoorCasterOnly",
+    "casterHeld": true
+   },
+   "pinnedState": "Flight Tester|3.62|(-1.28, 0.08, -10.39)|31.48|4.06|pinned",
+   "endPointer": [
+    534.4776,
+    285.793762
+   ],
+   "during": "Flight Tester|3.62|(-1.28, 0.08, -10.39)|31.48|4.06|pinned",
+   "after": null,
+   "casts": 0
+  },
+  "reach": {
+   "headings": [
+    {
+     "turn": 0.0,
+     "floor": false,
+     "sees": {
+      "object": null,
+      "handler": null,
+      "hit": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "found": false
+    },
+    {
+     "turn": -45.0,
+     "floor": true,
+     "sees": {
+      "object": null,
+      "handler": null,
+      "hit": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "found": false
+    },
+    {
+     "turn": 45.0,
+     "floor": true,
+     "sees": {
+      "object": null,
+      "handler": null,
+      "hit": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "found": false
+    },
+    {
+     "turn": -90.0,
+     "floor": true,
+     "sees": {
+      "object": null,
+      "handler": null,
+      "hit": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "found": false
+    },
+    {
+     "turn": 90.0,
+     "floor": true,
+     "sees": {
+      "object": null,
+      "handler": null,
+      "hit": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "found": false
+    },
+    {
+     "turn": -135.0,
+     "floor": true,
+     "sees": {
+      "object": null,
+      "handler": null,
+      "hit": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "found": false
+    },
+    {
+     "turn": 135.0,
+     "floor": true,
+     "sees": {
+      "object": null,
+      "handler": null,
+      "hit": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "found": false
+    },
+    {
+     "turn": -180.0,
+     "floor": true,
+     "sees": {
+      "object": null,
+      "handler": null,
+      "hit": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "found": false
+    }
+   ],
+   "range": 31.48,
+   "flat": 31.3300018,
+   "expected": 5.48539448,
+   "screen": [
+    800.0,
+    450.000153,
+    38.5463867
+   ],
+   "screenHeight": 900,
+   "underPointer": "Flight Tester|2.50|(-5.28, 0.57, 20.94)|31.48|31.33|pointer",
+   "floorReading": "pointer (800, 450) hit torn_river_camp_chunk0_2_4 at (-5.28, 0.57, 20.94) handler ClickWithSelectedAbilityHandler frame 1901",
+   "gamePointer": {
+    "object": "torn_river_camp_chunk0_2_4",
+    "handler": "ClickWithSelectedAbilityHandler",
+    "hit": [
+     -5.28416252,
+     0.5694397,
+     20.943615
+    ]
+   },
+   "pointerHit": {
+    "object": "torn_river_camp_chunk0_2_4",
+    "at": [
+     -5.28416252,
+     0.5694397,
+     20.943615
+    ],
+    "handler": "ClickWithSelectedAbilityHandler",
+    "offRay": 2.206012e-06,
+    "ability": "DimensionDoorCasterOnly",
+    "casterHeld": true
+   },
+   "pinnedState": "Flight Tester|5.49|(-5.28, 0.57, 20.94)|31.48|31.48|pinned",
+   "endPointer": [
+    800.0,
+    899.0
+   ],
+   "state": "Flight Tester|5.49|(-5.28, 0.57, 20.94)|31.48|31.48|pinned",
+   "distance3d": 31.48,
+   "height": 5.49
+  },
+  "shift": {
+   "found": "TeleprotationSchoolBase10Ability",
+   "applicable": true,
+   "verified": true,
+   "resource": "TeleportationSchoolBaseAbilityResource",
+   "resourceBefore": 4,
+   "actionType": "Swift",
+   "range": 4.04800034,
+   "visibilityTried": [
+    "none - 14.9",
+    "none - 14.9",
+    "none - 14.86",
+    "none - 15.15",
+    "none - 15.02",
+    "none - 14.49"
+   ],
+   "pointVisible": false,
+   "pointVisibleAfterSearch": false,
+   "higherFloor": false,
+   "floorDelta": -0.14823848,
+   "kept": 2.5,
+   "screen": [
+    800.0,
+    478.498749,
+    39.1572227
+   ],
+   "screenHeight": 900,
+   "underPointer": "Flight Tester|2.50|(-5.28, 2.99, -10.39)|4.05|2.50|pointer",
+   "floorReading": "pointer (800, 478) hit Pregen_Human_Fighter_M(Clone) at (-5.28, 3.61, -10.33) handler ClickWithSelectedAbilityHandler frame 1977",
+   "gamePointer": {
+    "object": "Pregen_Human_Fighter_M(Clone)",
+    "handler": "ClickWithSelectedAbilityHandler",
+    "hit": [
+     -5.2841506,
+     3.61467338,
+     -10.3302164
+    ]
+   },
+   "pointerHit": {
+    "object": "Pregen_Human_Fighter_M(Clone)",
+    "at": [
+     -5.2841506,
+     3.61467338,
+     -10.3302164
+    ],
+    "handler": "ClickWithSelectedAbilityHandler",
+    "offRay": 5.8920574e-07,
+    "ability": "TeleprotationSchoolBase10Ability",
+    "casterHeld": true
+   },
+   "pinnedState": "Flight Tester|2.50|(-5.28, 2.99, -10.39)|4.05|2.50|pointer",
+   "endPointer": [
+    800.0,
+    478.498749
+   ],
+   "pointerFloor": [
+    -5.2841506,
+    3.61467338,
+    -10.3302164
+   ],
+   "pointerHandler": "ClickWithSelectedAbilityHandler",
+   "pointerFloorOff": 0.05992783,
+   "clicked": true,
+   "start": "(-5.28, 2.99, -10.39)",
+   "pin": "(-5.28, 0.34, -13.93)",
+   "pinDistance": 3.54800034,
+   "commandTarget": null,
+   "commandTargetFromPin": null,
+   "rangeType": "Custom",
+   "rangeMetres": 4.04800034,
+   "casts": 1,
+   "offset": 3.715023,
+   "arrival": "(-6.87, 3.02, -10.58)",
+   "travelled": 1.60000014,
+   "owned": 2.5,
+   "aboveFloor": 2.50000048,
+   "resourceAfter": 3,
+   "message": null
+  },
+  "scripted": {
+   "moved": 3.0,
+   "relocations": 0,
+   "arrivals": 0,
+   "before": 2.5,
+   "owned": 2.5
+  },
+  "party": {
+   "ability": "DimensionDoor",
+   "takeoffB": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "heightB": 0.5,
+   "target": [
+    -6.872858,
+    0.3738821,
+    -5.57612228
+   ],
+   "canTarget": true,
+   "result": "Success",
+   "casts": 1,
+   "from": [
+    -6.872858,
+    3.015792,
+    -10.5761223
+   ],
+   "arrived": [
+    -6.872858,
+    2.87388229,
+    -5.57612228
+   ],
+   "offset": 0.0,
+   "aboveFloor": 2.50000024,
+   "owned": 2.5,
+   "carrier": 2.50000024,
+   "viewDelta": 0.0,
+   "moving": false,
+   "message": null,
+   "movedB": 5.0,
+   "afterB": 0.5,
+   "keptB": 0.5
+  }
+ }
+}

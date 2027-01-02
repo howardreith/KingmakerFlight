@@ -285,6 +285,9 @@ namespace KingmakerFlight.RuntimeHarness
                     if (seenAt.Count < 6) seenAt.Add((seenHandler?.GetType().Name ?? "none") + " " + (seen != null ? seen.name : "-") + " " + Math.Round((hitAt - point).To2D().magnitude, 2));
                     return seenHandler != null && !(seen != null && seen.GetComponentInParent<Kingmaker.View.UnitEntityView>() != null) && (hitAt - point).To2D().magnitude < .3f;
                 }
+                // S22 (D1): s22-base found no click handler at all under the probes (14.9 m off): the camera over the flyer first.
+                Focus(a);
+                yield return Frames(10);
                 shift["pointVisible"] = Visible(shiftPoint);
                 if (!(bool)shift["pointVisible"])
                 {

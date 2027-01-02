@@ -2266,8 +2266,14 @@ namespace KingmakerFlight.Native
             /// <summary>Its move had finished at its last point when another command was run for the unit (an arrival).</summary>
             public bool ReachedBeforeOther;
 
-            /// <summary>How close to its last point the move must end to have arrived (0.15 m; wider before a planned landing).</summary>
-            public float ArrivalRadius = 0.15f;
+            /// <summary>How close to its last point the move must end to have arrived (the move's own approach radius; wider
+            /// before a planned landing). Sprint 22 (Codex R1-F6): 0.15 m until then, which abandoned moves the game ended at
+            /// 0.15-0.26 m on crowded slots.</summary>
+            public float ArrivalRadius = Trajectory.NativeArrivalMetres;
+
+            /// <summary>Codex R2-F1 (S22): the radius this tick's end is judged by: the move's own approach radius only when the game
+            /// itself finished the move without failing it; the 0.15 m radius for the still-frame fallback and a failed move.</summary>
+            public float AcceptRadius = Trajectory.ArrivalRadiusMetres;
 
             /// <summary>The speed a real-time leg is held to (its route paced to its price), while it lasts; null when unpaced.</summary>
             public float? PacedSpeed;
@@ -2447,6 +2453,10 @@ namespace KingmakerFlight.Native
 
         // The later legs still to be made, by unit: one flyer's order never blocks another's.
         private static readonly Dictionary<string, PendingLeg> legs = new Dictionary<string, PendingLeg>(StringComparer.Ordinal);
+
+        /// <summary>Sprint 22 (the lab): the formation slot the unit's order holds (its ground point), or null without one.</summary>
+        internal static Vector3? LegSlotOf(UnitEntityData unit) =>
+            unit != null && legs.TryGetValue(unit.UniqueId, out PendingLeg leg) && leg.Slot != null ? leg.Slot.Ground : (Vector3?)null;
 
         /// <summary>Whether the given move command is Flight's own leg command for the unit (its pending order's native move).</summary>
         internal static bool IsOwnLegMove(UnitEntityData unit, UnitMoveTo move) =>
@@ -2670,7 +2680,7 @@ namespace KingmakerFlight.Native
         private static UnitMoveTo SegmentCommand(PendingLeg leg, Vector3 waypoint)
         {
             var unit = leg.Unit;
-            var move = new UnitMoveTo(waypoint, 0.3f)
+            var move = new UnitMoveTo(waypoint, Trajectory.NativeArrivalMetres)
             {
                 ShowTargetMarker = false, CreatedByPlayer = true,
                 ForcedPath = new ForcedPath(new List<Vector3> { unit.Position, waypoint })
@@ -2710,7 +2720,7 @@ namespace KingmakerFlight.Native
         private static UnitMoveTo MoveCommand(UnitEntityData unit, List<Vector3> route, Vector3 destination)
         {
             // The player's order, as each piece of a segmented route is: the party AI never takes it for an idle character.
-            var move = new UnitMoveTo(destination, 0.3f) { ShowTargetMarker = false, CreatedByPlayer = true };
+            var move = new UnitMoveTo(destination, Trajectory.NativeArrivalMetres) { ShowTargetMarker = false, CreatedByPlayer = true };
             if (route != null && route.Count >= 2)
             {
                 // The forced path starts where the unit is (its airborne position over the route's first point) and runs
@@ -3025,12 +3035,17 @@ namespace KingmakerFlight.Native
             // A paused game ages no order (independent review: an order given while paused expired after ten frames).
             pending.StillFrames = moving ? 0 : pending.StillFrames + 1;
             bool finished = pending.Move == null || pending.Move.IsFinished;
+            // Codex R2-F1: the wider radius only for a move the game itself finished and did not fail (an Interrupt-coded arrival
+            // qualifies: the game ends an airborne forced-path move that arrived that way); the still-frame fallback keeps 0.15 m.
+            pending.AcceptRadius = pending.Move != null && pending.Move.IsFinished && moveResult != UnitCommand.ResultType.Fail
+                ? Trajectory.NativeArrivalMetres : Trajectory.ArrivalRadiusMetres;
             LegState = "move finished=" + finished + " result=" + moveResult + " moving=" + moving + " still=" + pending.StillFrames + " off=" + off.ToString("0.000")
                 + " segment=" + pending.SegmentIndex + "/" + ((pending.Route?.Count ?? 1) - 1);
             if (sameFlight && !finished && pending.StillFrames < 10) return true;
-            // A segment that arrived (within 0.15 m, nothing else run since) is followed by the next one.
+            // A segment that arrived (within the move's own approach radius, nothing else run since: Sprint 22, R1-F6) is followed by
+            // the next one; the connector check below keeps a stop short of a corner from cutting across it.
             bool segmentReplaced = pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
-            if (sameFlight && pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count - 1 && off <= 0.15f && !segmentReplaced)
+            if (sameFlight && pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count - 1 && off <= pending.AcceptRadius && !segmentReplaced)
             {
                 // The next segment is ordered only in the mode the order was given in (the game can read as out of it just
                 // after a move), and only if the straight connector from where the unit stands to the next waypoint stays on
@@ -3076,7 +3091,9 @@ namespace KingmakerFlight.Native
                 {
                     Vector3 end = pending.Unit.Position;
                     ObserveLastStep(pending, pending.SegmentIndex, end);
-                    pending.Travel.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres, end.x, end.z);
+                    // Codex R1-F6 (round 2): the corner credit by the same radius the end was accepted by (credit only widens the
+                    // bounded final correction; no progress or walk is added).
+                    pending.Travel.CornerReached(pending.SegmentIndex, pending.AcceptRadius, end.x, end.z);
                     // The height at a corner is charged like any other frame's (review round 2: it was written unpaid).
                     if (pending.Charge != null) ObserveGlideWalk(pending, true);
                     string glideRefusal = pending.GlideHeld || !pending.Travel.ControlsHeight ? null : ChargeAndWrite(pending, pending.Glide.Altitude);
@@ -3103,7 +3120,9 @@ namespace KingmakerFlight.Native
             // airborne forced-path move that arrived 4 cm from its point with Interrupt). A stop or a newer order is not an
             // arrival wherever it happens: those ended the order above (Cancelled), before this point.
             bool replaced = !pending.ReachedBeforeOther && pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
-            bool arrived = pending.Move != null && off <= pending.ArrivalRadius && !replaced;
+            // A planned landing's wider approach keeps its own radius; otherwise the end is judged by AcceptRadius (R2-F1).
+            float finalRadius = pending.ArrivalRadius > Trajectory.NativeArrivalMetres ? pending.ArrivalRadius : Math.Min(pending.ArrivalRadius, pending.AcceptRadius);
+            bool arrived = pending.Move != null && off <= finalRadius && !replaced;
             if (!arrived || !sameFlight)
             {
                 if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false); // no stale move stays queued
@@ -3640,8 +3659,9 @@ namespace KingmakerFlight.Native
                 // is earned but not written yet (review of S08-B on DESKTOP: the trajectory's own gap and the flyer's were
                 // bounded apart, and a 40 cm write passed).
                 float held = FlightApi.OwnedAltitude(pending.Unit) ?? glide.Altitude;
-                float? correction = unconfirmed <= Trajectory.ArrivalRadiusMetres + 0.001f
-                    ? glide.ArrivalCorrection(held, Trajectory.ArrivalRadiusMetres + glide.CornerCredit + StepAllowanceMetres(pending), completionAltitude) : null;
+                // Sprint 22 (R1-F6): within the move's own approach radius, the correction still bounded to 25 cm of height.
+                float? correction = unconfirmed <= pending.AcceptRadius + 0.001f
+                    ? glide.ArrivalCorrection(held, pending.AcceptRadius + glide.CornerCredit + StepAllowanceMetres(pending), completionAltitude) : null;
                 if (!correction.HasValue)
                 {
                     // The height the progress earned is still made (review round 2: it was dropped with the correction) and

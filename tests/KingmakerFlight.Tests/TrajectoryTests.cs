@@ -251,6 +251,23 @@ namespace KingmakerFlight.Tests
             Assert.True(t.ArrivalCorrection(2.5f, allowance, t.TargetAltitude) == null, "2 m behind: no correction makes it up at once");
         }
 
+        public static void AFormationEndInsideTheMovesApproachRadiusCompletesTheClimb()
+        {
+            // Sprint 22 (Codex R1-F6), s22-3: a 2.1 m formation redirect climbing 1.37 -> 2.65 m ends 0.16 m short (the game ended
+            // the move inside its 0.3 m approach radius). The flyer holds the height the progress earned; the remaining change is
+            // made within the move's own radius and stays bounded.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 2.1f) }, 1.37f, 2.65f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 1.94f, 40);
+            float held = t.Altitude;
+            float? old = t.ArrivalCorrection(held, Trajectory.ArrivalRadiusMetres, t.TargetAltitude);
+            float? now = t.ArrivalCorrection(held, Trajectory.NativeArrivalMetres, t.TargetAltitude);
+            Assert.True(old == null, "the 0.15 m rule left it short (the s22-3 reading)");
+            Assert.True(now.HasValue && Math.Abs(held + now.Value - 2.65f) < .001f && now.Value <= Trajectory.MaxFinalCorrectionMetres + .001f,
+                "within the move's radius it reaches 2.65 m by a bounded change: " + now);
+            Assert.True(t.ArrivalCorrection(held - .3f, Trajectory.NativeArrivalMetres, t.TargetAltitude) == null, "a flyer 30 cm behind its earned height still gets no catch-up");
+        }
+
         public static void ASteepArrivalWithAnUnwrittenStepIsBoundedOnTheWholeWrite()
         {
             // Review of S08-B on DESKTOP: a 2 m route rising 4 m (0.5 to 4.5 m) ends 10 cm short, its last 10 cm step earned but
