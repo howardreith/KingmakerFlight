@@ -337,6 +337,13 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Sprint 16: a property an earlier product may not have (the comparison build reports null, never throws).</summary>
         public object Optional(string name) => api.GetProperty(name)?.GetValue(null, null);
 
+        // S21: a per-character counter of the product's (null where this build has none).
+        public int? CountFor(string name, UnitEntityData unit)
+        {
+            var method = api.GetMethod(name, new[] { typeof(UnitEntityData) });
+            return method == null ? (int?)null : (int)method.Invoke(null, new object[] { unit });
+        }
+
         /// <summary>Sprint 16 continuation (R16, R23): the teleport height pin as drawn.</summary>
         public string TeleportAimState => (string)Optional("TeleportAimState");
 

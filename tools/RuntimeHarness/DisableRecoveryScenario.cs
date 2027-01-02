@@ -68,6 +68,15 @@ namespace KingmakerFlight.RuntimeHarness
                 // The teleport aim's state at each step, read before the harness clears any input (R13-F2).
                 row["teleportAtDisable"] = product.TeleportAimState;
                 row["posAtDisable"] = new JArray(at.x, at.z);
+                // S21 (C1): the order's own move and the speed override at the disable, by identity; every command identity seen
+                // while disabled (an AI replacement marked), how that move ended, and the settlement after.
+                var moveAtDisable = a.Commands.Move;
+                row["moveAtDisable"] = CommandId(moveAtDisable) + (moveAtDisable?.AiAction != null ? " ai" : "") + (moveAtDisable?.CreatedByPlayer == true ? " player" : "");
+                row["overrideAtDisable"] = a.View?.AgentASP?.MaxSpeedOverride ?? -1f;
+                row["paceAtDisable"] = (string)product.Optional("LastPace");
+                row["settlementBefore"] = (string)product.Optional("LastSettlement");
+                var idsSeen = new JArray();
+                row["commandIdsSeen"] = idsSeen;
                 product.SetEnabled(false);
                 yield return null;
                 row["activeWhenDisabled"] = product.Active;
@@ -81,7 +90,12 @@ namespace KingmakerFlight.RuntimeHarness
                 void Watch()
                 {
                     if (disabledPath.Count < 300) disabledPath.Add(new JArray(Math.Round(a.Position.x, 3), Math.Round(a.Position.z, 3)));
-                    foreach (var held in a.Commands.Raw.Where(x => x != null && !x.IsFinished)) commandsSeen.Add(held.GetType().Name);
+                    foreach (var held in a.Commands.Raw.Where(x => x != null && !x.IsFinished))
+                    {
+                        commandsSeen.Add(held.GetType().Name);
+                        string id = CommandId(held) + (held.AiAction != null ? " ai" : "") + (held.CreatedByPlayer ? " player" : "");
+                        if (idsSeen.Count < 20 && !idsSeen.Any(x => (string)x == id)) idsSeen.Add(id);
+                    }
                 }
                 for (float w = 0f; w < 10f; w += .1f)
                 {
@@ -96,6 +110,8 @@ namespace KingmakerFlight.RuntimeHarness
                 row["movedAfterDisable"] = (a.Position - at).To2D().magnitude;
                 row["commandsAfter"] = new JArray(a.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name).Cast<object>().ToArray());
                 row["speedOverrideAfter"] = a.View?.AgentASP?.MaxSpeedOverride ?? -1f;
+                row["moveAtDisableEnded"] = moveAtDisable == null ? "none" : moveAtDisable.IsFinished ? moveAtDisable.Result.ToString() : "running";
+                row["settlementAfter"] = (string)product.Optional("LastSettlement");
                 Vector3 rest = a.Position;
                 row["posAtRest"] = new JArray(rest.x, rest.z);
                 for (int k = 0; k < 15; k++) { yield return Seconds(.1f); Watch(); }
@@ -224,6 +240,18 @@ namespace KingmakerFlight.RuntimeHarness
                 () => Judged(paced, DisableVerdicts.PacedOrder(RecoveryOf(paced), overrideSeen, (float)paced["speedOverrideAfter"],
                     XZOf(paced["orderPoint"]), XZOf(paced["posAtDisable"]), ((JArray)paced["disabledPath"]).Select(XZOf).ToList(),
                     (int)paced["legsWhileDisabled"], ((JArray)paced["commandsSeen"]).Select(c => (string)c))), paced);
+            // Codex R1-F5 (S21): the identities decide: the order's own move ended at the disable and never seen again; anything held
+            // afterwards is an AI decision's; no speed override and no Flight leg left.
+            CheckWhen(pacing, "real-time combat and an order Flight paces (the game's speed overridden)",
+                "disable realtime identity: the paced order's own move ends at the disable and is not seen again, anything after is the AI's, and no speed override or Flight leg is left",
+                () =>
+                {
+                    string move = ((string)paced["moveAtDisable"] ?? "").Split(' ')[0];
+                    var seen = ((JArray)paced["commandIdsSeen"] ?? new JArray()).Select(x => (string)x).ToList();
+                    return move.StartsWith("UnitMoveTo#", StringComparison.Ordinal) && ((string)paced["moveAtDisable"]).EndsWith(" player", StringComparison.Ordinal)
+                        && (string)paced["moveAtDisableEnded"] != "running" && !seen.Any(x => x.StartsWith(move + " ", StringComparison.Ordinal) || x == move)
+                        && seen.All(x => x.Contains(" ai")) && (float)paced["speedOverrideAfter"] < 0f && (int)paced["legsWhileDisabled"] == 0;
+                }, paced);
             if (enemy != null) yield return EndCombatHere(enemy);
             turnBased.CurrentValue = turnBasedBefore;
 
