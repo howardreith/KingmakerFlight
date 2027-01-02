@@ -3399,6 +3399,82 @@ Test-Case 'Sprint 26 Glitterdust spread requires the selection applied, dust and
     }
 }
 
+Test-Case 'Sprint 27 census explains each record by its own mechanism and stack' {
+    # Codex S27 R1-F1: the published census (docs/evidence/s27/CENSUS.csv). Direct abilities are not flight evidence; the flight casts,
+    # toggles and effects are kept by identity; each class's sustained-flight explanation is its own (the base game trait's conditional
+    # bonuses only where the base game carries the trait; Call of the Wild's graph where only it does; the effect where there is no trait).
+    $rows = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot '..\..\docs\evidence\s27\CENSUS.csv'))
+    $guid = '^[0-9a-f]{32}$'
+    # Codex S27 R4-F1: by identity, not by count: unique GUIDs, and the Flight-alone records are exactly the tracked S15 survey's.
+    Assert-That ($rows.Count -gt 0 -and @($rows | Where-Object { $_.guid -notmatch $guid }).Count -eq 0) 'a census row without a GUID'
+    Assert-That (@($rows.guid | Sort-Object -Unique).Count -eq $rows.Count) 'a duplicated census row'
+    $historic = @(Import-Csv -Delimiter "`t" -LiteralPath (Join-Path $PSScriptRoot '..\..\docs\evidence\s15\AIRBORNE.tsv') | ForEach-Object { $_.Guid })
+    $marked = @($rows | Where-Object { $_.historic_s15 -ceq 'yes' } | ForEach-Object { $_.guid })
+    Assert-That ($null -eq (Compare-Object ($historic | Sort-Object) ($marked | Sort-Object))) 'the historic marks differ from the S15 survey'
+    Assert-That ($null -eq (Compare-Object ($historic | Sort-Object) (@($rows | Where-Object { $_.fa -ceq 'yes' } | ForEach-Object { $_.guid }) | Sort-Object))) 'the Flight-alone records differ from the S15 survey'
+    foreach ($r in $rows) {
+        foreach ($k in @('flight_casts', 'flight_toggles', 'flight_effects')) {
+            foreach ($id in @($r.$k -split ';' | Where-Object { $_ })) { Assert-That ($id -match $guid) "$($r.unit) $k is not an identity: $id" }
+        }
+        $trait = $r.innate_fa -ceq 'yes' -or $r.innate_cotw -ceq 'yes'
+        switch ($r.classification) {
+            'airborne-trait' {
+                Assert-That $trait "$($r.unit) classed by a trait it lacks"
+                $expected = if ($r.innate_fa -ceq 'yes') { 'the base game Airborne feature grants conditional bonuses only' } else { 'Call of the Wild' }
+                Assert-That ($r.sustained_flight -clike "*$expected*") "$($r.unit) explanation not its own: $($r.sustained_flight)"
+            }
+            'effect-only' {
+                Assert-That (-not $trait -and $r.flight_effects -and -not $r.flight_casts -and -not $r.flight_toggles) "$($r.unit) effect-only without its evidence"
+                Assert-That ($r.sustained_flight -notlike '*conditional bonuses*' -and $r.sustained_flight -clike '*effect*') "$($r.unit) effect-only explained by the trait"
+            }
+            'conditional-magical' { Assert-That (-not $trait -and ($r.flight_casts -or $r.flight_toggles)) "$($r.unit) conditional without a cast or toggle" }
+            'unknown' { Assert-That (-not $trait -and -not $r.flight_casts -and -not $r.flight_toggles -and -not $r.flight_effects) "$($r.unit) unknown despite evidence" }
+            default { Assert-That $false "$($r.unit) unexpected class $($r.classification)" }
+        }
+    }
+}
+
+Test-Case 'Sprint 27 observation stage requires the creature, both participants and each phase''s measured state' {
+    function Snap($a, $high, $active) {
+        [pscustomobject]@{ enemyId='E'; aId='A'; bId='B'; enemyBrain=$true; flightActive=$active; aAirborne=$high; bAirborne=$false
+            aCarrier=$(if ($high) { 5.0 } else { 0.0 }); bCarrier=0.0; enemyFeet=@(0.0, 0.0, 9.0); aFeet=@(0.0, $(if ($high) { 5.0 } else { 0.0 }), 0.0); bFeet=@(-1.5, 0.0, 0.0) }
+    }
+    function Row($high, $active) {
+        @([pscustomobject]@{ turnOrder=@('B', 'E'); enemies=@('E') },
+          [pscustomobject]@{ unit='Soul Eater'; flyerHeight=$(if ($high) { 5.0 } else { $null }); allyHeight=$null; snapshot=(Snap 'A' $high $active)
+            endedByItself=$true; commands=@('UnitAttack->B'); moved=0.5; endFeet=@(0.0, 0.0, 8.5) })
+    }
+    $record = [pscustomobject]@{ creatureId='E'; flyerId='A'; allyId='B'; creatureHeldByFlight=$false
+        creature=[pscustomobject]@{ brain=$true; airborneTrait=$true; heldByFlight=$false; weapons=@('ClawLarge1d6') }
+        ground=(Row $false $true); high=(Row $true $true); absent=(Row $false $false) }
+    $source = [pscustomobject]@{ grants=@([pscustomobject]@{ tag='observe27'; failed=$false }); allowUnsourcedFlight=$false; probeFailure=$null
+        takeoffs=@([pscustomobject]@{ recipientId='A'; bound=$true; activeOwnedByFlyer=$true; activeIsBoundInstance=$true }); faultSamples=@(); losses=@()
+        airborneSamples=[pscustomobject]@{ bound=10; lost=0; foreign=0; substituted=0; unbound=0 } }
+    $valid = @(Get-ObserveProblems $record $source)
+    Assert-That ($valid.Count -eq 0) "synthetic observation control failed $valid"
+    Assert-That (@(Get-ObserveProblems $null $source).Count -gt 0) 'accepted a missing stage'
+    Assert-That (@(Get-ObserveProblems $record $null).Count -gt 0) 'accepted a missing source record'
+    foreach ($change in @({ $badSource.grants=@() }, { $badSource.grants[0].failed=$true }, { $badSource.grants[0].tag='other' }, { $badSource.allowUnsourcedFlight=$true },
+        { $badSource.takeoffs[0].bound=$false }, { $badSource.takeoffs[0].recipientId='B' }, { $badSource.takeoffs=@() }, { $badSource.losses=@('lost') },
+        { $badSource.airborneSamples.foreign=1 }, { $badSource.airborneSamples.bound=0 }, { $badSource.faultSamples=$null })) {
+        $badSource = $source | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-ObserveProblems $record $badSource).Count -gt 0) "accepted source $change"
+    }
+    foreach ($change in @({ $bad.flyerId=$null }, { $bad.allyId='A' }, { $bad.creature.brain=$false }, { $bad.creature.heldByFlight=$true }, { $bad.creature.weapons=@() },
+        { $bad.creatureHeldByFlight=$true }, { $bad.high=@($bad.high[0]) }, { $bad.high[1].snapshot.enemyId='X' }, { $bad.ground[1].snapshot.aId='B' },
+        { $bad.absent[1].snapshot.enemyBrain=$false }, { $bad.absent[1].snapshot.flightActive=$true }, { $bad.ground[1].snapshot.flightActive=$false },
+        { $bad.high[1].snapshot.aCarrier=0.0 }, { $bad.high[1].flyerHeight=$null }, { $bad.high[1].snapshot.aAirborne=$false }, { $bad.ground[1].snapshot.aCarrier=5.0 },
+        { $bad.ground[1].flyerHeight=5.0 }, { $bad.absent[1].snapshot.bCarrier=2.0 }, { $bad.high[1].allyHeight=3.0 }, { $bad.high[1].snapshot.bAirborne=$true },
+        { $bad.ground[1].snapshot.aCarrier=$null }, { $bad.ground[1].endFeet=@() }, { $bad.high[1].commands=$null }, { $bad.absent[1].snapshot.enemyFeet=@(0.0) },
+        { $bad.high=@($bad.high) + @($bad.high[1]) }, { $bad.ground[1].endFeet=@(0.0, 0.0, 2.0) }, { $bad.high[1].moved=3.0 },
+        { $bad.ground[1].PSObject.Properties.Remove('allyHeight') }, { $bad.absent[1].PSObject.Properties.Remove('flyerHeight') })) {
+        $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-ObserveProblems $bad $source).Count -gt 0) "accepted $change"
+    }
+}
+
 Test-Case 'Sprint 25 Overland Flight stage requires the measured cast, the carrying effect, speeds, option learning and the dispel' {
     param($lab)
     foreach ($provider in $false, $true) {

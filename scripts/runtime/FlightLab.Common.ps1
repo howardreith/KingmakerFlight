@@ -3725,6 +3725,56 @@ function Get-FlyCrossingProblems($Result) {
 # Sprint 26 (H3, Codex R1-F5): each Glitterdust cast after the S15 prerequisites: both subjects in order, the selection applied
 # and dusted, blindness by each recipient's own failed save, and the spread recomputed from the recorded bodies and centre for every
 # judged body (airborne, or grounded under a centre more than 1.5 m above its feet); the overhead flyer excluded.
+# Codex S27 R3 (R1-F6): the launcher's own reading of the observe27 stage, independent of the harness checks: the creature (its own AI,
+# the Airborne trait, not held by Flight, a weapon) and, in each phase, its own enemy-turn row whose snapshot names it, the flyer and the
+# ally, its AI on, Flight active or disabled as the phase requires, and the measured heights (Flight's ownership and the native carrier).
+# It records what the AI did (commands, travel, end position) without prescribing it.
+function Get-ObserveProblems($Record, $Source) {
+    try {
+        if ($null -eq $Record) { throw 'missing observe27 stage' }
+        # Codex S27 R4 (R1-F6): the source watch's own record: one successful Wings grant tagged observe27 to the flyer, the override off,
+        # every takeoff bound to the flyer's own active source, no fault or loss, airborne samples only bound.
+        $grants = Get-SpellArray $Source 'grants'; $takeoffs = Get-SpellArray $Source 'takeoffs'
+        $faults = Get-SpellArray $Source 'faultSamples'; $losses = Get-SpellArray $Source 'losses'; $air = Get-RawProperty $Source 'airborneSamples'
+        if ($null -eq $grants -or $grants.Count -ne 1 -or [string] $grants[0].tag -cne 'observe27' -or $grants[0].failed -ne $false) { throw 'flight source: not one successful Wings grant' }
+        if ((Get-RawProperty $Source 'allowUnsourcedFlight') -ne $false -or $null -ne (Get-RawProperty $Source 'probeFailure')) { throw 'flight source: override on or probe failed' }
+        if ($null -eq $takeoffs -or $takeoffs.Count -lt 1 -or @($takeoffs | Where-Object { $_.bound -ne $true -or $_.activeOwnedByFlyer -ne $true -or $_.activeIsBoundInstance -ne $true }).Count -gt 0) { throw 'flight source: a takeoff not bound to the flyer''s own source' }
+        if ($null -eq $faults -or $faults.Count -ne 0 -or $null -eq $losses -or $losses.Count -ne 0 -or -not ((Get-RawProperty $air 'bound') -gt 0) -or
+            @('lost', 'foreign', 'substituted', 'unbound' | Where-Object { (Get-RawProperty $air $_) -ne 0 }).Count -gt 0) { throw 'flight source: a fault, a loss or an unbound airborne sample' }
+        $id = [string] (Get-RawProperty $Record 'creatureId'); $flyer = [string] (Get-RawProperty $Record 'flyerId'); $ally = [string] (Get-RawProperty $Record 'allyId')
+        if ([string]::IsNullOrEmpty($id) -or [string]::IsNullOrEmpty($flyer) -or [string]::IsNullOrEmpty($ally) -or $flyer -ceq $ally) { throw 'participant identities missing' }
+        $facts = Get-RawProperty $Record 'creature'
+        $weapons = Get-SpellArray $facts 'weapons'
+        if ((Get-RawProperty $facts 'brain') -ne $true -or (Get-RawProperty $facts 'airborneTrait') -ne $true -or (Get-RawProperty $facts 'heldByFlight') -ne $false -or $null -eq $weapons -or $weapons.Count -lt 1) { throw 'creature setup not as required' }
+        if ((Get-RawProperty $Record 'creatureHeldByFlight') -ne $false) { throw 'the creature became held by Flight' }
+        foreach ($phase in @(@{ n='ground'; high=$false; active=$true }, @{ n='high'; high=$true; active=$true }, @{ n='absent'; high=$false; active=$false })) {
+            $rows = @(Get-SpellItems $Record $phase.n | Where-Object { $null -ne (Get-RawProperty $_ 'snapshot') -and [string] (Get-RawProperty (Get-RawProperty $_ 'snapshot') 'enemyId') -ceq $id })
+            if ($rows.Count -ne 1) { throw "phase $($phase.n): not exactly one turn of the creature" }
+            $row = $rows[0]; $s = Get-RawProperty $row 'snapshot'
+            if ([string] (Get-RawProperty $s 'aId') -cne $flyer -or [string] (Get-RawProperty $s 'bId') -cne $ally) { throw "phase $($phase.n): wrong participants" }
+            if (@($takeoffs | Where-Object { [string] $_.recipientId -cne $flyer }).Count -gt 0) { throw 'flight source: a takeoff by another unit' }
+            # An omitted field is not a recorded null (Codex S27 R4).
+            foreach ($k in @('flyerHeight', 'allyHeight')) { if ($null -eq $row.PSObject.Properties[$k]) { throw "phase $($phase.n): $k not recorded" } }
+            if ((Get-RawProperty $s 'enemyBrain') -ne $true) { throw "phase $($phase.n): the creature's AI was not on" }
+            if ((Get-RawProperty $s 'flightActive') -ne $phase.active) { throw "phase $($phase.n): Flight active is not as the phase requires" }
+            $bCarrier = Get-RawProperty $s 'bCarrier'
+            if ((Get-RawProperty $s 'bAirborne') -ne $false -or $null -ne (Get-RawProperty $row 'allyHeight') -or $null -eq $bCarrier -or [math]::Abs([double] $bCarrier) -gt 0.001) { throw "phase $($phase.n): the ally was not on the ground" }
+            $aCarrier = Get-RawProperty $s 'aCarrier'; $owned = Get-RawProperty $row 'flyerHeight'
+            if ($null -eq $aCarrier) { throw "phase $($phase.n): no carrier height for the flyer" }
+            if ($phase.high) {
+                if ((Get-RawProperty $s 'aAirborne') -ne $true -or $null -eq $owned -or [math]::Abs([double] $owned - 5.0) -gt 0.05 -or [math]::Abs([double] $aCarrier - 5.0) -gt 0.05) { throw 'phase high: the flyer was not at 5 m' }
+            } elseif ((Get-RawProperty $s 'aAirborne') -ne $false -or $null -ne $owned -or [math]::Abs([double] $aCarrier) -gt 0.001) { throw "phase $($phase.n): the flyer was not on the ground" }
+            foreach ($k in @('enemyFeet', 'aFeet', 'bFeet')) { $v = Get-SpellArray $s $k; if ($null -eq $v -or $v.Count -ne 3) { throw "phase $($phase.n): no $k" } }
+            $end = Get-SpellArray $row 'endFeet'; $commands = Get-SpellArray $row 'commands'
+            if ($null -eq $end -or $end.Count -ne 3 -or $null -eq $commands -or $null -eq (Get-RawProperty $row 'moved') -or $null -eq (Get-RawProperty $row 'endedByItself')) { throw "phase $($phase.n): the turn's outcome is not recorded" }
+            $from = Get-SpellArray $s 'enemyFeet'
+            $walked = [math]::Sqrt([math]::Pow([double] $end[0] - [double] $from[0], 2) + [math]::Pow([double] $end[2] - [double] $from[2], 2))
+            if ([math]::Abs($walked - [double] (Get-RawProperty $row 'moved')) -gt 0.05) { throw "phase $($phase.n): the recorded travel disagrees with the positions" }
+        }
+        return @()
+    } catch { return @("observe27: $($_.Exception.Message)") }
+}
+
 function Get-SpreadProblems($Record) {
     try {
         if ($null -eq $Record) { throw 'missing dust stage' }
@@ -6665,6 +6715,13 @@ $script:RequiredChecks = @{
         'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
         'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
     }
+    # Sprint 27 (I2): observation only, a census lead on its own AI.
+    's27-observe-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'observe setup:' = 1; 'observe ground:' = 1; 'observe high:' = 1; 'observe absent:' = 1
+    }
     # Sprint 26 (H3): Glitterdust's spread shared by its preview and its delivery.
     's26-dust-open' = [ordered]@{
         'flight source:' = 1
@@ -8159,7 +8216,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -like 's25-*' -or $Scenario -like 's26-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -like 's25-*' -or $Scenario -like 's26-*' -or $Scenario -like 's27-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
@@ -8171,6 +8228,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-DirectMovementProblems 's15-dust-open' (Get-StageRecord $Result 'dust') | ForEach-Object { "S15 prerequisites: $_" })
                 $problems += @(Get-SpreadProblems (Get-StageRecord $Result 'dust'))
             }
+            if ($Scenario -ceq 's27-observe-open') { $problems += @(Get-ObserveProblems (Get-StageRecord $Result 'observe27') (Get-OptionalValue $Result @('flightSource'))) }
             if ($Scenario -ceq 's25-overland-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
                 $problems += @(Get-OverlandProblems (Get-StageRecord $Result 'overland25') $provider)
