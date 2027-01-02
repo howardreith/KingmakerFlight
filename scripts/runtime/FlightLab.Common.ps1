@@ -3722,6 +3722,71 @@ function Get-FlyCrossingProblems($Result) {
 }
 
 # Sprint 25 (Codex R1-F5): the measured Overland Flight stage, independent of the scenario's check labels.
+# Sprint 26 (H3, Codex R1-F5): each Glitterdust cast after the S15 prerequisites: both subjects in order, the selection applied
+# and dusted, blindness by each recipient's own failed save, and the spread recomputed from the recorded bodies and centre for every
+# judged body (airborne, or grounded under a centre more than 1.5 m above its feet); the overhead flyer excluded.
+function Get-SpreadProblems($Record) {
+    try {
+        if ($null -eq $Record) { throw 'missing dust stage' }
+        $takes = Get-SpellArray $Record 'samples'
+        if ($null -eq $takes -or $takes.Count -ne 5) { throw 'not five casts' }
+        $names = @('floor','low','high','overhead','raised')
+        for ($k = 0; $k -lt 5; $k++) {
+            $take = $takes[$k]
+            if ($take.case -cne $names[$k] -or $take.result -cne 'Success' -or $take.shapeAgrees -ne $true) { throw "cast $($names[$k]) disagrees" }
+            $c = Get-SpellArray $take 'resolved'
+            # Get-SpellArray already returns one array (never wrap it in @(): Codex S25 R2-F1).
+            if ($null -eq $c -or $c.Count -ne 3) { throw "no resolved centre in $($names[$k])" }
+            $attempted = Get-SpellArray $take 'attempted'
+            $applied = Get-SpellArray $take 'applied'
+            $saves = Get-SpellArray $take 'saves'
+            $units = Get-SpellArray $take 'units'
+            if ($null -eq $units -or $units.Count -ne 2 -or $units[0].id -cne $Record.subject -or $units[1].id -cne $Record.control) { throw "wrong subjects in $($names[$k])" }
+            foreach ($u in $units) {
+                $f = Get-SpellArray $u 'feet'; $e = Get-SpellArray $u 'eye'
+                $dx = [double]$f[0] - [double]$c[0]; $dz = [double]$f[2] - [double]$c[2]
+                $across = [math]::Max(0.0, [math]::Sqrt($dx * $dx + $dz * $dz) - [double]$u.corpulence)
+                $nearest = [math]::Min([math]::Max([double]$c[1], [math]::Min([double]$f[1], [double]$e[1])), [math]::Max([double]$f[1], [double]$e[1]))
+                $up = $nearest - [double]$c[1]
+                $shape = ($across * $across + $up * $up) -le (3.048 * 3.048 + 1e-6)
+                $inCast = $attempted -contains $u.id
+                $judged = ($u.airborne -eq $true) -or (([double]$c[1] - [double]$f[1]) -gt .25)
+                if ($u.preview -ne $inCast) { throw "the preview disagrees with the cast in $($names[$k])" }
+                if ($judged -and $inCast -ne $shape) { throw "a judged body outside the shape in $($names[$k])" }
+                if (($applied -contains $u.id) -ne $inCast) { throw "the application disagrees with the selection in $($names[$k])" }
+                $effects = Get-SpellArray $u 'effects'
+                if (($effects -contains 'GlitterdustBuff') -ne $inCast) { throw "the dust disagrees with the selection in $($names[$k])" }
+                $save = @($saves | Where-Object { $_.who -ceq $u.id })
+                if ($inCast) {
+                    if ($save.Count -ne 1 -or ($effects -contains 'GlitterdustBlindnessBuff') -ne ($save[0].passed -eq $false)) { throw "blindness without its own failed save in $($names[$k])" }
+                } elseif ($save.Count -ne 0 -or $effects.Count -ne 0 -or $u.afterBlind -eq $true) {
+                    # Codex S26 R2 (R1-F5): an excluded body carries no save, effect or blindness.
+                    throw "an excluded body was affected in $($names[$k])"
+                }
+                # The buff events agree with the recipients and their saves.
+                $events = @($take.buffs | Where-Object { $_.who -ceq $u.id })
+                if (@($events | Where-Object { $_.name -ceq 'GlitterdustBuff' }).Count -ne [int]$inCast -or
+                    @($events | Where-Object { $_.name -ceq 'GlitterdustBlindnessBuff' }).Count -ne [int]($inCast -and $save.Count -eq 1 -and $save[0].passed -eq $false) -or
+                    @($events | Where-Object { $_.name -cne 'GlitterdustBuff' -and $_.name -cne 'GlitterdustBlindnessBuff' }).Count -ne 0) { throw "buff events disagree in $($names[$k])" }
+            }
+            # Codex S26 R2 (R1-F5): each case's centre and height bound: beside A on the floor, under A on the floor, or at A's feet.
+            $aF = Get-SpellArray $units[0] 'feet'; $bF = Get-SpellArray $units[1] 'feet'
+            $across = [math]::Sqrt([math]::Pow([double]$aF[0] - [double]$c[0], 2) + [math]::Pow([double]$aF[2] - [double]$c[2], 2))
+            $aUp = [double]$aF[1] - [double]$bF[1]
+            if ([math]::Abs($aUp - @(0, 2, 2.5, 3.5, 3.5)[$k]) -gt .06) { throw "wrong flyer height in $($names[$k])" }
+            if ($k -le 2 -and ([math]::Abs($across - 2) -gt .05 -or [math]::Abs([double]$c[1] - [double]$bF[1]) -gt .1)) { throw "the centre is not 2 m beside the flyer on the floor in $($names[$k])" }
+            if ($k -eq 3 -and ($across -gt .05 -or [math]::Abs([double]$c[1] - [double]$bF[1]) -gt .1)) { throw 'the overhead centre is not under the flyer on the floor' }
+            if ($k -eq 4 -and ($across -gt .05 -or [math]::Abs([double]$c[1] - [double]$aF[1]) -gt .01)) { throw "the raised centre is not at the flyer's feet" }
+            if ($names[$k] -ceq 'overhead') {
+                $flyer = @($units | Where-Object { $_.airborne -eq $true })
+                if ($flyer.Count -ne 1 -or $attempted -contains $flyer[0].id -or $flyer[0].preview -ne $false) { throw 'the overhead flyer was not excluded' }
+            }
+        }
+    }
+    catch { return @("Sprint 26 spread: $($_.Exception.Message)") }
+    return @()
+}
+
 function Get-OverlandProblems($Record, [bool] $Provider) {
     function Num($Row, [string] $Key) {
         $v = Get-RawProperty $Row $Key
@@ -6600,6 +6665,13 @@ $script:RequiredChecks = @{
         'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
         'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
     }
+    # Sprint 26 (H3): Glitterdust's spread shared by its preview and its delivery.
+    's26-dust-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'dust setup:' = 1; 'dust cast:' = 5; 'dust end:' = 5; 'dust shape:' = 5
+    }
     's15-dust-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -8087,13 +8159,18 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -like 's25-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -like 's25-*' -or $Scenario -like 's26-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
+            if ($Scenario -ceq 's26-dust-open') {
+                # Codex S26 R1-F5: the S15 prerequisites (subjects, heights, origins, selector observations, the grounded hit), then the spread.
+                $problems += @(Get-DirectMovementProblems 's15-dust-open' (Get-StageRecord $Result 'dust') | ForEach-Object { "S15 prerequisites: $_" })
+                $problems += @(Get-SpreadProblems (Get-StageRecord $Result 'dust'))
+            }
             if ($Scenario -ceq 's25-overland-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
                 $problems += @(Get-OverlandProblems (Get-StageRecord $Result 'overland25') $provider)

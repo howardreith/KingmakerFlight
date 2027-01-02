@@ -3362,6 +3362,43 @@ Test-Case 'Sprint 15 distinguishes Glitterdust inclusion from a successful save 
     }
 }
 
+Test-Case 'Sprint 26 Glitterdust spread requires the selection applied, dust and blindness by save, and the shape for judged bodies' {
+    param($lab)
+    # The s26-1 geometry: A the flyer at 0, 2, 2.5, 3.5 and 3.5 m; B grounded; centres beside A, under A, and at A's feet (raised).
+    function Body($id, $x, $y, $airborne, $preview, $effects) {
+        [pscustomobject]@{ id=$id; feet=@($x, $y, 0.0); eye=@($x, ($y + 1.0), 0.0); corpulence=0.5; airborne=$airborne; preview=$preview; effects=$effects; afterBlind=($effects -contains 'GlitterdustBlindnessBuff') }
+    }
+    function Take($case, $centre, $a, $b, $attempted, $saves) {
+        $buffs = @()
+        foreach ($u in @($a, $b)) { foreach ($n in $u.effects) { $buffs += [pscustomobject]@{ who=$u.id; name=$n; applied=$true } } }
+        [pscustomobject]@{ case=$case; result='Success'; shapeAgrees=$true; resolved=$centre; attempted=$attempted; applied=$attempted; saves=$saves; buffs=$buffs; units=@($a, $b) }
+    }
+    $dust = @('GlitterdustBuff'); $blind = @('GlitterdustBuff','GlitterdustBlindnessBuff')
+    $pass = { param($who) [pscustomobject]@{ who=$who; passed=$true } }
+    $record = [pscustomobject]@{ subject='A'; control='B'; samples=@(
+        (Take 'floor' @(0.0, 0.0, 0.0) (Body 'A' 2.0 0.0 $false $true $dust) (Body 'B' -0.5 0.0 $false $true $dust) @('A','B') @((& $pass 'A'), (& $pass 'B'))),
+        (Take 'low' @(0.0, 0.0, 0.0) (Body 'A' 2.0 2.0 $true $true $dust) (Body 'B' -0.5 0.0 $false $true $blind) @('A','B') @((& $pass 'A'), [pscustomobject]@{ who='B'; passed=$false })),
+        (Take 'high' @(0.0, 0.0, 0.0) (Body 'A' 2.0 2.5 $true $true $dust) (Body 'B' -0.5 0.0 $false $true $dust) @('A','B') @((& $pass 'A'), (& $pass 'B'))),
+        (Take 'overhead' @(0.0, 0.0, 0.0) (Body 'A' 0.0 3.5 $true $false @()) (Body 'B' 1.5 0.0 $false $true $dust) @('B') @((& $pass 'B'))),
+        (Take 'raised' @(0.0, 3.5, 0.0) (Body 'A' 0.0 3.5 $true $true $dust) (Body 'B' 1.5 0.0 $false $true $dust) @('A','B') @((& $pass 'A'), (& $pass 'B')))) }
+    $valid = @(Get-SpreadProblems $record)
+    Assert-That ($valid.Count -eq 0) "synthetic spread control failed $valid"
+    Assert-That (@(Get-SpreadProblems $null).Count -gt 0) 'accepted a missing stage'
+    foreach ($change in @({ $bad.samples[3].attempted=@('A','B'); $bad.samples[3].applied=@('A','B'); $bad.samples[3].units[0].preview=$true; $bad.samples[3].units[0].effects=@('GlitterdustBuff') },
+        { $bad.samples[3].units[0].preview=$true }, { $bad.samples[0].applied=@('A') }, { $bad.samples[0].units[0].effects=@() },
+        { $bad.samples[1].units[1].effects=@('GlitterdustBuff') }, { $bad.samples[0].units[1].effects=@('GlitterdustBuff','GlitterdustBlindnessBuff') },
+        { $bad.samples[2].units=@($bad.samples[2].units[1], $bad.samples[2].units[0]) }, { $bad.samples[2].units=@() }, { $bad.samples[0].shapeAgrees=$false },
+        { $bad.samples[4].units[1].feet=@(1.5, -1.0, 0.0); $bad.samples[4].units[1].eye=@(1.5, -0.6, 0.0) }, { $bad.samples=@($bad.samples[0..3]) },
+        { $bad.samples[4].resolved=@(0.0, 0.0, 0.0) }, { $bad.samples[0].resolved=@(1.0, 0.0, 0.0) }, { $bad.samples[2].units[0].feet=@(2.0, 2.0, 0.0); $bad.samples[2].units[0].eye=@(2.0, 3.0, 0.0) },
+        { $bad.samples[3].saves=@((& $pass 'B'), (& $pass 'A')) }, { $bad.samples[3].units[0].afterBlind=$true },
+        { $bad.samples[3].buffs=@($bad.samples[3].buffs) + @([pscustomobject]@{ who='A'; name='GlitterdustBuff'; applied=$true }) },
+        { $bad.samples[0].buffs=@($bad.samples[0].buffs) + @([pscustomobject]@{ who='A'; name='GlitterdustBlindnessBuff'; applied=$true }) })) {
+        $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-SpreadProblems $bad).Count -gt 0) "accepted $change"
+    }
+}
+
 Test-Case 'Sprint 25 Overland Flight stage requires the measured cast, the carrying effect, speeds, option learning and the dispel' {
     param($lab)
     foreach ($provider in $false, $true) {

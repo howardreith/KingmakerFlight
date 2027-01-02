@@ -605,6 +605,10 @@ namespace KingmakerFlight.Native
 
         /// <summary>Area-membership answers the guard turned from inside to outside for an airborne unit.</summary>
         public static int GroundHazardExclusions => GroundHazardGuard.Exclusions;
+        /// <summary>Sprint 26 (H3): the Glitterdust spread guard's state and its exclusions (cast and aiming highlight).</summary>
+        public static bool SpreadGuardReady => SpreadGuard.Ready;
+        public static string SpreadGuardStatus => SpreadGuard.Status;
+        public static int[] SpreadExclusions => new[] { SpreadGuard.Exclusions, SpreadGuard.PreviewExclusions };
 
         /// <summary>The ground-hazard area blueprints the guard names.</summary>
         public static string[] GroundHazardGuids => System.Linq.Enumerable.ToArray(GroundHazards.Guids);
