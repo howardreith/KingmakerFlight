@@ -373,8 +373,14 @@ namespace KingmakerFlight.Native
                 SecondsLeft = active ? effect.TimeLeft.TotalSeconds : 0,
                 LoadRefusal = FlySpellRules.LoadRefusal(FlyLoad.Overloaded(unit)),
                 Descending = FlyDescent.Descending(unit),
+                SpellName = SpellNameOf(FlySpell.SourceOf(effect)),
             };
         }
+
+        // Sprint 25: the hint names the spell the command flies on.
+        private static string SpellNameOf(SpellSource source) =>
+            source == null ? "Fly" : SpellSources.IsOverland(source) ? "Overland Flight"
+            : source == SpellSources.FlightMass || source == SpellSources.CallOfTheWildMass ? "Mass Fly" : "Fly";
 
         /// <summary>The quote of the order a click would give now (a takeoff on this effect, or the landing).</summary>
         private static FlightQuote QuoteFor(FlyCommandSlot slot, FlyClickState state) =>

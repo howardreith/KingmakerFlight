@@ -1,0 +1,88 @@
+{
+ "run": "20261230T084909Z-s13-spell-inventory",
+ "scenario": "s13-spell-inventory",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "2d337de3ab01aed8bfb58569ce4adb4661ea35ce",
+ "dirty": false,
+ "dll_sha256": "b9413a51f5b7a42b62e8311eaf67c5d15ab48867c52389aa58eb9b70e7c90600",
+ "harness_sha256": "2c2b50492567e4cc4298059d628543023e3f7bc469a17fb23b7547e51d14461b",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly inventory: registration not requested, Flight's own Fly off and its GUIDs unheld",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly inventory: the Wings identity set complete and the detector controlled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly inventory: the whole library read",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly inventory: the spells that grant flight by their effect, and where they are listed",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly inventory: spellbooks on the Sorcerer/Wizard list",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly inventory: the debug jumps recorded and excluded",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly inventory: the product's verdict on an existing Fly",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly inventory: Flight's spell hooks and text, and none of its spell hooks after the unload",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

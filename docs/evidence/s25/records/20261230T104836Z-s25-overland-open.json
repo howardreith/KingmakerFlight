@@ -1,0 +1,494 @@
+{
+ "run": "20261230T104836Z-s25-overland-open",
+ "scenario": "s25-overland-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "b075293c133ab09d6fd7f39ea5806584dddefd3d",
+ "dirty": false,
+ "dll_sha256": "379a99da5c0597254f74c2684701ca3135309badd3d0f54c3b9c999e4938e683",
+ "harness_sha256": "a939bdcd7965a449ea45cb7ac5b92deeeaa2db03863ae033a4575298080bca9a",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland graph: the stack's one Overland Flight is a personal spell on the caster alone, no lab request",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland off: with the option off Flight offers no Overland Flight of its own and admits no spell flight",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland on: the player's option offers the stack's one Overland Flight on the fifth-level row and admits its flight",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland learn: a Wizard 9 learned the fifth-level spell through the level-up selection",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland ally: an ally cannot be chosen and the caster can",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland cast: one slot, nine hours on the caster alone, recognized with its own Fly command",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland fly: the caster takes off on its own command at Overland Flight's 40 feet per move (4.064 m/s)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland land: the caster lands on its own command and the spell goes on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland sorcerer: with the option off a Sorcerer 10 is offered Flight's spell only where it is the provider's; after re-enabling, a Sorcerer 11 knows it at level 5",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland armour: in medium armour the caster flies at Overland Flight's 30 feet per move (3.048 m/s)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland dispel: a dispel at 3 m lands the caster by the protected descent, uninjured, the effect gone",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "overland expiry: the Sorcerer's own cast (ten hours at level 11), run out at 3 m, lands it by the protected descent, uninjured, the effect gone",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "native level-up, injected UnitUseAbility on the caster, the caster's Fly bar clicks",
+  "provider": false,
+  "request": null,
+  "status": "standalone graph verified",
+  "ability": "b1bb9cc01fdd442fb70d7c6c7b7d9cbf",
+  "range": "Personal",
+  "self": true,
+  "friends": false,
+  "point": false,
+  "guid": "b1bb9cc01fdd442fb70d7c6c7b7d9cbf",
+  "optionOff": {
+   "refusal": null,
+   "option": false,
+   "admitted": false,
+   "counts": {
+    "own": 0,
+    "provider": 0
+   },
+   "status": "definitions only"
+  },
+  "optionOn": {
+   "refusal": null,
+   "option": true,
+   "admitted": true,
+   "counts": {
+    "own": 1,
+    "provider": 0
+   },
+   "status": "standalone graph verified"
+  },
+  "recruit-overland": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "armourRemoved": null,
+  "offHandRemoved": null,
+  "flyModifier": "unavailable (maneuverability profile)",
+  "flyModifierTotal": null,
+  "wizard": [
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9,
+    "flyChoices": [
+     "5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "thirdLevelRow": true,
+    "listLevel": 5,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "overlandChoices": [
+     "b1bb9cc01fdd442fb70d7c6c7b7d9cbf"
+    ],
+    "level3Choices": 21,
+    "level5Choices": 29,
+    "fifthLevelRow": false,
+    "selected": true
+   }
+  ],
+  "level": 9,
+  "prepared": true,
+  "before": 1,
+  "allyTargetable": false,
+  "selfTargetable": true,
+  "result": "Success",
+  "after": 0,
+  "seconds": 32399.055999999997,
+  "caster": true,
+  "casterLevel": 9,
+  "onAlly": false,
+  "effectInstance": 1,
+  "groundedAfterCast": true,
+  "recognized": true,
+  "bar": "0|Fly|Click to take off to 0.5 m on the Overland Flight spell. Free out of combat. Overland Flight: 539:59 left.|False",
+  "takeoff": "Baron|TakeOff|taking off...",
+  "height": 0.5,
+  "speed": 4.064,
+  "nativeSpeed": 4.064,
+  "elevation": 0.5000001,
+  "carrier": 0.50000006,
+  "boundInstance": 1,
+  "barFlying": "0|Fly|Click to land from 0.5 m (the spell goes on). Free out of combat. Overland Flight: 539:57 left.|True",
+  "land": "Baron|Land|landing...",
+  "effectAfterLanding": true,
+  "instanceAfterLanding": 1,
+  "elevationAfterLanding": 0.0,
+  "recruit-overland-sorcerer": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "sorcererOptionOff": null,
+  "knownWithOptionOff": false,
+  "sorcererOptionOn": null,
+  "sorcerer": [
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10,
+    "flyChoices": [],
+    "thirdLevelRow": false,
+    "listLevel": -1,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "level3Choices": 0,
+    "level5Choices": 28,
+    "fifthLevelRow": true,
+    "selected": false
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11,
+    "flyChoices": [
+     "5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "thirdLevelRow": true,
+    "listLevel": 5,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "overlandChoices": [
+     "b1bb9cc01fdd442fb70d7c6c7b7d9cbf"
+    ],
+    "level3Choices": 21,
+    "level5Choices": 29,
+    "fifthLevelRow": true,
+    "selected": true
+   }
+  ],
+  "sorcererLevel": 11,
+  "knownAfterReenable": true,
+  "armoured": {
+   "mediumArmour": {
+    "armour": "BreastplateStandard",
+    "feet": null,
+    "speed": 3.048
+   },
+   "takeoff": "Baron|TakeOff|taking off...",
+   "speed": 3.048,
+   "nativeSpeed": 3.048
+  },
+  "dispel": {
+   "climb": null,
+   "heightBefore": 3.0,
+   "attempts": [
+    {
+     "forcedDie": 1,
+     "boundBefore": "KingmakerFlightOverlandFlightBuff#1",
+     "effectBefore": null,
+     "heightBefore": 3.0,
+     "cast": {
+      "ability": "DispelMagicTarget",
+      "caster": "Flight Tester",
+      "guid": "143775c49ae6b7446b805d3b2e702298",
+      "result": "cast",
+      "spellLevel": 0
+     },
+     "rules": [
+      {
+       "frame": 1293,
+       "initiator": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+       "target": "ea65dca9-becd-484c-9d64-1436e54a5337",
+       "instance": 1,
+       "buff": "KingmakerFlightOverlandFlightBuff#682802432",
+       "check": "CasterLevel",
+       "resolved": true,
+       "resolvedFrame": 1293,
+       "success": false,
+       "roll": 1,
+       "dc": 20,
+       "casterLevel": 1
+      }
+     ],
+     "boundRule": {
+      "frame": 1293,
+      "initiator": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "target": "ea65dca9-becd-484c-9d64-1436e54a5337",
+      "instance": 1,
+      "buff": "KingmakerFlightOverlandFlightBuff#682802432",
+      "check": "CasterLevel",
+      "resolved": true,
+      "resolvedFrame": 1293,
+      "success": false,
+      "roll": 1,
+      "dc": 20,
+      "casterLevel": 1
+     },
+     "success": false,
+     "descendingAfter": false,
+     "reportAfter": null,
+     "boundAfter": "KingmakerFlightOverlandFlightBuff#1",
+     "heightAfter": 3.0,
+     "heldAfterFailure": true
+    },
+    {
+     "forcedDie": 20,
+     "boundBefore": "KingmakerFlightOverlandFlightBuff#1",
+     "effectBefore": null,
+     "heightBefore": 3.0,
+     "cast": {
+      "ability": "DispelMagicTarget",
+      "caster": "Flight Tester",
+      "guid": "143775c49ae6b7446b805d3b2e702298",
+      "result": "cast",
+      "spellLevel": 0
+     },
+     "rules": [
+      {
+       "frame": 1303,
+       "initiator": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+       "target": "ea65dca9-becd-484c-9d64-1436e54a5337",
+       "instance": 1,
+       "buff": "KingmakerFlightOverlandFlightBuff#682802432",
+       "check": "CasterLevel",
+       "resolved": true,
+       "resolvedFrame": 1303,
+       "success": true,
+       "roll": 20,
+       "dc": 20,
+       "casterLevel": 1
+      }
+     ],
+     "boundRule": {
+      "frame": 1303,
+      "initiator": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "target": "ea65dca9-becd-484c-9d64-1436e54a5337",
+      "instance": 1,
+      "buff": "KingmakerFlightOverlandFlightBuff#682802432",
+      "check": "CasterLevel",
+      "resolved": true,
+      "resolvedFrame": 1303,
+      "success": true,
+      "roll": 20,
+      "dc": 20,
+      "casterLevel": 1
+     },
+     "success": true,
+     "descendingAfter": true,
+     "reportAfter": "Baron|Dispelled|from 3.00|descending"
+    }
+   ],
+   "diceInstalled": true,
+   "forced": 4,
+   "landed": true,
+   "effectAfter": false,
+   "hpChange": 0,
+   "report": "Baron|Dispelled|from 3.00|landed|game seconds 0.994|clock 0.994|frames 25|expected 0.984"
+  },
+  "expiry": {
+   "usesBefore": 5,
+   "result": "Success",
+   "usesAfter": 4,
+   "seconds": 39599.085999999996,
+   "casterLevel": 11,
+   "takeoff": "Baron|TakeOff|taking off...",
+   "climb": null,
+   "heightBefore": 3.0,
+   "shortened": true,
+   "landed": true,
+   "effectAfter": false,
+   "hpChange": 0,
+   "report": "Baron|Expired|from 3.00|landed|game seconds 0.997|clock 0.998|frames 25|expected 0.984"
+  }
+ }
+}

@@ -1,0 +1,935 @@
+{
+ "runId": "20261230T084909Z-s13-spell-inventory",
+ "scenario": "s13-spell-inventory",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [],
+  "loadedMods": [
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [],
+  "stackMatchesReceipt": true
+ },
+ "flySpellSuppress": "suppressed",
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {}
+  },
+  {
+   "name": "fly inventory: registration not requested, Flight's own Fly off and its GUIDs unheld",
+   "passed": true,
+   "data": {
+    "registration": "Off",
+    "status": "no other Fly; Flight's own Fly not registered (the lab's inventory reads the library without Flight's spell)",
+    "request": null,
+    "suppress": "suppressed"
+   }
+  },
+  {
+   "name": "fly inventory: the Wings identity set complete and the detector controlled",
+   "passed": true,
+   "data": {
+    "declared": 14,
+    "resolved": 14,
+    "recognizedWithSet": 14,
+    "recognizedByEffectAloneWithEmptySet": 0,
+    "ordinaryBuffRejected": true,
+    "names": [
+     "BuffWingsAngel",
+     "BuffWingsDemon",
+     "BuffWingsDevil",
+     "BuffWingsDraconicBlack",
+     "BuffWingsDraconicBlue",
+     "BuffWingsDraconicBrass",
+     "BuffWingsDraconicBronze",
+     "BuffWingsDraconicCopper",
+     "BuffWingsDraconicGold",
+     "BuffWingsDraconicGreen",
+     "BuffWingsDraconicRed",
+     "BuffWingsDraconicSilver",
+     "BuffWingsDraconicWhite",
+     "BuffWingsMutagen"
+    ]
+   }
+  },
+  {
+   "name": "fly inventory: the whole library read",
+   "passed": true,
+   "data": {
+    "blueprints": 81301,
+    "unreadable": []
+   }
+  },
+  {
+   "name": "fly inventory: the spells that grant flight by their effect, and where they are listed",
+   "passed": true,
+   "data": {
+    "granting": [],
+    "listedCount": 0,
+    "onSorcererWizard3": [],
+    "errors": [],
+    "flyingToggles": 13
+   }
+  },
+  {
+   "name": "fly inventory: spellbooks on the Sorcerer/Wizard list",
+   "passed": true,
+   "data": {
+    "spellbooks": [
+     "EldritchScoundrelSpellbook",
+     "EmpyrealSpellbook",
+     "SageSpellbook",
+     "SorcererSpellbook",
+     "WizardSpellbook"
+    ]
+   }
+  },
+  {
+   "name": "fly inventory: the debug jumps recorded and excluded",
+   "passed": true,
+   "data": {
+    "jumps": [
+     {
+      "name": "FlyTest",
+      "present": true,
+      "listed": false,
+      "excluded": "a debug ability using the one-shot AbilityCustomFly jump; not a spell and not a flight source"
+     },
+     {
+      "name": "FlyTrampleTest",
+      "present": true,
+      "listed": false,
+      "excluded": "a debug ability using the one-shot AbilityCustomFly jump; not a spell and not a flight source"
+     }
+    ],
+    "named": [
+     "FlyTest|BlueprintAbility|cdcf060b81ff7344db1d93e0dfb6aa2f",
+     "FlyTrampleTest|BlueprintAbility|f0b622ab2d18ef7439feb8aa5680d6e5",
+     "WyvernInFlight|BlueprintBuff|ad06fa795a9e7124a88878446c675aaa",
+     "ChainsOfLight|BlueprintAbility|f8cea58227f59c64399044a82c9735c4",
+     "ChainsOfLightBuff|BlueprintBuff|22bd98f652e9ca14d9930392023d6463"
+    ]
+   }
+  },
+  {
+   "name": "fly inventory: the product's verdict on an existing Fly",
+   "passed": true,
+   "data": {
+    "existing": "Absent",
+    "facts": null
+   }
+  },
+  {
+   "name": "fly inventory: Flight's spell hooks and text, and none of its spell hooks after the unload",
+   "passed": true,
+   "data": {
+    "before": "",
+    "textPresent": false,
+    "productReports": "",
+    "unloadReturned": true,
+    "after": ""
+   }
+  }
+ ],
+ "creatureSurvey": {
+  "scanned": 2986,
+  "trait": "70cffb448c132fa409e49156d013b175",
+  "records": [
+   {
+    "unit": "BloodmoonWarWisp",
+    "guid": "77e097c3a1ba7ae4cb771e12eebdfc30",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "HoragnamonBossUnit",
+    "guid": "b99ff85753335824885876f8e5ea8e4c",
+    "type": null,
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR11_AirElementalElder",
+    "guid": "ddca501b2cc606741a513483d9c928dc",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "70c9e5dc39dc3934097767d927ac1c04"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR1_AirElementalSmall",
+    "guid": "af7b264a209291740bdf105c1f5942a6",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "b40515d1e14b3734c94640860e4103e4"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR3_AirElementalMedium",
+    "guid": "f739047597b7a2849b14def122e1ee0d",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "1e6e67c961c493243a2077a0dc9a73df"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR5_AirElementalLarge",
+    "guid": "f968ae3c61d18c64e940c7b3ce09cca7",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "48fc699da9aecb5418bb71d6e0bb0be0"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR7_AirElementalHuge",
+    "guid": "acfa5398635f1a746acd8035e9b98eab",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "48d2aec9f6820b543ba33052639c1a91"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR9_AirElementalGreater",
+    "guid": "cb8ff0a7ba777ba4291dabb6008767be",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "70c9e5dc39dc3934097767d927ac1c04"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SummonedAirElementalElder",
+    "guid": "33bb90ffd13c87b4c8e45d920313752a",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "70c9e5dc39dc3934097767d927ac1c04"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SummonedAirElementalElderInfested",
+    "guid": "96aa2542f4fd17d4f901f2379e723fd4",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SummonedAirElementalGreater",
+    "guid": "e770cfbb96b528c4db258d7d03fe6533",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "70c9e5dc39dc3934097767d927ac1c04"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SummonedAirElementalHuge",
+    "guid": "2e24256e459468743b91fbb9aa85e1ab",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "48d2aec9f6820b543ba33052639c1a91"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SummonedAirElementalLarge",
+    "guid": "3764b43791a00e1468257adbca43ce9b",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "48fc699da9aecb5418bb71d6e0bb0be0"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SummonedAirElementalMedium",
+    "guid": "676f8b7d0a170674cb6e504e0e30b4f0",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "1e6e67c961c493243a2077a0dc9a73df"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SummonedAirElementalSmall",
+    "guid": "04944455200bc224d955a8e9bbd64f3f",
+    "type": "ElementalAir",
+    "innate": true,
+    "abilities": [
+     "b40515d1e14b3734c94640860e4103e4"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "Ankou_ShadowDoubleSummon",
+    "guid": "704d11701a4a9ef4daee07e4593bf69c",
+    "type": "Ankou",
+    "innate": true,
+    "abilities": [
+     "b22fd434bdb60fb4ba1068206402c4cf",
+     "522d111d0427ea341be88488b39fe774"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR14_Ankou",
+    "guid": "58ed91a92b8d70248aa884d303954469",
+    "type": "Ankou",
+    "innate": true,
+    "abilities": [
+     "b22fd434bdb60fb4ba1068206402c4cf",
+     "522d111d0427ea341be88488b39fe774"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "Ankou_Prologue_Dumb",
+    "guid": "d736689dc1fe2ee4c847bc7c77acb4c4",
+    "type": "Ankou",
+    "innate": true,
+    "abilities": [
+     "b22fd434bdb60fb4ba1068206402c4cf",
+     "522d111d0427ea341be88488b39fe774"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "HATEOT_Ankou",
+    "guid": "b535bec3a3ee9d34eb617236238b24c4",
+    "type": "Ankou",
+    "innate": true,
+    "abilities": [
+     "b22fd434bdb60fb4ba1068206402c4cf",
+     "522d111d0427ea341be88488b39fe774"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnWeakenedAnkou",
+    "guid": "cb9a49293a502a64a923a10d0e078037",
+    "type": "Ankou",
+    "innate": true,
+    "abilities": [
+     "522d111d0427ea341be88488b39fe774"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR2_FaerieDragonStandard",
+    "guid": "4f2ed74aea457fb409ba56872dbc5552",
+    "type": "FaerieDragon",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "FaerieDragonStandard_Blue",
+    "guid": "97c6b5daa21020442876a08fef76dff0",
+    "type": "FaerieDragon",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "FaerieDragonStandard_DoubleColor",
+    "guid": "de49ac65aaf1c384d85dde757ef115b2",
+    "type": "FaerieDragon",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "FaerieDragonStandard_Red",
+    "guid": "41698c7305aec194db1324ae9f3ba1fb",
+    "type": "FaerieDragon",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "FaerieDragon_CapitalTavernBoomed",
+    "guid": "1c9efe839a919c6448f4e61b1c55eb78",
+    "type": "FaerieDragon",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "VordakaiRaven",
+    "guid": "ca0b5d2bc9e12c84c979e520c692c5ae",
+    "type": null,
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "VordakaiRaven_Tomb",
+    "guid": "4a74952228eea5746aadb89895724d34",
+    "type": null,
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "VordakaiRaven",
+    "guid": "1b71cf91fbaf6fa478ba787cb39d9277",
+    "type": null,
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "DunswardRaven",
+    "guid": "52e157c06903b1047b236977d5aab8c5",
+    "type": null,
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR3_RavenSwarm",
+    "guid": "f02fa7aadd12b6745803f87e0565d8a1",
+    "type": null,
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR13_AncientSoulEater",
+    "guid": "6a878d7e0440316468ff56bf65bc5ee5",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR7_SoulEaterStandart",
+    "guid": "2fa5425c75b55b5488bfc99d81538cca",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR9_SoulEater",
+    "guid": "99362e8088d078d4598c0382c4ad8697",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SoulEaterSummoned",
+    "guid": "1832be68f9814254dbbdab6df7fd5d0b",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SoulEaterBoss",
+    "guid": "709e744f32d5a7b48813b59311d0fdcf",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SummonedSpecialSoulEater",
+    "guid": "81c7694239fbdb84c838d175fe4f974c",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SoulEaterLairBoss",
+    "guid": "8bf9d681282a2024f8ab0141dd845ca5",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "SoulEaterAdds",
+    "guid": "8ded1b2e20112b7408cc3582270118e7",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "TieflingTwins_SoulEater",
+    "guid": "763c4de590b5e754faea16f28ae75e6c",
+    "type": "SoulEater",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR12_AncientWarWisp",
+    "guid": "d7b71c60a17c9ea4f8e4f710c5c8903b",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR6_WillOWispPurple",
+    "guid": "a8225dd5b4d32454eac4c91f25520cc1",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR6_WillOWispRed",
+    "guid": "5eb5e9a5036ea8645af88f37fafb3aff",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR6_WillOWispStandart",
+    "guid": "24719a49b84c5cd43b894268d22d9c89",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR6_WillOWispYellow",
+    "guid": "827b90e60645fe641b29098ed1f70219",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR8_WarWisp",
+    "guid": "5101be4b7f4e08047b84e0cb789b67e4",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR8_WarWispPurple",
+    "guid": "c7eb05670362e154883fa0305b0adc7b",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR8_WarWispRed",
+    "guid": "48477233b41e8a14f90c5f2bfad2c8e9",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "CR8_WarWispYellow",
+    "guid": "d8d8c2735f73b6d4694d5fae661c9aee",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "NightmareWisp",
+    "guid": "04e756c765a4e5d4387633092f21968a",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "0c23a845eef5caf43bfd1ce641c39657"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "AbandonedWellWisp1",
+    "guid": "23480362749a11844943435d72a4d7a6",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "AbandonedWellWisp2",
+    "guid": "36e584c9881210f41ad280307c4fbc5c",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LanternKingServitor_Cutscene",
+    "guid": "17ad71977b35c334a99d7f8289172f4c",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "WillOWisp_Dreamscape",
+    "guid": "1ac5550572b4713478bfc430b1ab297f",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "FinalDungeon_AncientWarWisp",
+    "guid": "8cf8d0e90b593014bac6f0c11283ade5",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnBossWisp",
+    "guid": "dbed0013a824958409f0d508b4cb092b",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915",
+     "f09453607e683784c8fca646eec49162",
+     "d2aeac47450c76347aebbc02e4f463e0",
+     "0ea2b92aeea383e49998c67150a3329b",
+     "e48638596c955a74c8a32dbc90b518c1"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnBossWisp_Cutscene",
+    "guid": "618b4e88b3f179f4e8a0dd83bce8795d",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnBossWisp_JabberwokIllusion",
+    "guid": "adbbd02aeb0456c45a6a04fb0b2c8c7e",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnHelperWisp1",
+    "guid": "6a31b2a9c2f5dc2448fbb8a76ec8ce16",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915",
+     "486eaff58293f6441a5c2759c4872f98",
+     "f492622e473d34747806bdb39356eb89",
+     "8878d0c46dfbd564e9d5756349d5e439"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnHelperWisp2",
+    "guid": "4cf46b578600cc1478c5ee4b3c1a6cd8",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915",
+     "486eaff58293f6441a5c2759c4872f98",
+     "f492622e473d34747806bdb39356eb89",
+     "8878d0c46dfbd564e9d5756349d5e439"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnHelperWisp3",
+    "guid": "ba8ccb29a284c5842b0bf9f825e7d781",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915",
+     "486eaff58293f6441a5c2759c4872f98",
+     "f492622e473d34747806bdb39356eb89",
+     "8878d0c46dfbd564e9d5756349d5e439"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnHelperWisp4",
+    "guid": "3d5649951ad054c42a850c16d4c04057",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915",
+     "486eaff58293f6441a5c2759c4872f98",
+     "f492622e473d34747806bdb39356eb89",
+     "8878d0c46dfbd564e9d5756349d5e439"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnWispArtLover",
+    "guid": "2c28f3c4e8ce22d46a32d213afe9fe10",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnWispArtLover_Purple",
+    "guid": "287568c390c2f09458a6a6694740d77c",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "LostlarnWispArtLover_Yellow",
+    "guid": "7a9f4a9843775c34b91d786de0c0753f",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "BuffingWisp",
+    "guid": "03cbefa2fa1f15344b5cee6fa71cc1c5",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915",
+     "486eaff58293f6441a5c2759c4872f98",
+     "f492622e473d34747806bdb39356eb89",
+     "8878d0c46dfbd564e9d5756349d5e439"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "WillOWispProvocator",
+    "guid": "a799b061eb46b4849ab84fc3f67aab47",
+    "type": "WilloWisp",
+    "innate": true,
+    "abilities": [],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   },
+   {
+    "unit": "DarkForestWillOWisp",
+    "guid": "e0d4d1ca071fba54fbb2fe6fb4813aa6",
+    "type": null,
+    "innate": true,
+    "abilities": [
+     "c3065199fdb09a44bba0e2e787127915"
+    ],
+    "directFlightCasts": [],
+    "toggles": [],
+    "effects": []
+   }
+  ],
+  "unreadable": [],
+  "scope": "direct blueprint facts, no encounter inference"
+ }
+}

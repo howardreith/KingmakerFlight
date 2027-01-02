@@ -71,14 +71,17 @@ namespace KingmakerFlight.Native
             return FlySpellRules.DuplicateChoice(FlightApi.Active, FlySpell.Registration, FlySpell.Ability,
                     FlySpell.VerifiedProvider, choice, book.IsKnown)
                 || FlySpellRules.DuplicateChoice(FlightApi.Active, FlySpell.MassRegistration, FlySpell.MassAbility,
-                    FlySpell.MassProvider, choice, book.IsKnown);
+                    FlySpell.MassProvider, choice, book.IsKnown)
+                // Codex S25 R1-F2: Overland Flight, the same receiving-book rule.
+                || FlySpellRules.DuplicateChoice(FlightApi.Active, FlySpell.OverlandRegistration, FlySpell.OverlandAbility,
+                    FlySpell.OverlandProvider, choice, book.IsKnown);
         }
 
         // The game checks this action before spending the slot, including preview replay and commit.
         private static void Check(SelectSpell __instance, UnitDescriptor unit, ref bool __result)
         {
             if (__result && (ReferenceEquals(__instance.Spell, FlySpell.VerifiedProvider)
-                || ReferenceEquals(__instance.Spell, FlySpell.MassProvider))
+                || ReferenceEquals(__instance.Spell, FlySpell.MassProvider) || ReferenceEquals(__instance.Spell, FlySpell.OverlandProvider))
                 && Blocked(unit?.GetSpellbook(__instance.Spellbook), __instance.Spell)) __result = false;
         }
 
@@ -87,7 +90,8 @@ namespace KingmakerFlight.Native
         {
             var target = __instance.CurrentSpellSelectionData?.Spellbook;
             if (target != null && ((FlySpell.VerifiedProvider != null && spellEntries.ContainsKey(FlySpell.VerifiedProvider))
-                || (FlySpell.MassProvider != null && spellEntries.ContainsKey(FlySpell.MassProvider))))
+                || (FlySpell.MassProvider != null && spellEntries.ContainsKey(FlySpell.MassProvider))
+                || (FlySpell.OverlandProvider != null && spellEntries.ContainsKey(FlySpell.OverlandProvider))))
                 FilterDesktop(__instance.CharBuildController?.LevelUpController?.Preview?.GetSpellbook(target), spellEntries);
         }
 
@@ -95,6 +99,7 @@ namespace KingmakerFlight.Native
         {
             if (Blocked(book, FlySpell.VerifiedProvider)) entries.Remove(FlySpell.VerifiedProvider);
             if (Blocked(book, FlySpell.MassProvider)) entries.Remove(FlySpell.MassProvider);
+            if (Blocked(book, FlySpell.OverlandProvider)) entries.Remove(FlySpell.OverlandProvider);
         }
 
         // The pad builds its own per-phase list of disposable view models.

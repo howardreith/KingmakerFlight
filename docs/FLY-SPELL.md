@@ -72,7 +72,7 @@ Any other listed Fly, or Call of the Wild's with another graph, is incompatible.
 **An effect counts as Fly only if the spell itself made it.** The buff must be the recognized blueprint, and the buff's own context must name that spell's ability as its source.
 
 The following are not Fly and are not recognized:
-- Call of the Wild applies the same `FlyBuff` from Mass Fly, Overland Flight and copies of Fly in other features (skald spell kenning, shaman wishes, spell recollection, twinned eidolon). Except Mass Fly (recognized since Sprint 24, [below](#mass-fly-sprint-24)), those are out of scope.
+- Call of the Wild applies the same `FlyBuff` from Mass Fly, Overland Flight and copies of Fly in other features (skald spell kenning, shaman wishes, spell recollection, twinned eidolon). Except Mass Fly (recognized since Sprint 24, [below](#mass-fly-sprint-24)) and Overland Flight (recognized since Sprint 25, [below](#overland-flight-sprint-25)), those are out of scope.
 - A buff added with no spell. The native run checks this as a negative control.
 
 **In Stage A a Fly effect is not a flight source**, so no takeoff can start from it. The Wings sources and their validators (`FlightSources`, `FlightSourceRegistry`) are unchanged. Stage B gives magic its own recognition path into flight. It must generalize what the Wings code assumes:
@@ -123,6 +123,26 @@ The option is off by default, saved with the mod's other options, and can be cha
 Disabling or unloading Flight removes that protection. If a book already knows both spells, it keeps both. Adding Call of the Wild does not remove the original dependency on Flight.
 
 **Removing Flight.** Landing does not clear known spells, preparations, shortcuts or active casts. Reinstall the tested version to recover the untouched standalone archive, or use the pre-learning save. Adding Call of the Wild later leaves the original dependency intact. A character that learned only the provider spell can keep that provider installed throughout the tested Flight removal, walk, resave, cold reload and return. No trial removes the provider itself.
+
+## Overland Flight (Sprint 25)
+
+Unreleased (Sprint 25's draft). Overland Flight is the fifth-level Wizard and Sorcerer spell that lets its caster alone fly for an
+hour per caster level. It follows Flight's own Fly and the same **Spell flight** option (off by default):
+
+- **Which spell.** With Flight alone, Flight's own Overland Flight is offered on the eligible fifth-level lists only while the option
+  is on and Flight is active. With the verified Call of the Wild provider installed, Flight offers none of its own; the provider's
+  Overland Flight is the game's one choice and Flight recognizes its effect as a flight source only while the option is on. Turning
+  the option off takes Flight's spell off the lists for new choices; characters who learned it keep it.
+- **Casting.** One standard action on the caster; an ally cannot be chosen. Duration: one hour per caster level.
+- **Flying.** The caster's own **Fly** command on its action bar takes off and lands, as for Fly, at 40 feet per move, or 30 in
+  medium or heavy armor or with a medium or heavy load, with average maneuverability (the Fly spell's is good). Landing does not
+  end the spell. The command's hint names Overland Flight and its time left. Overland travel on the world map is the game's own
+  and unchanged.
+- **Saves.** A character who learns Flight's standalone Overland Flight needs Flight installed to load that save, as for Fly; keep a
+  save from before learning. A provider spell learned with the provider installed depends on the provider, not on Flight.
+
+Evidence: [Sprint 25](evidence/s25/README.md). Not yet qualified: the Sorcerer's access, the reduced speed in play, a dispel, rest,
+area transitions, cold resume, the natural end and the acquisition and recovery cases listed there.
 
 ## Mass Fly (Sprint 24)
 

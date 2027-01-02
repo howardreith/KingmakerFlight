@@ -3721,6 +3721,81 @@ function Get-FlyCrossingProblems($Result) {
     }
 }
 
+# Sprint 25 (Codex R1-F5): the measured Overland Flight stage, independent of the scenario's check labels.
+function Get-OverlandProblems($Record, [bool] $Provider) {
+    function Num($Row, [string] $Key) {
+        $v = Get-RawProperty $Row $Key
+        if (($v -isnot [int] -and $v -isnot [long] -and $v -isnot [single] -and $v -isnot [double] -and $v -isnot [decimal]) -or
+            [double]::IsNaN($v) -or [double]::IsInfinity($v)) { throw "missing or invalid $Key" }
+        return [double]$v
+    }
+    function Flag($Row, [string] $Key, [bool] $Expected) {
+        $v = Get-RawProperty $Row $Key
+        if ($v -isnot [bool] -or $v -ne $Expected) { throw "wrong $Key" }
+    }
+    try {
+        if ($null -eq $Record) { throw 'missing overland25 stage' }
+        $guid = if ($Provider) { '3433e2f772c647df9bf0ac09d0a483d9' } else { 'b1bb9cc01fdd442fb70d7c6c7b7d9cbf' }
+        Flag $Record 'provider' $Provider
+        if ($null -ne $Record.request) { throw 'a lab request was made' }
+        if ($Record.guid -cne $guid -or $Record.ability -cne $guid -or $Record.range -cne 'Personal') { throw 'wrong Overland Flight for the stack' }
+        Flag $Record 'self' $true; Flag $Record 'friends' $false
+        $wantProvider = if ($Provider) { 1 } else { 0 }
+        $wantOwn = if ($Provider) { 0 } else { 1 }
+        $off = Get-RawProperty $Record 'optionOff'; $on = Get-RawProperty $Record 'optionOn'
+        if ($null -eq $off -or $null -eq $on) { throw 'missing option facts' }
+        Flag $off 'option' $false; Flag $off 'admitted' $false; Flag $on 'option' $true; Flag $on 'admitted' $true
+        if ($off.refusal -or $on.refusal) { throw 'option change refused' }
+        if ((Num $off.counts 'own') -ne 0 -or (Num $off.counts 'provider') -ne $wantProvider -or
+            (Num $on.counts 'own') -ne $wantOwn -or (Num $on.counts 'provider') -ne $wantProvider) { throw 'wrong identities in the fifth-level row' }
+        if ((Num $Record 'level') -ne 9 -or (Num $Record 'before') -ne 1 -or (Num $Record 'after') -ne 0 -or $Record.result -cne 'Success' -or
+            (Num $Record 'casterLevel') -ne 9) { throw 'cast or resource mismatch' }
+        $seconds = Num $Record 'seconds'
+        if ($seconds -lt 32370 -or $seconds -gt 32400) { throw 'not nine hours' }
+        Flag $Record 'allyTargetable' $false; Flag $Record 'selfTargetable' $true; Flag $Record 'caster' $true; Flag $Record 'onAlly' $false
+        Flag $Record 'recognized' $true; Flag $Record 'groundedAfterCast' $true
+        if (-not $Record.bar) { throw 'no Fly command' }
+        $instance = Num $Record 'effectInstance'
+        if ($instance -le 0 -or (Num $Record 'boundInstance') -ne $instance -or (Num $Record 'instanceAfterLanding') -ne $instance) { throw 'the flight was not carried by the cast effect' }
+        $t = ([string]$Record.takeoff).Split('|'); $l = ([string]$Record.land).Split('|')
+        if ($t.Count -lt 3 -or $t[1] -cne 'TakeOff' -or -not $t[2].StartsWith('taking off') -or $l.Count -lt 3 -or $l[1] -cne 'Land' -or -not $l[2].StartsWith('landing')) { throw 'wrong command outcome' }
+        if ([math]::Abs((Num $Record 'height') - 0.5) -gt .01 -or [math]::Abs((Num $Record 'elevation') - 0.5) -gt .05 -or [math]::Abs((Num $Record 'carrier') - 0.5) -gt .01 -or
+            [math]::Abs((Num $Record 'elevationAfterLanding')) -gt .05) { throw 'takeoff or landing not settled' }
+        if ([math]::Abs((Num $Record 'speed') - 4.064) -gt .001 -or [math]::Abs((Num $Record 'nativeSpeed') - 4.064) -gt .01) { throw 'not 40 feet per move' }
+        Flag $Record 'effectAfterLanding' $true
+        Flag $Record 'knownWithOptionOff' $Provider; Flag $Record 'knownAfterReenable' $true
+        if ((Num $Record 'sorcererLevel') -ne 11) { throw 'wrong Sorcerer level' }
+        $armoured = Get-RawProperty $Record 'armoured'
+        if ($null -eq $armoured -or [math]::Abs((Num $armoured 'speed') - 3.048) -gt .001 -or [math]::Abs((Num $armoured 'nativeSpeed') - 3.048) -gt .01) { throw 'not 30 feet per move in armour' }
+        $dispel = Get-RawProperty $Record 'dispel'
+        if ($null -eq $dispel) { throw 'missing dispel' }
+        Flag $dispel 'landed' $true; Flag $dispel 'effectAfter' $false
+        if ((Num $dispel 'hpChange') -ne 0) { throw 'injured by the dispelled descent' }
+        # Codex S25 R2-F1: the attempts as one array (no nesting); every attempt before the last failed and held the flight.
+        $attempts = Get-RawProperty $dispel 'attempts'
+        if ($attempts -isnot [array]) { $attempts = @($attempts) }
+        if ($attempts.Count -lt 1 -or $attempts[$attempts.Count - 1].success -ne $true -or $attempts[$attempts.Count - 1].descendingAfter -ne $true) { throw 'no successful dispel descent' }
+        for ($i = 0; $i -lt $attempts.Count - 1; $i++) {
+            if ($attempts[$i].success -ne $false -or $attempts[$i].heldAfterFailure -ne $true) { throw 'an earlier dispel attempt did not fail and hold the flight' }
+        }
+        # Codex S25 R3 (R2-F1): every attempt's own resolved rule on the one bound effect; the earlier ones failed, the last succeeded.
+        $first = $attempts[0].boundRule
+        for ($i = 0; $i -lt $attempts.Count; $i++) {
+            $rule = $attempts[$i].boundRule
+            if ($null -eq $rule -or $rule.resolved -ne $true -or -not $rule.target -or $rule.target -cne $first.target -or $rule.instance -ne $first.instance) { throw 'a dispel attempt without its resolved rule on the bound effect' }
+            if ($rule.success -ne ($i -eq $attempts.Count - 1)) { throw 'a dispel rule disagrees with its attempt' }
+        }
+        # Codex S25 R3-F1: the descent itself reported landed from 3.00 m.
+        if (-not ([string]$dispel.report).Contains('|Dispelled|from 3.00|landed|')) { throw 'no protected descent after the dispel' }
+        $expiry = Get-RawProperty $Record 'expiry'
+        if ($null -eq $expiry -or $expiry.result -cne 'Success' -or (Num $expiry 'usesAfter') -ne (Num $expiry 'usesBefore') - 1 -or
+            [math]::Abs((Num $expiry 'seconds') - 39600) -gt 30 -or $expiry.landed -ne $true -or $expiry.effectAfter -ne $false -or (Num $expiry 'hpChange') -ne 0 -or
+            -not ([string]$expiry.report).Contains('|Expired|from 3.00|landed|')) { throw 'no spontaneous cast run out to a protected landing' }
+    }
+    catch { return @("Sprint 25 Overland: $($_.Exception.Message)") }
+    return @()
+}
+
 function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
     function Number($Row, [string] $Key) {
         $v = Get-RawProperty $Row $Key
@@ -6485,6 +6560,14 @@ $script:RequiredChecks = @{
         'save: shared reference first' = 1; 'save: shared reference companion' = 1; 'save: shared bindings' = 1
         'save: shared move' = 1; 'save: shared land and walk' = 1
     }
+    # Sprint 25 (G1): Overland Flight in ordinary play.
+    's25-overland-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'overland graph:' = 1; 'overland off:' = 1; 'overland on:' = 1; 'overland learn:' = 1; 'overland ally:' = 1
+        'overland cast:' = 1; 'overland fly:' = 1; 'overland land:' = 1
+        'overland sorcerer:' = 1; 'overland armour:' = 1; 'overland dispel:' = 1; 'overland expiry:' = 1
+    }
     # Sprint 24 (F1): the ordinary rehearsal of Mass Fly, no lab request, the player's option off then on.
     's24-mass-ordinary-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -8004,13 +8087,17 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -like 's25-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
+            if ($Scenario -ceq 's25-overland-open') {
+                $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
+                $problems += @(Get-OverlandProblems (Get-StageRecord $Result 'overland25') $provider)
+            }
             if ($Scenario -clike 's15-mass-*' -or $Scenario -ceq 's24-mass-ordinary-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
             if ($Scenario -cin $script:SaveTrials) {

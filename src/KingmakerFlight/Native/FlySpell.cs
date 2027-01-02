@@ -253,11 +253,13 @@ namespace KingmakerFlight.Native
             {
                 Register(library, SpellSources.FlightFly);
                 if (MassEnabled) ResolveMass(library);
+                // Sprint 25 (G1): Overland Flight follows the same ordinary resolution.
+                if (MassEnabled) ResolveOverland(library);
                 // The spell's text, only now that Flight's own Fly exists: in the current pack and in any pack loaded later.
                 AddStrings(LocalizationManager.CurrentPack);
                 harmony.Patch(loadPack, null, new HarmonyMethod(packPostfix), null);
                 if (Resolution.Offered) Offer(true);
-                if (CallOfTheWildVerified || MassProvider != null) FlySelection.Install(harmony);
+                if (CallOfTheWildVerified || MassProvider != null || OverlandProvider != null) FlySelection.Install(harmony);
             }
 
             Describe();
@@ -381,6 +383,7 @@ namespace KingmakerFlight.Native
         internal static string Reoffer()
         {
             if (MassEnabled) ReofferMass();
+            if (MassEnabled) ReofferOverland();
             if (Ability == null || !(Registration == FlySpellRegistration.Listed || Registration == FlySpellRegistration.RegisteredNotOffered))
                 return "not changed: " + Status;
             bool offer = FlySpellRules.Admitted(LabRequested, Main.Settings.SpellFlight, FlightApi.Active);
@@ -462,6 +465,7 @@ namespace KingmakerFlight.Native
             f.IsSpell = ability.Type == AbilityType.Spell;
             f.StandardAction = ability.ActionType == UnitCommand.CommandType.Standard && !ability.IsFullRoundAction;
             f.TouchRange = ability.Range == AbilityRange.Touch;
+            f.PersonalRange = ability.Range == AbilityRange.Personal;
             f.TargetsSelf = ability.CanTargetSelf;
             f.TargetsFriends = ability.CanTargetFriends;
             f.TargetsEnemies = ability.CanTargetEnemies;
@@ -499,6 +503,7 @@ namespace KingmakerFlight.Native
         private static void Register(LibraryScriptableObject library, SpellSource s)
         {
             bool mass = s == SpellSources.FlightMass;
+            bool overland = s == SpellSources.FlightOverland;
             library.BlueprintsByAssetId.TryGetValue(TemplateGuid, out BlueprintScriptableObject t);
             library.BlueprintsByAssetId.TryGetValue(IconGuid, out BlueprintScriptableObject i);
             var template = t as BlueprintAbility;
@@ -515,7 +520,7 @@ namespace KingmakerFlight.Native
             buff.FxOnStart = new Kingmaker.ResourceLinks.PrefabLink();
             buff.FxOnRemove = new Kingmaker.ResourceLinks.PrefabLink();
             SetField(typeof(BlueprintBuff), buff, "m_Flags", Enum.ToObject(typeof(BlueprintBuff).GetNestedType("Flags", BindingFlags.NonPublic), 1)); // IsFromSpell
-            Describe(buff, icon, mass);
+            Describe(buff, icon, mass, overland);
             buff.ComponentsArray = new BlueprintComponent[0];
 
             var apply = ScriptableObject.CreateInstance<ContextActionApplyBuff>();
@@ -529,7 +534,7 @@ namespace KingmakerFlight.Native
             apply.AsChild = false;
             apply.DurationValue = new ContextDurationValue
             {
-                Rate = mass ? DurationRate.TenMinutes : DurationRate.Minutes,
+                Rate = mass ? DurationRate.TenMinutes : overland ? DurationRate.Hours : DurationRate.Minutes,
                 DiceType = DiceType.Zero,
                 DiceCountValue = new ContextValue { ValueType = ContextValueType.Simple, Value = 0 },
                 BonusValue = new ContextValue { ValueType = ContextValueType.Rank, ValueRank = AbilityRankType.Default },
@@ -551,18 +556,19 @@ namespace KingmakerFlight.Native
             ability.name = s.AbilityName;
             ability.AssetGuid = s.AbilityGuid;
             ability.Type = AbilityType.Spell;
-            ability.Range = mass ? AbilityRange.Close : AbilityRange.Touch;
+            ability.Range = mass ? AbilityRange.Close : overland ? AbilityRange.Personal : AbilityRange.Touch;
             ability.CanTargetSelf = !mass;
-            ability.CanTargetFriends = !mass;
+            ability.CanTargetFriends = !mass && !overland;
             ability.CanTargetEnemies = false;
             ability.CanTargetPoint = mass;
             ability.SpellResistance = false;
-            ability.Animation = mass ? UnitAnimationActionCastSpell.CastAnimationStyle.Point : UnitAnimationActionCastSpell.CastAnimationStyle.Touch;
+            ability.Animation = mass ? UnitAnimationActionCastSpell.CastAnimationStyle.Point
+                : overland ? UnitAnimationActionCastSpell.CastAnimationStyle.Self : UnitAnimationActionCastSpell.CastAnimationStyle.Touch;
             ability.ActionType = UnitCommand.CommandType.Standard;
             ability.AvailableMetamagic = template != null ? template.AvailableMetamagic : 0;
-            ability.LocalizedDuration = mass ? Localized(MassDurationKey) : template?.LocalizedDuration ?? new LocalizedString();
+            ability.LocalizedDuration = mass ? Localized(MassDurationKey) : overland ? Localized(OverlandDurationKey) : template?.LocalizedDuration ?? new LocalizedString();
             ability.LocalizedSavingThrow = Localized(SavingThrowKey);
-            Describe(ability, icon, mass);
+            Describe(ability, icon, mass, overland);
             var components = new List<BlueprintComponent> { school };
             if (listed.SpellList != null) components.Add(listed);
             components.Add(run);
@@ -581,6 +587,7 @@ namespace KingmakerFlight.Native
             library.BlueprintsByAssetId[s.AbilityGuid] = ability;
             library.GetAllBlueprints().Add(ability);
             if (mass) { MassBuff = buff; MassAbility = ability; }
+            else if (overland) { OverlandBuff = buff; OverlandAbility = ability; }
             else { Buff = buff; Ability = ability; }
         }
 
@@ -603,10 +610,10 @@ namespace KingmakerFlight.Native
             Listed = listed.ToArray();
         }
 
-        private static void Describe(Kingmaker.Blueprints.Facts.BlueprintUnitFact fact, Sprite icon, bool mass)
+        private static void Describe(Kingmaker.Blueprints.Facts.BlueprintUnitFact fact, Sprite icon, bool mass, bool overland = false)
         {
-            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_DisplayName", Localized(mass ? MassNameKey : NameKey));
-            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_Description", Localized(mass ? MassDescriptionKey : DescriptionKey));
+            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_DisplayName", Localized(mass ? MassNameKey : overland ? OverlandNameKey : NameKey));
+            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_Description", Localized(mass ? MassDescriptionKey : overland ? OverlandDescriptionKey : DescriptionKey));
             if (icon != null) SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_Icon", icon);
         }
 
@@ -642,6 +649,7 @@ namespace KingmakerFlight.Native
                     || !ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.BuffGuid), blueprint)) return null;
                 if (source == SpellSources.FlightFly && ReferenceEquals(blueprint, Buff) && ReferenceEquals(spell, Ability)) return source;
                 if (source == SpellSources.CallOfTheWildFly && CallOfTheWildVerified && ReferenceEquals(spell, VerifiedProvider)) return source;
+                if (MassEnabled && SpellSources.IsOverland(source)) return OverlandSourceOf(source, blueprint, spell);
                 if (MassEnabled && MassGraphReady)
                 {
                     if (source == SpellSources.FlightMass && ReferenceEquals(blueprint, MassBuff) && ReferenceEquals(spell, MassAbility)) return source;

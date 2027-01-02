@@ -7,6 +7,8 @@ namespace KingmakerFlight.Tests
     {
         private const string Mass = "fc8b00640b5d409abce2f12678e9a9ac";
         private const string Overland = "3433e2f772c647df9bf0ac09d0a483d9";
+        // Sprint 25: Overland Flight is now a supported parent; an ability no source names stands for the unsupported one.
+        private const string Unsupported = "0123456789abcdef0123456789abcdef";
         private const string Common = "bc91b41bb7ff4e7b886dc96c171dd5fb";
 
         public static void TheProviderBuffAloneCannotIdentifyWhichSpellWasCast()
@@ -36,7 +38,7 @@ namespace KingmakerFlight.Tests
 
         public static void MatchingTextDoesNotMakeAnUnsupportedParentOrWrongBuffValid()
         {
-            Assert.Equal(FlySpellRules.SavedCastChanged, FlySpellRules.SavedCastRefusal(Saved("A", "1", Overland), Cast("A", Overland)), "unsupported parent");
+            Assert.Equal(FlySpellRules.SavedCastChanged, FlySpellRules.SavedCastRefusal(Saved("A", "1", Unsupported), Cast("A", Unsupported)), "unsupported parent");
             var mismatched = Saved("A", "1");
             mismatched.Source = SpellSources.FlightFly.BuffGuid;
             Assert.Equal(FlySpellRules.SavedCastChanged, FlySpellRules.SavedCastRefusal(mismatched, Cast("A")), "wrong ability and buff pair");

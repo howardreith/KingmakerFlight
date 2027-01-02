@@ -344,6 +344,9 @@ namespace KingmakerFlight.RuntimeHarness
         public string LastFall => (string)Optional("LastFall");
         public Type ProductType(string name) => api.Assembly.GetType(name);
 
+        // S25: a flyer's spell speed (Overland Flight or Fly), null where this build has none.
+        public float? FlySpellSpeedOf(UnitEntityData unit) => api.GetMethod("FlySpellSpeedOf") == null ? null : (float?)Call("FlySpellSpeedOf", unit);
+
         // S22: the formation slot a unit's order holds (null without one, or where this build has no such reading).
         public UnityEngine.Vector3? LegSlotOf(UnitEntityData unit)
         {
